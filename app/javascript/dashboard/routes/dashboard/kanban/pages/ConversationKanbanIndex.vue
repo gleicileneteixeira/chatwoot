@@ -1667,16 +1667,14 @@ const onBulkAssignTeam = team =>
               : undefined
           "
           class="rounded-t-xl border-t-4 px-3 py-2.5"
-          :class="
-            isAdministrator ? 'cursor-grab select-none active:cursor-grabbing' : ''
-          "
+          :class="[
+            isAdministrator
+              ? 'cursor-grab select-none active:cursor-grabbing'
+              : '',
+            isCustomKey(status) ? 'text-white' : fixedStyle(status).header,
+          ]"
           @dragstart="onColumnDragStart(status, $event)"
           @dragend="onColumnDragEnd"
-          :class="
-            isCustomKey(status)
-              ? 'text-white'
-              : fixedStyle(status).header
-          "
           :style="
             isCustomKey(status)
               ? {
