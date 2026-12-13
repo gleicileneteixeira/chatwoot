@@ -81,17 +81,42 @@ export const registerSubscription = (
     });
 };
 
+export const getNotificationPermission = () => {
+  if (!('Notification' in window)) return 'unsupported';
+  return Notification.permission;
+};
+
+// Notificação de teste disparada pelo próprio navegador (service worker):
+// prova na hora se a janelinha do Chrome sobe, sem depender de mensagem nova.
+export const showTestNotification = async (title, body) => {
+  if (getNotificationPermission() !== 'granted') return false;
+  const registration = await navigator.serviceWorker.ready;
+  await registration.showNotification(title, {
+    body,
+    icon: '/favicon-512x512.png',
+    badge: '/favicon-96x96.png',
+    tag: 'chatwoot-test-notification',
+  });
+  return true;
+};
+
 export const requestPushPermissions = ({ onSuccess, onError = () => {} }) => {
   if (!('Notification' in window)) {
     // eslint-disable-next-line no-console
     console.warn('Notification is not supported');
     useAlert('This browser does not support desktop notification');
+    onError(new Error('unsupported'));
   } else if (Notification.permission === 'granted') {
     registerSubscription(onSuccess, onError);
-  } else if (Notification.permission !== 'denied') {
+  } else if (Notification.permission === 'denied') {
+    // Bloqueado no navegador: avisar em vez de falhar em silêncio.
+    onError(new Error('denied'));
+  } else {
     Notification.requestPermission(permission => {
       if (permission === 'granted') {
         registerSubscription(onSuccess, onError);
+      } else {
+        onError(new Error(permission));
       }
     });
   }

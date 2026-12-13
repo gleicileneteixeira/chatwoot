@@ -65,7 +65,8 @@ module ConversationFlows
 
       waiting_step = @run.current_step
       @run.data['last_reply'] = reply_content.to_s
-      if waiting_step&.block_type == 'capture_input'
+      @run.data['mensagem_recebida'] = reply_content.to_s
+      if %w[capture_input send_buttons send_list].include?(waiting_step&.block_type)
         field = waiting_step.config['field'].presence || 'resposta'
         @run.data[field] = reply_content.to_s
       end
@@ -126,90 +127,174 @@ module ConversationFlows
       @run.log!("Bloco #{step.position}: #{step.block_type}")
       case step.block_type
       when 'start'
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'send_text'
         send_flow_text(step.config['text'].to_s)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'send_file'
         send_file(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'condition'
-        walk(step.next_after(condition_matches?(step)), depth + 1)
+        advance(step, depth, condition_matches?(step))
       when 'switch'
         walk(switch_target(step), depth + 1)
       when 'delay'
         schedule_delay(step)
       when 'change_status'
         change_status(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'add_labels'
         add_labels(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'remove_labels'
         remove_labels(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'assign_agent'
         assign_agent(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'unassign_agent'
         @conversation.update!(assignee_id: nil, assignee_agent_bot_id: nil)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'assign_team'
         @conversation.update!(team_id: step.config['team_id'])
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'unassign_team'
         @conversation.update!(team_id: nil)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'resolve_conversation'
         resolve_conversation
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'reopen_conversation'
         @conversation.update!(status: :open)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'snooze_conversation'
         snooze_conversation(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'send_private_note'
         send_private_note(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'send_webhook'
         send_webhook(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'ai_agent'
         run_ai_agent(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'move_deal_stage'
         move_deal_stage(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'create_deal'
         create_deal(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'add_contact_labels'
         contact_labels(step, add: true)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'remove_contact_labels'
         contact_labels(step, add: false)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'notify_agent'
         notify_agent(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'send_audio'
         send_file(step)
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       when 'set_variable'
         field = step.config['field'].to_s.strip
         @run.data[field] = interpolate(step.config['value'].to_s) if field.present?
         @run.save!
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
+      when 'send_buttons', 'send_list'
+        send_interactive(step)
+        if step.config['wait_reply'] == false
+          advance(step, depth)
+        else
+          @run.update!(status: 'waiting', current_step: step)
+          schedule_wait_timeout(step)
+        end
+      when 'move_lead_column'
+        move_lead_column(step)
+        advance(step, depth)
+      when 'remove_lead_column'
+        @conversation&.update!(lead_column_id: nil)
+        @run.log!('Lead tirado da coluna personalizada.')
+        advance(step, depth)
+      when 'win_deal'
+        deal = current_deal
+        if deal.present?
+          deal.mark_as_won!
+          @run.log!("Negócio ganho: #{deal.name}.")
+        else
+          @run.log!('Ganhar negócio: nenhum negócio ligado.')
+        end
+        advance(step, depth)
+      when 'lose_deal'
+        deal = current_deal
+        if deal.present?
+          deal.mark_as_lost!(interpolate(step.config['lost_reason'].to_s))
+          @run.log!("Negócio perdido: #{deal.name}.")
+        else
+          @run.log!('Perder negócio: nenhum negócio ligado.')
+        end
+        advance(step, depth)
+      when 'create_deal_task'
+        create_deal_task(step)
+        advance(step, depth)
+      when 'add_deal_participant'
+        add_deal_participant(step)
+        advance(step, depth)
+      when 'assign_deal_agent'
+        deal = current_deal
+        user = @flow.account.users.find_by(id: step.config['agent_id'])
+        if deal.present? && user.present?
+          deal.update!(assignee_id: user.id)
+          @run.log!("Responsável do negócio: #{user.name}.")
+        else
+          @run.log!('Responsável do negócio: negócio ou atendente não encontrado.')
+        end
+        advance(step, depth)
+      when 'set_deal_priority'
+        deal = current_deal
+        priority = step.config['priority'].to_s
+        if deal.present? && Deal.priority_levels.key?(priority)
+          deal.update!(priority_level: priority)
+          @run.log!("Prioridade do negócio: #{priority}.")
+        else
+          @run.log!('Prioridade do negócio: negócio ou prioridade inválida.')
+        end
+        advance(step, depth)
+      when 'apply_sla'
+        apply_sla(step)
+        advance(step, depth)
+      when 'set_conversation_priority'
+        priority = step.config['priority'].to_s
+        if @conversation.present? && Conversation.priorities.key?(priority)
+          @conversation.update!(priority: priority)
+          @run.log!("Prioridade da conversa: #{priority}.")
+        end
+        advance(step, depth)
+      when 'run_macro'
+        run_macro(step)
+        advance(step, depth)
       when 'wait_reply', 'capture_input'
         @run.update!(status: 'waiting', current_step: step)
         schedule_wait_timeout(step)
       else
-        walk(step.next_after, depth + 1)
+        advance(step, depth)
       end
     rescue StandardError => e
       Rails.logger.error("ConversationFlow #{@flow.id} failed at step #{step&.id}: #{e.message}")
       finish_run('failed')
+    end
+
+    # Avança para o próximo bloco respeitando a linhazinha manual;
+    # o caminho fica registrado no log das Execuções.
+    def advance(step, depth, condition_result = nil)
+      target = step.next_after(condition_result)
+      if target.blank?
+        @run.log!("Bloco #{step.position} sem próximo: fluxo termina aqui.")
+      elsif step.manual_link?(condition_result)
+        @run.log!("Ligação manual: bloco #{step.position} -> bloco #{target.position} (#{target.block_type}).")
+      end
+      walk(target, depth + 1)
     end
 
     def finish_run(status = 'completed')
@@ -277,6 +362,82 @@ module ConversationFlows
       @run.log!("Negócio criado: #{deal.name} em #{stage.name}.")
     end
 
+    # Mover o lead no quadro: coluna fixa muda o status e limpa a
+    # marca; coluna personalizada só marca, status não muda.
+    def move_lead_column(step)
+      return @run.log!('Mover lead: sem conversa.') if @conversation.blank?
+
+      column = step.config['column'].to_s
+      if column.start_with?('custom:')
+        lead_column = @flow.account.lead_columns.find_by(id: column.delete_prefix('custom:'))
+        return @run.log!('Mover lead: coluna não encontrada.') if lead_column.blank?
+
+        @conversation.update!(lead_column_id: lead_column.id)
+        @run.log!("Lead movido para a coluna #{lead_column.name}.")
+      elsif LeadColumn::FIXED_KEYS.include?(column)
+        @conversation.update!(status: column, lead_column_id: nil)
+        @run.log!("Lead movido para a coluna #{column}.")
+      else
+        @run.log!('Mover lead: coluna não configurada.')
+      end
+    end
+
+    def create_deal_task(step)
+      deal = current_deal
+      return @run.log!('Criar tarefa: nenhum negócio ligado.') if deal.blank?
+
+      title = interpolate(step.config['title'].to_s).presence || 'Retornar contato'
+      hours = step.config['due_in_hours'].to_i
+      hours = 24 if hours <= 0
+      event = deal.events.create!(
+        account: @flow.account, contact: deal.contact, kind: 'activity',
+        title: title, scheduled_at: hours.hours.from_now, schedule_type: 'reminder'
+      )
+      @run.log!("Tarefa criada no negócio: #{event.title} (vence em #{hours}h).")
+    end
+
+    def add_deal_participant(step)
+      deal = current_deal
+      user = @flow.account.users.find_by(id: step.config['agent_id'])
+      return @run.log!('Participante: negócio ou atendente não encontrado.') if deal.blank? || user.blank?
+      return @run.log!('Participante: já é o responsável principal.') if deal.assignee_id == user.id
+
+      deal.deal_participants.find_or_create_by!(user: user)
+      @run.log!("Participante adicionado ao negócio: #{user.name}.")
+    end
+
+    # SLA: política aplicável da conta (enterprise). Sem política ou
+    # conversa não aplicável, pula com registro — nunca quebra.
+    def apply_sla(step)
+      return @run.log!('SLA: sem conversa.') if @conversation.blank?
+      return @run.log!('SLA: conversa já tem SLA aplicado.') if @conversation.sla_policy_id.present?
+      unless @flow.account.respond_to?(:sla_policies)
+        return @run.log!('SLA: políticas de SLA indisponíveis nesta instalação.')
+      end
+
+      policy = @flow.account.sla_policies.find_by(id: step.config['sla_policy_id'])
+      return @run.log!('SLA: política não encontrada.') if policy.blank?
+      if @conversation.respond_to?(:sla_applicable?) && !@conversation.sla_applicable?
+        return @run.log!('SLA: conversa não é aplicável a SLA.')
+      end
+
+      @conversation.update!(sla_policy_id: policy.id)
+      @run.log!("SLA aplicado: #{policy.name}.")
+    end
+
+    # Chamar uma macro existente da conta, pelo mesmo serviço que o
+    # botão de macro usa.
+    def run_macro(step)
+      return @run.log!('Macro: sem conversa.') if @conversation.blank?
+
+      macro = @flow.account.macros.find_by(id: step.config['macro_id'])
+      return @run.log!('Macro: não encontrada.') if macro.blank?
+
+      user = @conversation.assignee || @flow.account.users.first
+      Macros::ExecutionService.new(macro, @conversation, user).perform
+      @run.log!("Macro executada: #{macro.name}.")
+    end
+
     def contact_labels(step, add:)
       contact = current_contact
       labels = Array(step.config['labels']).map(&:to_s).reject(&:blank?)
@@ -318,13 +479,60 @@ module ConversationFlows
         content_attributes: { conversation_flow_id: @flow.id }
       }
       Messages::MessageBuilder.new(nil, @conversation, params).perform
+      @run.data['last_sent'] = text
+      @run.data['mensagem_enviada'] = text
+      @run.save!
+    end
+
+    # Botões (até 3) e lista (até 10) do WhatsApp, pelo mesmo
+    # input_select que o canal já sabe enviar (nuvem, Unoapi e
+    # 360dialog). Em caixa que não é WhatsApp, vai texto numerado
+    # de reserva e o log registra — nunca some em silêncio.
+    def send_interactive(step)
+      kind = step.block_type == 'send_list' ? 'list' : 'button'
+      options = Array(step.config['options']).filter_map do |option|
+        title = interpolate(option.is_a?(Hash) ? option['title'].to_s : option.to_s).strip
+        next if title.blank?
+
+        { 'title' => title.truncate(kind == 'list' ? 24 : 20, omission: ''),
+          'value' => (option.is_a?(Hash) ? option['value'].presence : nil) || title }
+      end
+      limit = kind == 'list' ? 10 : 3
+      if options.length > limit
+        @run.log!("#{kind == 'list' ? 'Lista' : 'Botões'}: só os primeiros #{limit} foram enviados (limite do WhatsApp).")
+        options = options.first(limit)
+      end
+      text = interpolate(step.config['text'].to_s)
+      return @run.log!('Botões/lista pulado: sem conversa ou sem opções.') if @conversation.blank? || options.empty?
+
+      unless @conversation.inbox.whatsapp?
+        numbered = options.each_with_index.map { |option, index| "#{index + 1}. #{option['title']}" }.join("\n")
+        @run.log!('Caixa não é WhatsApp: botões/lista enviados como texto numerado.')
+        return send_flow_text([text.presence, numbered].compact.join("\n"))
+      end
+
+      params = {
+        content: text.presence || 'Escolha uma opção:', private: false,
+        content_type: 'input_select',
+        content_attributes: { conversation_flow_id: @flow.id, interactive_type: kind, items: options }
+      }
+      Messages::MessageBuilder.new(nil, @conversation, params).perform
+      @run.data['last_sent'] = params[:content]
+      @run.save!
+      @run.log!("#{kind == 'list' ? 'Lista' : 'Botões'} enviados no WhatsApp: #{options.map { |o| o['title'] }.join(' | ')}.")
     end
 
     def send_file(step)
       return @run.log!('Enviar arquivo/áudio pulado: sem conversa.') if @conversation.blank?
 
-      blob = ActiveStorage::Blob.find_signed(step.config['blob_signed_id'].to_s) if step.config['blob_signed_id'].present?
-      return if blob.blank?
+      blob = nil
+      if step.config['flow_media_id'].present?
+        media = @flow.account.flow_media.find_by(id: step.config['flow_media_id'])
+        blob = media&.file&.blob
+        @run.log!("Mídia da biblioteca: #{media.name}.") if media.present?
+      end
+      blob ||= ActiveStorage::Blob.find_signed(step.config['blob_signed_id'].to_s) if step.config['blob_signed_id'].present?
+      return @run.log!('Enviar arquivo/áudio pulado: nenhum arquivo escolhido.') if blob.blank?
 
       params = {
         content: step.config['caption'].presence, private: false,
@@ -333,32 +541,54 @@ module ConversationFlows
       Messages::MessageBuilder.new(nil, @conversation, params).perform
     end
 
+    # Fonte da condição: mensagem recebida do cliente (padrão) ou
+    # última mensagem enviada, como nas condições do Typebot.
+    def condition_source_text(config)
+      if config['source'].to_s == 'sent'
+        @run.data['last_sent'].to_s.presence || @run.data['mensagem_enviada'].to_s
+      else
+        @run.data['last_reply'].to_s.presence || @run.data['mensagem_recebida'].to_s
+      end
+    end
+
     def condition_matches?(step)
-      text_matches?(@run.data['last_reply'].to_s, step.config['operator'], step.config['value'])
+      result = text_matches?(condition_source_text(step.config), step.config['operator'], step.config['value'])
+      @run.log!("Condição (#{step.config['source'] == 'sent' ? 'enviada' : 'recebida'} #{step.config['operator']} " \
+                "\"#{step.config['value']}\"): #{result ? 'sim' : 'não'}.")
+      result
     end
 
     def text_matches?(reply, operator, value)
-      reply = reply.to_s.downcase
-      value = value.to_s.downcase
+      reply = reply.to_s.strip.downcase
+      value = value.to_s.strip.downcase
       return false if value.blank?
 
       case operator.to_s
       when 'equals' then reply == value
+      when 'starts_with' then reply.start_with?(value)
+      when 'ends_with' then reply.end_with?(value)
       when 'not_contains' then !reply.include?(value)
       else reply.include?(value)
       end
     end
 
-    # Switch simples: casos por texto exato ou contém, na ordem;
-    # o primeiro caso que bate leva para o bloco dele. Nenhum caso
-    # bate → segue para o próximo bloco da ordem.
+    # Switch: casos com as mesmas condições de texto, na ordem; o
+    # primeiro que bate leva para o bloco ligado nele. Caso com a
+    # linhazinha apagada (no_next) termina o fluxo. Nenhum caso
+    # bate → próximo pela ligação manual ou pela ordem.
     def switch_target(step)
-      reply = @run.data['last_reply'].to_s
-      Array(step.config['cases']).each do |flow_case|
+      reply = condition_source_text(step.config)
+      Array(step.config['cases']).each_with_index do |flow_case, index|
         next unless text_matches?(reply, flow_case['operator'], flow_case['value'])
 
         target = @flow.steps.find_by(id: flow_case['next_step_id'])
-        return target if target.present?
+        if target.present?
+          @run.log!("Switch caso #{index + 1} bateu: ligação manual -> bloco #{target.position} (#{target.block_type}).")
+          return target
+        end
+        return nil if flow_case['no_next']
+
+        return step.next_after
       end
       step.next_after
     end
@@ -453,35 +683,70 @@ module ConversationFlows
       WebhookJob.perform_later(url, payload)
     end
 
-    # Agente de IA: usa SEMPRE o Hub de IA do Chatwoot (AiHub::Router),
-    # nunca chave direta de provedor. Sem chave configurada no Hub, o
-    # bloco pula com aviso registrado e o fluxo segue — não quebra nada.
+    # Agente de IA do fluxo (como no print do Astra): nome, instrução,
+    # limites claros do que ele faz e onde não atende, modelo opcional
+    # e regra de parada/transferência. Usa SEMPRE o Hub de IA do
+    # Chatwoot (AiHub::Router), nunca chave direta de provedor. Sem
+    # chave no Hub, pula com registro e o fluxo segue.
     def run_ai_agent(step)
-      instruction = step.config['prompt'].to_s.strip
-      return if instruction.blank?
+      config = step.config
+      instruction = config['prompt'].to_s.strip
+      return @run.log!('Agente de IA: sem instrução configurada.') if instruction.blank?
+
+      deal = current_deal
+      if config['exclude_stage_id'].present? && deal&.stage_id.to_i == config['exclude_stage_id'].to_i
+        return @run.log!("Agente de IA não atende nesta fase (#{deal.stage.name}): pulado.")
+      end
+      if config['exclude_lead_column_id'].present? &&
+         @conversation&.lead_column_id.to_i == config['exclude_lead_column_id'].to_i
+        return @run.log!('Agente de IA não atende nesta coluna do Leads: pulado.')
+      end
+
+      reply_text = @run.data['last_reply'].to_s
+      stop_keyword = config['stop_keyword'].to_s.strip.downcase
+      if stop_keyword.present? && reply_text.downcase.include?(stop_keyword)
+        transfer_from_ai(step)
+        return @run.log!("Agente de IA parou pela palavra de parada (#{stop_keyword}) e transferiu.")
+      end
 
       account = @conversation.account
       unless AiHub::Router.available?(account: account)
-        Rails.logger.warn("ConversationFlow #{@flow.id}: Hub de IA sem chave — bloco Agente de IA pulado.")
-        return
+        return @run.log!('Agente de IA pulado: Hub de IA sem chave configurada.')
       end
 
+      system = []
+      system << "Você é #{config['agent_name'].presence || 'o assistente virtual'}."
+      system << instruction
+      system << "Limites (o que você NÃO faz): #{config['limits']}" if config['limits'].present?
+      if config['transfer_agent_id'].present? || config['transfer_team_id'].present?
+        system << 'Se o cliente pedir um atendente humano ou o assunto sair dos seus limites, ' \
+                  'responda apenas que vai transferir para um atendente e não tente resolver.'
+      end
       history = @conversation.messages.where(private: false).order(:created_at).last(10).map do |message|
         { role: message.incoming? ? 'user' : 'assistant', content: message.content.to_s }
       end
       messages = [
-        { role: 'system', content: instruction },
+        { role: 'system', content: system.join("\n") },
         *history,
-        { role: 'user', content: @run.data['last_reply'].to_s.presence || 'Responda ao cliente.' }
+        { role: 'user', content: reply_text.presence || 'Responda ao cliente.' }
       ]
-      result = AiHub::Router.chat(feature: 'conversation_flow', account: account, messages: messages)
+      result = AiHub::Router.chat(feature: 'conversation_flow', account: account, messages: messages,
+                                  preferred_model: config['model'].presence)
       reply = result[:message].to_s.strip
-      if reply.blank?
-        Rails.logger.warn("ConversationFlow #{@flow.id}: Hub de IA sem resposta — bloco Agente de IA pulado.")
-        return
-      end
+      return @run.log!('Agente de IA pulado: Hub sem resposta.') if reply.blank?
 
       send_flow_text(reply)
+      @run.log!("Agente de IA respondeu#{result[:model] ? " (#{result[:model]})" : ''}.")
+    end
+
+    def transfer_from_ai(step)
+      config = step.config
+      if config['transfer_agent_id'].present?
+        Conversations::AssignmentService.new(
+          conversation: @conversation, assignee_id: config['transfer_agent_id']
+        ).perform
+      end
+      @conversation.update!(team_id: config['transfer_team_id']) if config['transfer_team_id'].present?
     end
 
     # Variáveis reutilizáveis: contato, agente, negócio, etiqueta,

@@ -30,7 +30,10 @@ class NotificationSetting < ApplicationRecord
   EMAIL_NOTIFICATION_FLAGS = ::Notification::NOTIFICATION_TYPES.transform_keys { |key| "email_#{key}".to_sym }.invert.freeze
   PUSH_NOTIFICATION_FLAGS = ::Notification::NOTIFICATION_TYPES.transform_keys { |key| "push_#{key}".to_sym }.invert.freeze
   DEFAULT_EMAIL_FLAGS = [].freeze
+  # conversation_creation entra: sem ele, a primeira mensagem de uma conversa
+  # nova não subia a janelinha do navegador para ninguém por padrão.
   DEFAULT_PUSH_FLAGS = %i[
+    push_conversation_creation
     push_conversation_assignment
     push_conversation_mention
     push_assigned_conversation_new_message

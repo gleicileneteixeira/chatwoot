@@ -10,6 +10,14 @@ class DealsAPI extends ApiClient {
     return axios.get(`${this.url}?pipeline_id=${pipelineId}`);
   }
 
+  // Quadro/lista paginado: 15 por etapa + totais reais por etapa.
+  // Com stageId/offset, traz a página seguinte só daquela etapa.
+  getBoardPage(pipelineId, params = {}) {
+    return axios.get(this.url, {
+      params: { pipeline_id: pipelineId, paginated: 1, per_stage: 15, ...params },
+    });
+  }
+
   getByContact(contactId) {
     return axios.get(`${this.url}?contact_id=${contactId}`);
   }

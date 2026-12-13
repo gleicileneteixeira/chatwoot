@@ -44,6 +44,7 @@ const emit = defineEmits([
   'open-stage-automation',
   'toggle-stage-automation',
   'open-stage-bulk-message',
+  'load-more-stage',
 ]);
 
 const { t } = useI18n();
@@ -153,10 +154,17 @@ const onListChange = (stageId, event) => {
       list.push(deal);
     }
   }
+  // Mudou de coluna e ainda há cards não carregados nela: sem posição,
+  // o servidor põe no fim real da fila (não no fim dos 15 visíveis).
+  const totals = props.stageTotals?.[stageId];
+  const hasUnloaded = totals && totals.loaded < totals.total;
   emit('move-deal', {
     id: movedDealId,
     stageId,
-    position: positionForMove(stageId, movedDealId),
+    position:
+      event.added && hasUnloaded
+        ? undefined
+        : positionForMove(stageId, movedDealId),
   });
 };
 
@@ -174,6 +182,16 @@ const onDropZoneAdd = (zoneName, event) => {
   if (zoneName === 'won') emit('mark-as-won', movedDealId);
   if (zoneName === 'lost') emit('request-lost', movedDealId);
   if (zoneName === 'delete') emit('request-delete', movedDealId);
+};
+
+// Rolar a coluna até perto do fim carrega os próximos 15 da etapa.
+const onColumnScroll = (stage, event) => {
+  const el = event.target;
+  if (el.scrollTop + el.clientHeight < el.scrollHeight - 240) return;
+  const totals = props.stageTotals?.[stage.id];
+  if (totals && !totals.loading && totals.loaded < totals.total) {
+    emit('load-more-stage', stage.id);
+  }
 };
 
 const startRenameStage = stage => {
@@ -281,6 +299,7 @@ const confirmRenameStage = stage => {
         :delay-on-touch-only="true"
         class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto"
         @change="onListChange(stage.id, $event)"
+        @scroll="onColumnScroll(stage, $event)"
       >
         <template #item="{ element }">
           <div :data-deal-id="element.id" @click="$emit('select-deal', element)">
@@ -293,6 +312,27 @@ const confirmRenameStage = stage => {
           </div>
         </template>
       </Draggable>
+      <div
+        v-if="stageTotals?.[stage.id]?.total > stageTotals[stage.id].loaded"
+        class="flex flex-col items-center gap-1 px-1 py-2"
+      >
+        <span class="text-xs text-slate-400 dark:text-slate-500">
+          {{
+            t('KANBAN.BOARD_SHOWING', {
+              loaded: stageTotals[stage.id].loaded,
+              total: stageTotals[stage.id].total,
+            })
+          }}
+        </span>
+        <button
+          type="button"
+          :disabled="stageTotals[stage.id].loading"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          @click="emit('load-more-stage', stage.id)"
+        >
+          {{ t('KANBAN.BOARD_LOAD_MORE') }}
+        </button>
+      </div>
       <p
         v-if="dealsByStage(stage.id).length === 0"
         class="px-1 py-2 text-center text-xs text-slate-400 dark:text-slate-500"

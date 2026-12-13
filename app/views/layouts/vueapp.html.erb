@@ -5,11 +5,14 @@
     <title>
       <%= @global_config['INSTALLATION_NAME'] %>
     </title>
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, user-scalable=0"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, user-scalable=0, viewport-fit=cover"/>
+    <%# theme-color paints the mobile browser bars (top and bottom); it must
+        exist even when the manifest is off, and the dashboard updates it to
+        the chosen mode color after load. %>
+    <meta name="msapplication-TileColor" content="<%= InstallationBranding.color %>">
+    <meta name="theme-color" content="<%= InstallationBranding.color %>">
     <% if @global_config['DISPLAY_MANIFEST'] %>
-      <meta name="msapplication-TileColor" content="<%= InstallationBranding.color %>">
       <meta name="msapplication-TileImage" content="<%= InstallationBranding.favicon %>">
-      <meta name="theme-color" content="<%= InstallationBranding.color %>">
       <meta name="mobile-web-app-capable" content="yes">
       <meta name="apple-mobile-web-app-capable" content="yes">
       <meta name="apple-mobile-web-app-status-bar-style" content="default">

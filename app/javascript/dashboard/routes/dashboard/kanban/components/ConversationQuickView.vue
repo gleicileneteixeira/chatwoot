@@ -57,6 +57,7 @@ import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import MessageList from 'dashboard/components-next/message/MessageList.vue';
 import AudioRecorder from 'dashboard/components/widgets/WootWriter/AudioRecorder.vue';
+import AudioRecorderControls from 'dashboard/components/widgets/WootWriter/AudioRecorderControls.vue';
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import AttachmentsPreview from 'dashboard/components/widgets/AttachmentsPreview.vue';
 import ReplyToMessage from 'dashboard/components/widgets/conversation/ReplyToMessage.vue';
@@ -796,9 +797,21 @@ const restartAudioRecorder = () => {
   });
 };
 
-const toggleAudioRecorderPlayPause = () => {
+const toggleAudioRecorderPlayPause = action => {
   if (!audioRecorderRef.value) return;
-  if (recordingAudioState.value === 'recording-paused') {
+  // Botões agrupados: pausar, continuar gravando e ouvir. Ouvir com
+  // a gravação pausada encerra a gravação e toca a prévia.
+  if (action === 'pause') {
+    audioRecorderRef.value.pauseRecording();
+  } else if (action === 'resume') {
+    audioRecorderRef.value.resumeRecording();
+  } else if (action === 'listen') {
+    if (recordingAudioState.value === 'recording-paused') {
+      audioRecorderRef.value.stopAndPreview();
+    } else {
+      audioRecorderRef.value.playPause();
+    }
+  } else if (recordingAudioState.value === 'recording-paused') {
     audioRecorderRef.value.resumeRecording();
   } else if (!recordingAudioState.value) {
     audioRecorderRef.value.pauseRecording();
@@ -807,11 +820,6 @@ const toggleAudioRecorderPlayPause = () => {
   }
 };
 
-const audioActionIcon = computed(() =>
-  !recordingAudioState.value || recordingAudioState.value === 'playing'
-    ? 'i-ph-pause-fill'
-    : 'i-ph-play-fill'
-);
 
 const onFinishRecorder = async file => {
   recordingAudioState.value = 'stopped';
@@ -924,7 +932,7 @@ const hasComposerContent = computed(
 
 const isSendDisabled = computed(() => {
   if (isEditorDisabled.value) return true;
-  if (recordingAudioState.value === 'recording-paused') return false;
+  if (isRecordingAudio.value) return false;
   if (attachedFiles.value.length > 0 || hasRecordedAudio.value) return false;
   return !replyText.value.trim() || replyText.value.length > maxLength.value;
 });
@@ -1094,7 +1102,11 @@ const confirmSend = async () => {
 };
 
 const onSendReply = () => {
-  if (recordingAudioState.value === 'recording-paused') {
+  if (
+    isRecordingAudio.value &&
+    (!recordingAudioState.value ||
+      recordingAudioState.value === 'recording-paused')
+  ) {
     // Enviar com a gravação pausada finaliza e envia ao terminar.
     sendRecordedAudioAfterUpload.value = true;
     audioRecorderRef.value?.stopRecording();
@@ -1408,10 +1420,9 @@ onUnmounted(() => {
           @remove-attachment="removeAttachment"
         />
 
-        <!-- Gravando: lixeira descarta, play/pause NO MEIO da barra
-          sobre a onda (igual ao WhatsApp oficial), tempo, gravar de
-          novo e enviar — igual ao compositor compacto da tela de
-          conversas. -->
+        <!-- Gravando: lixeira e tempo juntos de um lado, onda,
+          pausar/continuar/ouvir agrupados e a setinha de enviar
+          sempre colorida no canto. -->
         <div
           v-if="isRecordingAudio"
           class="relative flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-600 dark:bg-slate-800"
@@ -1424,13 +1435,11 @@ onUnmounted(() => {
           >
             <span class="i-ph-trash size-5" />
           </button>
-          <button
-            type="button"
-            class="absolute left-1/2 top-1/2 z-10 flex size-8 shrink-0 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-            @click="toggleAudioRecorderPlayPause"
+          <span
+            class="shrink-0 text-sm tabular-nums text-slate-700 dark:text-slate-200"
           >
-            <span class="size-4" :class="audioActionIcon" />
-          </button>
+            {{ recordingAudioDurationText || '00:00' }}
+          </span>
           <div class="min-w-0 flex-1">
             <AudioRecorder
               ref="audioRecorderRef"
@@ -1447,13 +1456,16 @@ onUnmounted(() => {
               @record-resumed="recordingAudioState = ''"
             />
           </div>
-          <span
-            class="shrink-0 text-sm tabular-nums text-slate-700 dark:text-slate-200"
-          >
-            {{ recordingAudioDurationText || '00:00' }}
-          </span>
+          <AudioRecorderControls
+            :recording-audio-state="recordingAudioState"
+            @pause-recording="toggleAudioRecorderPlayPause('pause')"
+            @resume-recording="toggleAudioRecorderPlayPause('resume')"
+            @listen-preview="toggleAudioRecorderPlayPause('listen')"
+          />
           <button
-            v-if="recordingAudioState"
+            v-if="
+              ['stopped', 'paused', 'playing'].includes(recordingAudioState)
+            "
             type="button"
             :title="t('CONVERSATION.REPLYBOX.COMPACT.RECORD_AGAIN')"
             class="shrink-0 rounded-lg p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
@@ -1462,11 +1474,10 @@ onUnmounted(() => {
             <span class="i-ph-microphone size-5" />
           </button>
           <button
-            v-if="hasRecordedAudio || recordingAudioState === 'recording-paused'"
             type="button"
             :title="sendButtonLabel"
-            :disabled="isSendDisabled || sendRecordedAudioAfterUpload"
-            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-woot-500 text-white hover:bg-woot-600 disabled:opacity-50"
+            :disabled="sendRecordedAudioAfterUpload"
+            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-woot-500 text-white hover:bg-woot-600 disabled:opacity-50"
             @click="onSendReply"
           >
             <span class="i-lucide-send size-4" />

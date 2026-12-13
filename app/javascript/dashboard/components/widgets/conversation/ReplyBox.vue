@@ -414,9 +414,10 @@ export default {
     isReplyButtonDisabled() {
       if (this.isEditorDisabled) return true;
       if (this.isATwitterInbox) return true;
-      if (this.recordingAudioState === 'recording-paused') {
-        // Let the user send the paused audio: sending finalizes the
-        // recording and delivers it once the upload completes.
+      if (this.isRecordingAudio) {
+        // Enviar gravando ou pausado finaliza a gravação e entrega
+        // quando o envio do arquivo termina. A setinha fica sempre
+        // colorida e clicável durante a gravação.
         return false;
       }
       if (
@@ -1411,8 +1412,13 @@ export default {
           });
     },
     async onSendReply() {
-      if (this.recordingAudioState === 'recording-paused') {
-        // Finish the paused recording and send it once the upload completes.
+      if (
+        this.isRecordingAudio &&
+        (!this.recordingAudioState ||
+          this.recordingAudioState === 'recording-paused')
+      ) {
+        // Finish the recording (gravando ou pausada) and send it once
+        // the upload completes.
         this.sendRecordedAudioAfterUpload = true;
         this.$refs.audioRecorderInput?.stopRecording();
         return;
@@ -1564,12 +1570,22 @@ export default {
         this.resetAudioRecorderInput();
       }
     },
-    toggleAudioRecorderPlayPause() {
+    toggleAudioRecorderPlayPause(action) {
       if (!this.$refs.audioRecorderInput) return;
-      // One central button toggles, WhatsApp-style: while recording it
-      // pauses, while paused it resumes. Once the recording is finished
-      // it plays/pauses the recorded audio preview instead.
-      if (this.recordingAudioState === 'recording-paused') {
+      // Botões agrupados: pausar, continuar gravando e ouvir, cada um
+      // com sua ação. Ouvir com a gravação pausada encerra a gravação
+      // e toca a prévia.
+      if (action === 'pause') {
+        this.$refs.audioRecorderInput.pauseRecording();
+      } else if (action === 'resume') {
+        this.$refs.audioRecorderInput.resumeRecording();
+      } else if (action === 'listen') {
+        if (this.recordingAudioState === 'recording-paused') {
+          this.$refs.audioRecorderInput.stopAndPreview();
+        } else {
+          this.$refs.audioRecorderInput.playPause();
+        }
+      } else if (this.recordingAudioState === 'recording-paused') {
         this.$refs.audioRecorderInput.resumeRecording();
       } else if (!this.recordingAudioState) {
         this.$refs.audioRecorderInput.pauseRecording();

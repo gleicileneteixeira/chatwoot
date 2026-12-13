@@ -37,6 +37,10 @@ module ConversationFlows
           fire('conversation_status_changed', account: conversation.account, conversation: conversation,
                                                status: conversation.status)
         end
+        if changed_attributes.key?('lead_column_id') && conversation.lead_column_id.present?
+          fire('lead_column_changed', account: conversation.account, conversation: conversation,
+                                       lead_column_id: conversation.lead_column_id)
+        end
         return unless changed_attributes.key?('label_list')
 
         raw_before = changed_attributes['label_list']&.first
@@ -47,6 +51,18 @@ module ConversationFlows
         end
       rescue StandardError => e
         Rails.logger.error("ConversationFlows::TriggerService conversation_updated: #{e.message}")
+      end
+
+      # Tarefa do negócio venceu (chamado pelo job de lembrete, uma
+      # vez por tarefa, junto do aviso ao responsável).
+      def deal_task_overdue(event)
+        deal = event&.deal
+        return if deal.blank?
+
+        conversation = deal.conversation || deal.contact&.conversations&.order(:updated_at)&.last
+        fire('deal_task_overdue', account: deal.account, conversation: conversation, deal: deal)
+      rescue StandardError => e
+        Rails.logger.error("ConversationFlows::TriggerService deal_task_overdue: #{e.message}")
       end
 
       def deal_event(deal, trigger)
@@ -68,15 +84,27 @@ module ConversationFlows
         true
       end
 
-      def fire(trigger, account:, conversation: nil, deal: nil, message: nil, label: nil, status: nil)
+      def fire(trigger, account:, conversation: nil, deal: nil, message: nil, label: nil, status: nil, lead_column_id: nil)
         return if account.blank?
 
         ConversationFlow.active.where(account: account, trigger_type: trigger).find_each do |flow|
           next unless flow.applies_to?(conversation)
-          next unless flow.trigger_matches?(message: message, conversation: conversation, deal: deal, label: label, status: status)
+          unless flow.trigger_matches?(message: message, conversation: conversation, deal: deal, label: label, status: status,
+                                       lead_column_id: lead_column_id)
+            next
+          end
 
           variables = {}
-          variables['mensagem'] = message.content.to_s if message.present?
+          if message.present?
+            variables['mensagem'] = message.content.to_s
+            if message.incoming?
+              variables['mensagem_recebida'] = message.content.to_s
+              variables['last_reply'] = message.content.to_s
+            else
+              variables['mensagem_enviada'] = message.content.to_s
+              variables['last_sent'] = message.content.to_s
+            end
+          end
           variables['etiqueta'] = label.to_s if label.present?
           ExecutorService.new(flow, conversation, deal: deal, variables: variables).start
         rescue StandardError => e

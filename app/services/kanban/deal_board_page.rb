@@ -1,0 +1,57 @@
+# Página do quadro de negócios: 15 cards por etapa (igual ao Leads),
+# com os totais reais de cada etapa calculados no servidor sobre o
+# escopo já filtrado. Rolar a coluna pede a página seguinte só daquela
+# etapa (stage_id + offset); sem stage_id, vem a primeira página de
+# todas as etapas de uma vez.
+class Kanban::DealBoardPage
+  PER_STAGE = 15
+  MAX_PER_STAGE = 50
+
+  def initialize(scope, params)
+    @scope = scope
+    @params = params
+  end
+
+  def perform
+    {
+      deals: page_deals,
+      stage_totals: stage_totals,
+      per_stage: per_stage
+    }
+  end
+
+  private
+
+  def per_stage
+    requested = @params[:per_stage].to_i
+    requested = PER_STAGE if requested <= 0
+    [requested, MAX_PER_STAGE].min
+  end
+
+  def page_deals
+    if @params[:stage_id].present?
+      offset = [@params[:offset].to_i, 0].max
+      return @scope.where(stage_id: @params[:stage_id])
+                   .order(:position, :id)
+                   .offset(offset)
+                   .limit(per_stage)
+    end
+
+    # Primeira página de cada etapa numa consulta só: numera os cards
+    # dentro da etapa e fica com os primeiros de cada uma.
+    ranked = @scope.select(
+      'deals.id',
+      Arel.sql('ROW_NUMBER() OVER (PARTITION BY deals.stage_id ORDER BY deals.position, deals.id) AS board_rank')
+    )
+    ids = Deal.from(ranked, :ranked_deals).where('board_rank <= ?', per_stage).pluck(:id)
+    @scope.where(id: ids).order(:stage_id, :position, :id)
+  end
+
+  # Contador e soma do cabeçalho são do total real da etapa (com os
+  # filtros aplicados), nunca só dos cards já carregados na tela.
+  def stage_totals
+    @scope.group(:stage_id)
+          .pluck(:stage_id, Arel.sql('COUNT(*)'), Arel.sql('COALESCE(SUM(deals.amount_in_cents), 0)'))
+          .to_h { |stage_id, total, amount| [stage_id, { total: total.to_i, amount_in_cents: amount.to_i }] }
+  end
+end

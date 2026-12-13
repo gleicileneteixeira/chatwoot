@@ -8,8 +8,8 @@
     },
     "FAILED_TO_SEND": "Failed to send",
     "PUSH_NOTIFICATIONS": {
-      "DISABLED": "Message notifications are turned off.",
-      "ACTIVATE": "Turn on",
+      "DISABLED": "Browser notification pop-ups are off. Turn them on to be alerted when a message arrives.",
+      "ACTIVATE": "Turn on notifications",
       "CLOSE": "Dismiss notification warning",
       "BLOCKED": "Notifications are blocked in your browser. Allow them in this site's settings."
     },

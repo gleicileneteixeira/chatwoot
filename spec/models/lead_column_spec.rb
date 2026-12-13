@@ -34,12 +34,38 @@ describe LeadColumn do
     column = account.lead_columns.create!(name: 'Aguardando retorno')
     account.update!(leads_board_order: ['open', column.board_key, 'pending', 'resolved', 'custom:999'])
 
-    expect(described_class.board_order(account)).to eq(['open', column.board_key, 'pending', 'resolved'])
+    expect(described_class.board_order(account)).to eq(['open', column.board_key, 'pending', 'snoozed', 'resolved'])
   end
 
   it 'sem ordem salva, fixas primeiro e personalizadas depois' do
     column = account.lead_columns.create!(name: 'Follow-up')
 
-    expect(described_class.board_order(account)).to eq(%w[open pending resolved] + [column.board_key])
+    expect(described_class.board_order(account)).to eq(%w[open pending snoozed resolved] + [column.board_key])
+  end
+
+  it 'ocultar coluna fixa não muda status nem tira o card da personalizada' do
+    column = account.lead_columns.create!(name: 'Aguardando retorno')
+    pending = create(:conversation, account: account, status: 'pending')
+    marked = create(:conversation, account: account, status: 'pending', lead_column: column)
+    account.update!(leads_hidden_columns: ['pending'])
+
+    expect(described_class.hidden_fixed_keys(account)).to eq(['pending'])
+    expect(pending.reload.status).to eq('pending')
+    expect(marked.reload.lead_column).to eq(column)
+    # A ordem do quadro continua com a oculta, para reexibir no lugar.
+    expect(described_class.board_order(account)).to include('pending')
+  end
+
+  it 'ocultas só aceitam chaves fixas conhecidas, sem duplicar' do
+    account.update!(leads_hidden_columns: ['pending', 'pending', 'custom:1', 'inventada'])
+
+    expect(described_class.hidden_fixed_keys(account)).to eq(['pending'])
+  end
+
+  it 'coluna fixa Adiado entra na ordem salva antiga e pode ser ocultada' do
+    account.update!(leads_board_order: %w[resolved open pending], leads_hidden_columns: ['snoozed'])
+
+    expect(described_class.board_order(account)).to eq(%w[resolved open pending snoozed])
+    expect(described_class.hidden_fixed_keys(account)).to eq(['snoozed'])
   end
 end

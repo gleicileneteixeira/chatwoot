@@ -29,6 +29,7 @@ class ConversationFlow < ApplicationRecord
     conversation_created message_received message_sent
     conversation_status_changed label_added
     deal_created deal_moved_to_stage deal_won deal_lost
+    lead_column_changed deal_task_overdue
     webhook
   ].freeze
 
@@ -44,7 +45,7 @@ class ConversationFlow < ApplicationRecord
   scope :ordered, -> { order(:id) }
 
   def first_step
-    steps.first
+    steps.find { |step| step.block_type == 'start' } || steps.first
   end
 
   def applies_to?(conversation)
@@ -56,8 +57,9 @@ class ConversationFlow < ApplicationRecord
 
   # Condições do gatilho (trigger_config): palavra-chave, só conversa
   # sem atribuição, etapa/funil, etiqueta, status. Vazio = sempre.
-  def trigger_matches?(message: nil, conversation: nil, deal: nil, label: nil, status: nil)
+  def trigger_matches?(message: nil, conversation: nil, deal: nil, label: nil, status: nil, lead_column_id: nil)
     config = trigger_config || {}
+    return false if config['lead_column_id'].present? && lead_column_id.to_i != config['lead_column_id'].to_i
     return false if config['only_unassigned'] && conversation&.assignee_id.present?
     return false if config['stage_id'].present? && deal&.stage_id.to_i != config['stage_id'].to_i
     return false if config['pipeline_id'].present? && deal&.pipeline_id.to_i != config['pipeline_id'].to_i
@@ -68,10 +70,12 @@ class ConversationFlow < ApplicationRecord
     keywords = Array(config['keywords']).map { |k| k.to_s.strip.downcase }.reject(&:blank?)
     return true if keywords.empty?
 
-    content = message.content.to_s.downcase
+    content = message.content.to_s.strip.downcase
     case config['keyword_operator'].to_s
-    when 'equals' then keywords.include?(content.strip)
-    when 'starts_with' then keywords.any? { |k| content.strip.start_with?(k) }
+    when 'equals' then keywords.include?(content)
+    when 'starts_with' then keywords.any? { |k| content.start_with?(k) }
+    when 'ends_with' then keywords.any? { |k| content.end_with?(k) }
+    when 'not_contains' then keywords.none? { |k| content.include?(k) }
     else keywords.any? { |k| content.include?(k) }
     end
   end

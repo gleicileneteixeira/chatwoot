@@ -22,4 +22,8 @@ class LeadColumnPolicy < ApplicationPolicy
   def reorder?
     @account_user.administrator?
   end
+
+  def hidden?
+    @account_user.administrator?
+  end
 end

@@ -107,10 +107,13 @@ class Whatsapp::Providers::BaseService
   end
 
   def create_payload_based_on_items(message)
-    if message.content_attributes['items'].length <= 3
-      create_button_payload(message)
-    else
+    # O bloco do fluxo pode forçar botões ou lista; sem isso, vale a
+    # regra antiga pela quantidade de itens.
+    forced = message.content_attributes['interactive_type'].to_s
+    if forced == 'list' || (forced != 'button' && message.content_attributes['items'].length > 3)
       create_list_payload(message)
+    else
+      create_button_payload(message)
     end
   end
 

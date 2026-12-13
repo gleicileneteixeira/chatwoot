@@ -9,7 +9,6 @@ import {
 
 import ChatListHeader from './ChatListHeader.vue';
 import ConversationList from './ConversationList.vue';
-import PushNotificationBanner from './PushNotificationBanner.vue';
 import InstallAppBanner from './InstallAppBanner.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import ConversationFilter from 'next/filter/ConversationFilter.vue';
@@ -1076,7 +1075,6 @@ watch(conversationFilters, (newVal, oldVal) => {
       @chat-tab-change="updateAssigneeTab"
     />
 
-    <PushNotificationBanner :account-id="currentAccountId" />
     <InstallAppBanner :account-id="currentAccountId" />
 
     <p

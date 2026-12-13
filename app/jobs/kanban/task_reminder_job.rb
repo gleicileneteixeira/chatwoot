@@ -36,6 +36,7 @@ class Kanban::TaskReminderJob < ApplicationJob
       # Negócio ganho/perdido não gera aviso; só marca como avisado.
       if event.deal.blank? || event.deal.open?
         Kanban::TaskReminderPushService.new(event: event).perform
+        ConversationFlows::TriggerService.deal_task_overdue(event) if event.deal&.open?
       end
       event.update!(reminded_at: Time.current)
     end

@@ -1,10 +1,10 @@
 # Coluna personalizada do kanban de Leads (conversas), por conta.
 # A conversa marcada nela continua com o status dela (aberta segue
-# aberta); arrastar para Aberto/Pendente/Resolvido limpa a marca e
+# aberta); arrastar para Aberto/Pendente/Adiado/Resolvido limpa a marca e
 # muda o status. Excluir a coluna devolve os cards para a coluna do
 # status de cada um (dependent: :nullify).
 class LeadColumn < ApplicationRecord
-  FIXED_KEYS = %w[open pending resolved].freeze
+  FIXED_KEYS = %w[open pending snoozed resolved].freeze
 
   belongs_to :account
   has_many :conversations, dependent: :nullify, inverse_of: :lead_column
@@ -26,7 +26,21 @@ class LeadColumn < ApplicationRecord
   def self.board_order(account)
     saved = Array(account.leads_board_order).map(&:to_s)
     valid = FIXED_KEYS + account.lead_columns.ordered.map(&:board_key)
-    (saved & valid) + (valid - saved)
+    order = saved & valid
+    # Coluna fixa nova (Adiado) entra no lugar natural dela, depois do
+    # Pendente, mesmo em conta com ordem salva de antes dela existir.
+    (valid - order).each do |key|
+      pending_index = order.index('pending') if key == 'snoozed'
+      pending_index ? order.insert(pending_index + 1, key) : order << key
+    end
+    order
+  end
+
+  # Colunas fixas ocultas do quadro (ocultar não exclui nem muda o
+  # status de ninguém; a ordem salva continua valendo ao reexibir).
+  # Só chaves fixas conhecidas entram, sem duplicar.
+  def self.hidden_fixed_keys(account)
+    Array(account.leads_hidden_columns).map(&:to_s) & FIXED_KEYS
   end
 
   private

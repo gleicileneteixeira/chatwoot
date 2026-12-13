@@ -547,6 +547,21 @@ describe ConversationFinder do
         expect(conversation_finder.perform[:conversations].map(&:id)).to eq([unmarked.id])
       end
 
+      it 'filters the snoozed column by period and excludes marked snoozed conversations' do
+        zone = ActiveSupport::TimeZone['America/Sao_Paulo']
+        column = account.lead_columns.create!(name: 'Follow-up')
+        snoozed_today = create(:conversation, account: account, inbox: inbox, status: :snoozed,
+                                              updated_at: zone.now.beginning_of_day + 1.hour)
+        create(:conversation, account: account, inbox: inbox, status: :snoozed,
+                              updated_at: zone.now.beginning_of_day - 1.hour)
+        create(:conversation, account: account, inbox: inbox, status: :snoozed, lead_column: column,
+                              updated_at: zone.now.beginning_of_day + 1.hour)
+        params.merge!(status: 'snoozed', lead_column_id: 'none', column_period: 'today')
+        params.delete(:resolved_period)
+
+        expect(conversation_finder.perform[:conversations].map(&:id)).to eq([snoozed_today.id])
+      end
+
       it 'returns all resolved conversations with period all' do
         params[:resolved_period] = 'all'
         create_list(:conversation, 2, account: account, inbox: inbox, status: :resolved,

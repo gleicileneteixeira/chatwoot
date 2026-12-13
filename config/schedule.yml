@@ -97,3 +97,9 @@ account_backup_schedule_job:
   cron: '15 * * * *'
   class: 'AccountBackup::ScheduleJob'
   queue: scheduled_jobs
+
+# executed every minute: IA de resgate responde caixa sem resposta no tempo
+ai_hub_rescue_job:
+  cron: '*/1 * * * *'
+  class: 'AiHub::RescueJob'
+  queue: scheduled_jobs

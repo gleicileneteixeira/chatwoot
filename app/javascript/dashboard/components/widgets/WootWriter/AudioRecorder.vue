@@ -43,6 +43,7 @@ const isPlaying = ref(false);
 const hasRecording = ref(false);
 const recordedAudioUrl = ref(null);
 let isUnmounting = false;
+let playPreviewWhenReady = false;
 
 const DEFAULT_WAVE_COLOR = '#1F93FF';
 const DEFAULT_PROGRESS_COLOR = '#6E6F73';
@@ -146,14 +147,23 @@ const initWaveSurfer = () => {
       });
       if (recordedAudioUrl.value) URL.revokeObjectURL(recordedAudioUrl.value);
       recordedAudioUrl.value = URL.createObjectURL(audioBlob);
-      wavesurfer.value.load(recordedAudioUrl.value).catch(error => {
-        // WaveSurfer aborts an in-flight load when the recorder is removed.
+      wavesurfer.value
+        .load(recordedAudioUrl.value)
+        .then(() => {
+          if (playPreviewWhenReady && !isUnmounting) {
+            playPreviewWhenReady = false;
+            wavesurfer.value.play();
+            isPlaying.value = true;
+          }
+        })
+        .catch(error => {
+          // WaveSurfer aborts an in-flight load when the recorder is removed.
         // That is expected while closing the composer/modal and must not become
-        // an unhandled promise rejection in the browser.
-        if (error?.name !== 'AbortError' && !isUnmounting) {
-          emit('recordError', { error });
-        }
-      });
+          // an unhandled promise rejection in the browser.
+          if (error?.name !== 'AbortError' && !isUnmounting) {
+            emit('recordError', { error });
+          }
+        });
       emit('finishRecord', {
         name: file.name,
         type: file.type,
@@ -214,6 +224,14 @@ const startRecording = async () => {
   }
 };
 
+// Ouvir com a gravação pausada: encerra a gravação e toca a prévia
+// assim que ela carrega.
+const stopAndPreview = () => {
+  if (!isRecording.value) return;
+  playPreviewWhenReady = true;
+  stopRecording();
+};
+
 const playPause = () => {
   if (hasRecording.value) {
     wavesurfer.value.playPause();
@@ -244,6 +262,7 @@ defineExpose({
   stopRecording,
   pauseRecording,
   resumeRecording,
+  stopAndPreview,
   record,
 });
 </script>

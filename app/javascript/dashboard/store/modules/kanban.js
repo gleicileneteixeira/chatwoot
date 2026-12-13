@@ -27,6 +27,13 @@ export const state = {
   pipelines: [],
   stages: [],
   deals: [],
+  // Quadro paginado (15 por etapa): totais reais por etapa vindos do
+  // servidor e o funil/filtros da carga atual, para rolar a coluna
+  // buscar a página seguinte com o mesmo recorte.
+  boardPipelineId: null,
+  boardStageTotals: {},
+  boardParams: {},
+  boardLoadingStages: {},
   contactDeals: [],
   contactDealsContactId: null,
   dealEvents: [],
@@ -69,6 +76,12 @@ export const getters = {
       .filter(deal => deal.stage_id === Number(stageId))
       .sort((a, b) => a.position - b.position);
   },
+  getBoardStageTotals(_state) {
+    return _state.boardStageTotals;
+  },
+  getBoardLoadingStages(_state) {
+    return _state.boardLoadingStages;
+  },
   getDealById: _state => id => {
     return _state.deals.find(deal => deal.id === Number(id)) || {};
   },
@@ -107,6 +120,10 @@ export const getters = {
   },
 };
 
+// Só a última carga do quadro vale: trocar de funil/filtro rápido não
+// pode deixar a resposta antiga sobrescrever a nova.
+let boardRequestToken = 0;
+
 export const actions = {
   getPipelines: async function getPipelines({ commit }) {
     commit(types.SET_KANBAN_UI_FLAG, { isFetching: true });
@@ -141,15 +158,59 @@ export const actions = {
     }
   },
 
-  getBoard: async function getBoard({ commit }, pipelineId) {
+  // Primeira página do quadro: 15 por etapa + totais reais. Busca e
+  // filtros vão para o servidor (params), então recarregar com filtro
+  // continua paginado.
+  getBoard: async function getBoard({ commit }, { pipelineId, params = {} }) {
     commit(types.SET_KANBAN_UI_FLAG, { isFetchingBoard: true });
+    boardRequestToken += 1;
+    const token = boardRequestToken;
     try {
-      const response = await DealsAPI.getByPipeline(pipelineId);
-      commit(types.SET_KANBAN_DEALS, response.data.payload || []);
+      const response = await DealsAPI.getBoardPage(pipelineId, params);
+      if (token !== boardRequestToken) return;
+      commit(types.SET_KANBAN_BOARD_PAGE, {
+        pipelineId,
+        params,
+        deals: response.data.payload || [],
+        stageTotals: response.data.meta?.stage_totals || {},
+      });
     } catch (error) {
       // Ignore error
     } finally {
       commit(types.SET_KANBAN_UI_FLAG, { isFetchingBoard: false });
+    }
+  },
+
+  // Página seguinte de uma etapa (rolar a coluna / lista). O offset é
+  // quantos cards da etapa já estão na tela.
+  loadMoreStageDeals: async function loadMoreStageDeals(
+    { commit, state: _state },
+    stageId
+  ) {
+    if (_state.boardLoadingStages[stageId]) return;
+    const loaded = _state.deals.filter(
+      deal => deal.stage_id === Number(stageId)
+    ).length;
+    const total = _state.boardStageTotals[stageId]?.total ?? loaded;
+    if (loaded >= total) return;
+    commit(types.SET_KANBAN_BOARD_LOADING_STAGE, { stageId, loading: true });
+    try {
+      const response = await DealsAPI.getBoardPage(_state.boardPipelineId, {
+        ..._state.boardParams,
+        stage_id: stageId,
+        offset: loaded,
+      });
+      commit(types.APPEND_KANBAN_BOARD_PAGE, {
+        deals: response.data.payload || [],
+        stageTotals: response.data.meta?.stage_totals || {},
+      });
+    } catch (error) {
+      // Ignore error: rolar de novo tenta outra vez.
+    } finally {
+      commit(types.SET_KANBAN_BOARD_LOADING_STAGE, {
+        stageId,
+        loading: false,
+      });
     }
   },
 
@@ -728,6 +789,23 @@ export const actions = {
   },
 };
 
+// Ajusta o total real da etapa quando um card entra/sai/muda de valor
+// na tela, sem recarregar o quadro. Só vale para o funil carregado.
+const adjustStageTotal = (_state, deal, deltaTotal, deltaAmount) => {
+  if (!deal || deal.pipeline_id !== _state.boardPipelineId) return;
+  const current = _state.boardStageTotals[deal.stage_id] || {
+    total: 0,
+    amount_in_cents: 0,
+  };
+  _state.boardStageTotals = {
+    ..._state.boardStageTotals,
+    [deal.stage_id]: {
+      total: Math.max(0, current.total + deltaTotal),
+      amount_in_cents: current.amount_in_cents + deltaAmount,
+    },
+  };
+};
+
 export const mutations = {
   [types.SET_KANBAN_UI_FLAG](_state, data) {
     _state.uiFlags = {
@@ -761,6 +839,29 @@ export const mutations = {
   },
   [types.SET_KANBAN_DEALS](_state, deals) {
     _state.deals = deals;
+    if (deals.length === 0) _state.boardStageTotals = {};
+  },
+  [types.SET_KANBAN_BOARD_PAGE](_state, { pipelineId, params, deals, stageTotals }) {
+    _state.boardPipelineId = Number(pipelineId);
+    _state.boardParams = params || {};
+    _state.deals = deals;
+    _state.boardStageTotals = stageTotals || {};
+    _state.boardLoadingStages = {};
+  },
+  [types.APPEND_KANBAN_BOARD_PAGE](_state, { deals, stageTotals }) {
+    const known = new Set(_state.deals.map(deal => deal.id));
+    deals.forEach(deal => {
+      if (!known.has(deal.id)) _state.deals.push(deal);
+    });
+    if (stageTotals && Object.keys(stageTotals).length) {
+      _state.boardStageTotals = stageTotals;
+    }
+  },
+  [types.SET_KANBAN_BOARD_LOADING_STAGE](_state, { stageId, loading }) {
+    _state.boardLoadingStages = {
+      ..._state.boardLoadingStages,
+      [stageId]: loading,
+    };
   },
   [types.SET_KANBAN_CONTACT_DEALS](_state, payload) {
     const deals = Array.isArray(payload) ? payload : payload.deals;
@@ -773,6 +874,7 @@ export const mutations = {
   // para nenhuma ação precisar recarregar lista inteira depois.
   [types.ADD_KANBAN_DEAL](_state, deal) {
     _state.deals.push(deal);
+    adjustStageTotal(_state, deal, 1, deal.amount_in_cents || 0);
     if (
       _state.contactDealsContactId &&
       deal.contact_id === _state.contactDealsContactId &&
@@ -782,10 +884,25 @@ export const mutations = {
     }
   },
   [types.EDIT_KANBAN_DEAL](_state, deal) {
-    if (_state.deals.some(item => item.id === deal.id)) {
+    const previous = _state.deals.find(item => item.id === deal.id);
+    if (previous) {
+      // Mudou de etapa (arraste/regra da fila): total sai de uma
+      // coluna e entra na outra; só valor: ajusta a soma.
+      if (previous.stage_id !== deal.stage_id) {
+        adjustStageTotal(_state, previous, -1, -(previous.amount_in_cents || 0));
+        adjustStageTotal(_state, deal, 1, deal.amount_in_cents || 0);
+      } else if ((previous.amount_in_cents || 0) !== (deal.amount_in_cents || 0)) {
+        adjustStageTotal(
+          _state,
+          deal,
+          0,
+          (deal.amount_in_cents || 0) - (previous.amount_in_cents || 0)
+        );
+      }
       updateRecord(_state.deals, deal);
     } else {
       _state.deals.push(deal);
+      adjustStageTotal(_state, deal, 1, deal.amount_in_cents || 0);
     }
     if (_state.contactDeals.some(item => item.id === deal.id)) {
       updateRecord(_state.contactDeals, deal);
@@ -797,6 +914,10 @@ export const mutations = {
     }
   },
   [types.DELETE_KANBAN_DEAL](_state, dealId) {
+    const previous = _state.deals.find(item => item.id === dealId);
+    if (previous) {
+      adjustStageTotal(_state, previous, -1, -(previous.amount_in_cents || 0));
+    }
     _state.deals = removeRecord(_state.deals, dealId);
     _state.contactDeals = removeRecord(_state.contactDeals, dealId);
   },

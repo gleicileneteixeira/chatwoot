@@ -14,12 +14,14 @@ import { CAPTAIN_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import inboxMixin from 'shared/mixins/inboxMixin';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import CopilotMenuBar from './CopilotMenuBar.vue';
+import AudioRecorderControls from './AudioRecorderControls.vue';
 import VideoCallButton from '../VideoCallButton.vue';
 import { REPLY_EDITOR_MODES, CHAR_LENGTH_WARNING } from './constants';
 
 export default {
   name: 'CompactReplyComposer',
   components: {
+    AudioRecorderControls,
     CopilotMenuBar,
     FileUpload,
     NextButton,
@@ -298,15 +300,6 @@ export default {
     enableDragAndDrop() {
       return !this.newConversationModalActive;
     },
-    audioActionIcon() {
-      // Same central toggle as the classic composer: while recording it
-      // pauses, while paused it resumes; after the recording finishes it
-      // plays/pauses the recorded preview.
-      if (!this.recordingAudioState || this.recordingAudioState === 'playing') {
-        return 'i-ph-pause-fill';
-      }
-      return 'i-ph-play-fill';
-    },
     charLengthClass() {
       return this.charactersRemaining < 0 ? 'text-n-ruby-9' : 'text-n-slate-11';
     },
@@ -408,25 +401,24 @@ export default {
           @click="$emit('cancelAudioRecorder')"
         />
       </div>
-      <!-- Play/pause no meio da barra, igual ao WhatsApp oficial: o
-        botão fica sobre a onda, centralizado, nos estados gravar,
-        pausado e prévia. -->
-      <NextButton
-        :icon="audioActionIcon"
-        color="slate"
-        variant="outline"
-        sm
-        class="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 !rounded-full bg-n-solid-1"
-        @click="$emit('toggleAudioRecorderPlayPause')"
-      />
-      <div class="compact-composer__audio-wave">
-        <slot name="audio" />
-      </div>
       <span class="text-sm tabular-nums text-n-slate-12">
         {{ recordingAudioDurationText || '00:00' }}
       </span>
+      <div class="compact-composer__audio-wave">
+        <slot name="audio" />
+      </div>
+      <!-- Pausar, continuar gravando e ouvir agrupados, um seguido
+        do outro, do lado do enviar. -->
+      <AudioRecorderControls
+        :recording-audio-state="recordingAudioState"
+        @pause-recording="$emit('toggleAudioRecorderPlayPause', 'pause')"
+        @resume-recording="$emit('toggleAudioRecorderPlayPause', 'resume')"
+        @listen-preview="$emit('toggleAudioRecorderPlayPause', 'listen')"
+      />
       <NextButton
-        v-if="recordingAudioState"
+        v-if="
+          ['stopped', 'paused', 'playing'].includes(recordingAudioState)
+        "
         v-tooltip.top="$t('CONVERSATION.REPLYBOX.COMPACT.RECORD_AGAIN')"
         icon="i-ph-microphone"
         color="ruby"
@@ -435,13 +427,12 @@ export default {
         @click="$emit('restartAudioRecorder')"
       />
       <NextButton
-        v-if="hasRecordedAudio || recordingAudioState === 'recording-paused'"
         v-tooltip.top="sendButtonText"
         icon="i-lucide-send"
         color="blue"
         sm
-        class="!rounded-full"
-        :disabled="isSendDisabled || isRecordedAudioSendPending"
+        class="!rounded-full shrink-0"
+        :disabled="isRecordedAudioSendPending"
         :is-loading="isRecordedAudioSendPending"
         @click="$emit('send')"
       />

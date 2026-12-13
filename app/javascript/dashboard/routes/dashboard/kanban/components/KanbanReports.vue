@@ -194,31 +194,16 @@ const lossReasons = computed(() => {
   return rows.map(row => ({ ...row, width: barWidth(row.count, max) }));
 });
 
-const openDeals = computed(() =>
-  props.deals.filter(deal => deal.status === 'open')
-);
-const wonDeals = computed(() =>
-  props.deals.filter(deal => deal.status === 'won')
-);
-const lostDeals = computed(() =>
-  props.deals.filter(deal => deal.status === 'lost')
-);
-
-const sumValue = deals =>
-  deals.reduce((total, deal) => total + (deal.amount_in_cents || 0), 0) / 100;
-
+// Valor aberto por etapa e ganhos/perdidos por mês vêm agregados do
+// servidor (métricas): o quadro carrega 15 por etapa, contar dos
+// cards carregados subcontaria.
 const valueByStage = computed(() => {
-  const rows = props.stages.map(stage => {
-    const stageDeals = openDeals.value.filter(
-      deal => deal.stage_id === stage.id
-    );
-    return {
-      id: stage.id,
-      name: stage.name,
-      count: stageDeals.length,
-      value: sumValue(stageDeals),
-    };
-  });
+  const rows = (metrics.value?.value_by_stage || []).map(row => ({
+    id: row.stage_id,
+    name: row.name,
+    count: row.count,
+    value: (row.value_cents || 0) / 100,
+  }));
   const max = Math.max(0, ...rows.map(row => row.value));
   return rows.map(row => ({ ...row, width: barWidth(row.value, max) }));
 });
@@ -243,21 +228,22 @@ const lastSixMonths = computed(() => {
 });
 
 const monthly = computed(() => {
+  const byKey = {};
+  (metrics.value?.monthly_decided || []).forEach(row => {
+    byKey[row.key] = row;
+  });
   const rows = lastSixMonths.value.map(key => {
-    const won = wonDeals.value.filter(deal => monthKey(deal.won_at) === key);
-    const lost = lostDeals.value.filter(
-      deal => monthKey(deal.lost_at) === key
-    );
+    const row = byKey[key] || {};
     return {
       key,
       label: new Date(`${key}-01T00:00:00`).toLocaleDateString('pt-BR', {
         month: 'short',
         year: '2-digit',
       }),
-      wonValue: sumValue(won),
-      lostValue: sumValue(lost),
-      wonCount: won.length,
-      lostCount: lost.length,
+      wonValue: (row.won_value_cents || 0) / 100,
+      lostValue: (row.lost_value_cents || 0) / 100,
+      wonCount: row.won_count || 0,
+      lostCount: row.lost_count || 0,
     };
   });
   const max = Math.max(

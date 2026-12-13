@@ -4,3 +4,4 @@ json.payload do
   end
 end
 json.board_order @board_order
+json.hidden_columns @hidden_columns

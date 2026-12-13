@@ -11,11 +11,23 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  // Total real (com filtros), para o "mostrando X de Y".
+  total: {
+    type: Number,
+    default: 0,
+  },
 });
 
-const emit = defineEmits(['select-deal']);
+const emit = defineEmits(['select-deal', 'load-more']);
 
 const { t } = useI18n();
+
+// Rolar a lista até perto do fim carrega a página seguinte.
+const onListScroll = event => {
+  const el = event.target;
+  if (el.scrollTop + el.clientHeight < el.scrollHeight - 240) return;
+  if (props.deals.length < props.total) emit('load-more');
+};
 
 const stageName = deal =>
   props.stages.find(stage => stage.id === deal.stage_id)?.name || '';
@@ -108,7 +120,10 @@ const nextTaskText = deal => {
 </script>
 
 <template>
-  <div class="flex-1 overflow-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+  <div
+    class="flex-1 overflow-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+    @scroll="onListScroll"
+  >
     <table class="w-full min-w-[960px] text-left text-sm">
       <thead>
         <tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
@@ -200,6 +215,21 @@ const nextTaskText = deal => {
         </tr>
       </tbody>
     </table>
+    <div
+      v-if="total > deals.length"
+      class="flex items-center justify-center gap-3 border-t border-slate-100 px-3 py-3 dark:border-slate-800"
+    >
+      <span class="text-xs text-slate-400 dark:text-slate-500">
+        {{ t('KANBAN.BOARD_SHOWING', { loaded: deals.length, total }) }}
+      </span>
+      <button
+        type="button"
+        class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        @click="emit('load-more')"
+      >
+        {{ t('KANBAN.BOARD_LOAD_MORE') }}
+      </button>
+    </div>
     <p v-if="deals.length === 0" class="p-4 text-sm text-slate-500 dark:text-slate-400">
       {{ t('KANBAN.LIST_EMPTY') }}
     </p>

@@ -11,10 +11,11 @@ import VideoCallButton from '../VideoCallButton.vue';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { mapGetters } from 'vuex';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import AudioRecorderControls from './AudioRecorderControls.vue';
 
 export default {
   name: 'ReplyBottomPanel',
-  components: { NextButton, FileUpload, VideoCallButton },
+  components: { AudioRecorderControls, NextButton, FileUpload, VideoCallButton },
   mixins: [inboxMixin],
   props: {
     isNote: {
@@ -220,9 +221,9 @@ export default {
       return this.showAudioRecorder && this.isRecordingAudio;
     },
     showSendButton() {
-      // While actively recording, the central pause button takes the send
-      // slot. Send comes back once the recording is paused or finished.
-      return !this.isRecordingAudio || this.recordingAudioState !== '';
+      // Enviar fica sempre visível ao lado dos controles agrupados;
+      // enviar gravando encerra a gravação e manda.
+      return true;
     },
     hideEmojiAndStickerButtons() {
       return this.isRecordingAudio || this.recordingAudioState === 'playing';
@@ -247,40 +248,6 @@ export default {
     },
     enableDragAndDrop() {
       return !this.newConversationModalActive;
-    },
-    audioCentralButtonIcon() {
-      switch (this.recordingAudioState) {
-        // playing paused recording stopped inactive destroyed
-        case 'playing':
-          return 'i-ph-pause-fill';
-        case 'recording-paused':
-        case 'paused':
-        case 'stopped':
-          return 'i-ph-play-fill';
-        default:
-          return 'i-ph-pause-fill';
-      }
-    },
-    audioCentralButtonTooltip() {
-      switch (this.recordingAudioState) {
-        case 'recording-paused':
-          return this.$t(
-            'CONVERSATION.REPLYBOX.TIP_RESUME_AUDIO_RECORDING'
-          );
-        case 'playing':
-          return this.$t(
-            'CONVERSATION.REPLYBOX.TIP_PAUSE_RECORDED_AUDIO'
-          );
-        case 'paused':
-        case 'stopped':
-          return this.$t(
-            'CONVERSATION.REPLYBOX.TIP_PLAY_RECORDED_AUDIO'
-          );
-        default:
-          return this.$t(
-            'CONVERSATION.REPLYBOX.TIP_PAUSE_AUDIO_RECORDING'
-          );
-      }
     },
     showMessageSignatureButton() {
       if (this.isEditorDisabled) return false;
@@ -402,14 +369,30 @@ export default {
         />
       </FileUpload>
       <NextButton
-        v-if="showAudioRecorderButton"
+        v-if="showAudioRecorderButton && !isRecordingAudio"
         v-tooltip.top-end="$t('CONVERSATION.REPLYBOX.TIP_AUDIORECORDER_ICON')"
-        :icon="!isRecordingAudio ? 'i-ph-microphone' : 'i-ph-microphone-slash'"
+        icon="i-ph-microphone"
         slate
         faded
         sm
         @click="toggleAudioRecorder"
       />
+      <!-- Gravando: lixeira e tempo juntos deste lado. -->
+      <template v-if="isRecordingAudio">
+        <NextButton
+          v-tooltip.top-end="
+            $t('CONVERSATION.REPLYBOX.COMPACT.DISCARD_AUDIO')
+          "
+          icon="i-ph-trash"
+          color="ruby"
+          variant="ghost"
+          sm
+          @click="toggleAudioRecorder"
+        />
+        <span class="self-center text-sm tabular-nums text-n-slate-12">
+          {{ recordingAudioDurationText }}
+        </span>
+      </template>
       <NextButton
         v-if="showMessageSignatureButton"
         v-tooltip.top-end="signatureToggleTooltip"
@@ -486,22 +469,12 @@ export default {
         :disabled="isSendDisabled"
         @click="onSchedule"
       />
-      <span
+      <AudioRecorderControls
         v-if="showAudioCentralButton"
-        class="self-center text-sm tabular-nums text-n-slate-12"
-      >
-        {{ recordingAudioDurationText }}
-      </span>
-      <NextButton
-        v-if="showAudioCentralButton"
-        v-tooltip.top-end="audioCentralButtonTooltip"
-        :icon="audioCentralButtonIcon"
-        :aria-label="audioCentralButtonTooltip"
-        slate
-        outline
-        sm
-        class="!rounded-full"
-        @click="toggleAudioRecorderPlayPause"
+        :recording-audio-state="recordingAudioState"
+        @pause-recording="toggleAudioRecorderPlayPause('pause')"
+        @resume-recording="toggleAudioRecorderPlayPause('resume')"
+        @listen-preview="toggleAudioRecorderPlayPause('listen')"
       />
       <NextButton
         v-if="showSendButton"

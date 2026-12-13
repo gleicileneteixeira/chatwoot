@@ -8,6 +8,7 @@ import BaseSettingsHeader from '../../components/BaseSettingsHeader.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Switch from 'dashboard/components-next/switch/Switch.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import RescueSection from './RescueSection.vue';
 
 const { t } = useI18n();
 
@@ -547,6 +548,7 @@ onMounted(loadCredentials);
             </div>
           </div>
         </div>
+        <RescueSection />
       </div>
     </template>
   </SettingsLayout>

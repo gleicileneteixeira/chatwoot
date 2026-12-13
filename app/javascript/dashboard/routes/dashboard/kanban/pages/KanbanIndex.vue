@@ -61,19 +61,24 @@ const stages = computed(() =>
 const dealsByStage = stageId =>
   store.getters['kanban/getDealsByStage'](stageId);
 
-// Totais do cabeçalho da coluna calculados dos negócios já carregados:
-// a resposta de cada ação já atualiza o negócio na tela, então não
-// precisa recarregar funis/quadro só para refrescar número.
+// Totais do cabeçalho da coluna: vêm do servidor sobre o total real
+// da etapa (com filtros), não só dos 15 cards carregados. A store
+// ajusta os números a cada ação na tela, sem recarregar o quadro.
+const boardStageTotals = computed(
+  () => store.getters['kanban/getBoardStageTotals']
+);
+const boardLoadingStages = computed(
+  () => store.getters['kanban/getBoardLoadingStages']
+);
 const stageTotals = computed(() => {
   const totals = {};
   stages.value.forEach(stage => {
-    const deals = dealsByStage(stage.id);
+    const server = boardStageTotals.value[stage.id];
     totals[stage.id] = {
-      total: deals.length,
-      amountInCents: deals.reduce(
-        (sum, deal) => sum + (deal.amount_in_cents || 0),
-        0
-      ),
+      total: server?.total ?? dealsByStage(stage.id).length,
+      amountInCents: server?.amount_in_cents ?? 0,
+      loaded: dealsByStage(stage.id).length,
+      loading: !!boardLoadingStages.value[stage.id],
     };
   });
   return totals;
@@ -86,22 +91,26 @@ const resyncBoard = () => {
   boardKey.value += 1;
 };
 
-// Visão em lista: todos os negócios do funil, na ordem das etapas, com
-// filtro de status feito na tela (o quadro já carrega o funil inteiro).
+// Visão em lista: mesmos negócios carregados do quadro (15 por etapa);
+// rolando a lista, carrega a página seguinte das etapas com mais.
 const view = ref('kanban');
 const statusFilter = ref('');
 const periodFilter = ref('');
 // Filtros de origem e tipo (PF/PJ): valem para o quadro e para a lista.
 const sourceFilter = ref('');
 const contactTypeFilter = ref('');
+// Busca livre do topo: nome do negócio ou nome do contato.
+const searchQuery = ref('');
 const allDeals = computed(() =>
   stages.value.flatMap(stage => dealsByStage(stage.id))
+);
+const boardTotalDeals = computed(() =>
+  Object.values(stageTotals.value).reduce((sum, t) => sum + t.total, 0)
 );
 
 // Filtro por campo: a usuária escolhe o campo (valor, status, prioridade,
 // responsável, contato, data de criação ou um campo personalizado) e o
-// valor; o quadro e a lista mostram só os negócios que batem. Tudo é
-// filtrado na tela, sem nova busca no servidor.
+// valor; a busca/filtro recarrega paginado no servidor.
 const agents = useMapGetter('agents/getAgents');
 const filterField = ref('');
 const filterValue = ref('');
@@ -174,13 +183,6 @@ const parseBRL = value => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
-const localDateString = value => {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
-  return date.toLocaleDateString('en-CA');
-};
-
 // Filtro por período (Hoje, Esta semana, Este mês, Este trimestre ou todo
 // o período). A data usada é a do ganho (won_at), da perda (lost_at) ou da
 // criação (created_at) para negócios abertos — assim "ganhos esta semana"
@@ -205,84 +207,6 @@ const periodStart = period => {
   return null;
 };
 
-const matchesPeriod = deal => {
-  if (!periodFilter.value) return true;
-  const start = periodStart(periodFilter.value);
-  if (!start) return true;
-  const refDate =
-    deal.status === 'won'
-      ? deal.won_at
-      : deal.status === 'lost'
-        ? deal.lost_at
-        : deal.created_at;
-  if (!refDate) return false;
-  return new Date(refDate) >= start;
-};
-
-const matchesFilter = deal => {
-  if (!filterField.value || !filterValue.value) return true;
-  const field = selectedFilterField.value;
-  if (!field) return true;
-  const query = filterValue.value.trim();
-  if (field.key === 'amount') {
-    const wanted = parseBRL(query);
-    return wanted !== null && Math.round(wanted * 100) === (deal.amount_in_cents || 0);
-  }
-  if (field.key === 'status') return deal.status === query;
-  if (field.key === 'priority') return deal.priority_level === query;
-  if (field.key === 'assignee') {
-    // Responsável principal ou participante: filtrar por uma pessoa
-    // mostra também os negócios em que ela só participa.
-    if (query === 'none')
-      return !deal.assignee_id && !(deal.participant_ids || []).length;
-    return (
-      String(deal.assignee_id) === query ||
-      (deal.participant_ids || []).map(String).includes(query)
-    );
-  }
-  if (field.key === 'contact') {
-    // Principal ou adicional: filtrar por um nome acha o negócio mesmo
-    // quando a pessoa é só contato adicional dele.
-    const names = [
-      deal.contact?.name || '',
-      ...(deal.additional_contacts || []).map(contact => contact.name || ''),
-    ];
-    return names.some(name =>
-      name.toLowerCase().includes(query.toLowerCase())
-    );
-  }
-  if (field.key === 'created_at') {
-    return localDateString(deal.created_at) === query;
-  }
-  const raw = deal.custom_attributes?.[field.key.replace('custom:', '')];
-  if (raw === '' || raw === null || raw === undefined) return false;
-  if (field.type === 'number' || field.type === 'currency') {
-    const wanted = parseBRL(query);
-    const actual = parseBRL(raw);
-    return (
-      wanted !== null &&
-      actual !== null &&
-      Math.round(wanted * 100) === Math.round(actual * 100)
-    );
-  }
-  if (field.type === 'select') return String(raw) === query;
-  if (field.type === 'date') return String(raw).slice(0, 10) === query;
-  return String(raw).toLowerCase().includes(query.toLowerCase());
-};
-
-// Busca livre do topo: nome do negócio ou nome do contato, no quadro e
-// na lista. É só apresentação — os filtros de baixo continuam os mesmos.
-const searchQuery = ref('');
-
-const matchesSearch = deal => {
-  const query = searchQuery.value.trim().toLowerCase();
-  if (!query) return true;
-  return (
-    (deal.name || '').toLowerCase().includes(query) ||
-    (deal.contact?.name || '').toLowerCase().includes(query)
-  );
-};
-
 // Quantos filtros do painel estão ligados (para o selo no botão Filtro).
 const activeFilterCount = computed(
   () =>
@@ -302,21 +226,16 @@ const clearAllFilters = () => {
   clearFilter();
 };
 
-const filteredDealsByStage = stageId =>
-  dealsByStage(stageId).filter(
-    deal =>
-      matchesSearch(deal) &&
-      matchesFilter(deal) &&
-      matchesPeriod(deal) &&
-      (!statusFilter.value || deal.status === statusFilter.value) &&
-      (!sourceFilter.value || deal.source === sourceFilter.value) &&
-      (!contactTypeFilter.value ||
-        deal.contact_type === contactTypeFilter.value)
-  );
+// Busca/filtros já recortaram no servidor: a coluna mostra o que
+// carregou dela.
+const filteredDealsByStage = stageId => dealsByStage(stageId);
 
 const filteredCount = computed(() => {
   if (!filterField.value || !filterValue.value) return null;
-  return allDeals.value.filter(matchesFilter).length;
+  return Object.values(boardStageTotals.value).reduce(
+    (sum, totals) => sum + (totals.total || 0),
+    0
+  );
 });
 
 const clearFilter = () => {
@@ -337,21 +256,7 @@ watch(selectedPipelineId, () => {
   contactTypeFilter.value = '';
 });
 
-const listDeals = computed(() => {
-  let all = allDeals.value;
-  if (statusFilter.value) {
-    all = all.filter(deal => deal.status === statusFilter.value);
-  }
-  if (sourceFilter.value) {
-    all = all.filter(deal => deal.source === sourceFilter.value);
-  }
-  if (contactTypeFilter.value) {
-    all = all.filter(deal => deal.contact_type === contactTypeFilter.value);
-  }
-  return all.filter(
-    deal => matchesSearch(deal) && matchesFilter(deal) && matchesPeriod(deal)
-  );
-});
+const listDeals = computed(() => allDeals.value);
 
 const viewButtonClass = target =>
   view.value === target
@@ -379,9 +284,85 @@ const confirmAction = ref(null);
 const confirmTitle = ref('');
 const confirmDescription = ref('');
 
+// Traduz busca/filtros da tela para o recorte do servidor.
+const boardParams = () => {
+  const params = {};
+  if (searchQuery.value.trim()) params.q = searchQuery.value.trim();
+  if (statusFilter.value) params.status = statusFilter.value;
+  if (sourceFilter.value) params.source = sourceFilter.value;
+  if (contactTypeFilter.value) params.contact_type = contactTypeFilter.value;
+  const start = periodStart(periodFilter.value);
+  if (start) params.period_start = start.toISOString();
+  const field = selectedFilterField.value;
+  const query = filterValue.value.trim();
+  if (field && query) {
+    if (field.key === 'amount') {
+      const wanted = parseBRL(query);
+      if (wanted !== null) params.filter_amount_cents = Math.round(wanted * 100);
+    } else if (field.key === 'status') {
+      params.status = query;
+    } else if (field.key === 'priority') {
+      params.filter_priority = query;
+    } else if (field.key === 'assignee') {
+      params.filter_assignee = query;
+    } else if (field.key === 'contact') {
+      params.filter_contact = query;
+    } else if (field.key === 'created_at') {
+      const from = new Date(`${query}T00:00:00`);
+      const to = new Date(from);
+      to.setDate(to.getDate() + 1);
+      params.filter_created_from = from.toISOString();
+      params.filter_created_to = to.toISOString();
+    } else {
+      params.filter_custom_id = field.key.replace('custom:', '');
+      params.filter_custom_type = field.type;
+      params.filter_custom_value =
+        field.type === 'number' || field.type === 'currency'
+          ? String(parseBRL(query) ?? query)
+          : query;
+    }
+  }
+  return params;
+};
+
 const loadBoard = async pipelineId => {
   if (!pipelineId) return;
-  await store.dispatch('kanban/getBoard', pipelineId);
+  await store.dispatch('kanban/getBoard', {
+    pipelineId,
+    params: boardParams(),
+  });
+};
+
+// Busca/filtro mudou: recarrega a primeira página paginada (com uma
+// esperinha para digitar não disparar busca a cada tecla).
+let filterReloadTimer = null;
+watch(
+  [
+    searchQuery,
+    statusFilter,
+    periodFilter,
+    sourceFilter,
+    contactTypeFilter,
+    filterField,
+    filterValue,
+  ],
+  () => {
+    if (!selectedPipelineId.value) return;
+    clearTimeout(filterReloadTimer);
+    filterReloadTimer = setTimeout(() => loadBoard(selectedPipelineId.value), 350);
+  }
+);
+
+const onLoadMoreStage = stageId => {
+  store.dispatch('kanban/loadMoreStageDeals', stageId);
+};
+
+// Lista rolou até perto do fim: página seguinte das etapas com mais.
+const onLoadMoreList = () => {
+  stages.value.forEach(stage => {
+    const totals = stageTotals.value[stage.id];
+    if (totals && totals.loaded < totals.total) onLoadMoreStage(stage.id);
+  });
 };
 
 // Link da busca global (?pipeline_id=&deal_id=&section=tasks): abre a
@@ -1012,7 +993,9 @@ const onDealsImported = async importedPipelineId => {
       v-else-if="view === 'list'"
       :deals="listDeals"
       :stages="stages"
+      :total="boardTotalDeals"
       @select-deal="openDeal"
+      @load-more="onLoadMoreList"
     />
     <KanbanReports
       v-else-if="view === 'reports'"
@@ -1039,6 +1022,7 @@ const onDealsImported = async importedPipelineId => {
       @open-stage-automation="openStageAutomation"
       @toggle-stage-automation="onToggleStageAutomation"
       @open-stage-bulk-message="openStageBulkMessage"
+      @load-more-stage="onLoadMoreStage"
     />
     <Dialog
       ref="confirmDialogRef"

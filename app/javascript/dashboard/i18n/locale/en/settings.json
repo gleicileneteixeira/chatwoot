@@ -174,7 +174,16 @@
           "SLA_MISSED_NEXT_RESPONSE": "A conversation misses next response SLA",
           "SLA_MISSED_RESOLUTION": "A conversation misses resolution SLA"
         },
-        "BROWSER_PERMISSION": "Enable push notifications for your browser so you’re able to receive them"
+        "BROWSER_PERMISSION": "Browser notification pop-up",
+        "BROWSER_STATE_GRANTED": "Permission granted in this browser.",
+        "BROWSER_STATE_DENIED": "Permission blocked in this browser.",
+        "BROWSER_STATE_DEFAULT": "The browser has not asked for permission yet.",
+        "BROWSER_STATE_UNSUPPORTED": "This browser does not support notifications.",
+        "BROWSER_BLOCKED_HINT": "Allow it via: padlock next to the address → Notifications → Allow. Then reload the page.",
+        "ACTIVATE_BROWSER": "Turn on notifications",
+        "TEST_BUTTON": "Test notification",
+        "TEST_TITLE": "Test notification",
+        "TEST_BODY": "It works! This is how a new-message alert will look."
       },
       "API": {
         "UPDATE_SUCCESS": "Your notification preferences are updated successfully",

@@ -25,6 +25,10 @@ class LeadColumnsAPI extends ApiClient {
   reorder(order) {
     return axios.post(`${this.url}/reorder`, { order });
   }
+
+  setHidden(hidden) {
+    return axios.post(`${this.url}/hidden`, { hidden });
+  }
 }
 
 export default new LeadColumnsAPI();

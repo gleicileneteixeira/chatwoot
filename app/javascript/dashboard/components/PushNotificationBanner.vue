@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { requestPushPermissions } from 'dashboard/helper/pushHelper';
 import { LocalStorage } from 'shared/helpers/localStorage';
-import SessionStorage from 'shared/helpers/sessionStorage';
 
 const props = defineProps({
   accountId: {
@@ -65,9 +64,23 @@ const syncPushState = async () => {
   }
 };
 
+// Dispensar adia o aviso por 7 dias, não para sempre: sem permissão a
+// janelinha de notificação nunca sobe, então o convite precisa voltar.
+const DISMISSAL_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+
 const dismiss = () => {
   isDismissed.value = true;
-  LocalStorage.set(dismissalKey.value, true);
+  LocalStorage.set(dismissalKey.value, Date.now());
+};
+
+const isDismissalActive = () => {
+  const dismissedAt = Number(LocalStorage.get(dismissalKey.value));
+  // Valor antigo (true) vira NaN/1 e conta como vencido: mostra de novo.
+  return (
+    Number.isFinite(dismissedAt) &&
+    dismissedAt > 0 &&
+    Date.now() - dismissedAt < DISMISSAL_SNOOZE_MS
+  );
 };
 
 const activate = async () => {
@@ -100,13 +113,7 @@ const activate = async () => {
 };
 
 onMounted(() => {
-  // A dispensa fica no localStorage (não some ao fechar o navegador).
-  // Lê o sessionStorage também para respeitar quem já tinha dispensado
-  // quando a dispensa ainda era só da sessão.
-  isDismissed.value = Boolean(
-    LocalStorage.get(dismissalKey.value) ||
-      SessionStorage.get(dismissalKey.value)
-  );
+  isDismissed.value = isDismissalActive();
   syncPushState();
   window.addEventListener('focus', syncPushState);
 });

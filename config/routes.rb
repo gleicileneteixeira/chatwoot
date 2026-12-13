@@ -161,6 +161,7 @@ Rails.application.routes.draw do
               get :runs
             end
           end
+          resources :flow_media, only: [:index, :create, :destroy]
           resources :stages, only: [:index, :show, :create, :update, :destroy] do
             member do
               post :bulk_message
@@ -171,9 +172,19 @@ Rails.application.routes.draw do
           resources :lead_columns, only: [:index, :show, :create, :update, :destroy] do
             collection do
               post :reorder
+              post :hidden
             end
           end
           resources :schedules, only: [:index]
+          resources :ai_rescue_configs, only: [:index, :create, :update, :destroy] do
+            member do
+              post :upload_document
+              post :add_sheets
+              post :refresh_document
+              delete :destroy_document
+              get :logs
+            end
+          end
           resources :ai_hub_credentials, only: [:index, :show, :create, :update, :destroy] do
             member do
               post :test_connection

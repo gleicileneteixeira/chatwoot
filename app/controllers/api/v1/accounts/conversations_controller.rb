@@ -193,7 +193,8 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     @conversation.status = params[:status]
     # Foi para uma coluna de status do Leads: sai da personalizada.
     @conversation.lead_column_id = nil
-    @conversation.snoozed_until = parse_date_time(params[:snoozed_until].to_s) if params[:snoozed_until]
+    # Adiar até a próxima resposta vem sem prazo: limpa o prazo antigo.
+    @conversation.snoozed_until = params[:snoozed_until].present? ? parse_date_time(params[:snoozed_until].to_s) : nil
   end
 
   def assign_conversation

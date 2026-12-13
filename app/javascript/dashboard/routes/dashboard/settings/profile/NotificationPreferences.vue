@@ -4,8 +4,10 @@ import { useAlert } from 'dashboard/composables';
 import TableHeaderCell from 'dashboard/components/widgets/TableHeaderCell.vue';
 import CheckBox from 'v3/components/Form/CheckBox.vue';
 import {
+  getNotificationPermission,
   hasPushPermissions,
   requestPushPermissions,
+  showTestNotification,
   verifyServiceWorkerExistence,
 } from 'dashboard/helper/pushHelper.js';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
@@ -24,6 +26,7 @@ export default {
       selectedPushFlags: [],
       enableAudioAlerts: false,
       hasEnabledPushPermissions: false,
+      browserPermission: getNotificationPermission(),
       notificationTypes: NOTIFICATION_TYPES,
     };
   },
@@ -74,6 +77,33 @@ export default {
     },
     onRegistrationSuccess() {
       this.hasEnabledPushPermissions = true;
+      this.browserPermission = getNotificationPermission();
+    },
+    activateBrowserNotifications() {
+      requestPushPermissions({
+        onSuccess: this.onRegistrationSuccess,
+        onError: () => {
+          this.browserPermission = getNotificationPermission();
+          if (this.browserPermission === 'denied') {
+            useAlert(
+              this.$t(
+                'PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_BLOCKED_HINT'
+              )
+            );
+          }
+        },
+      });
+    },
+    async testBrowserNotification() {
+      const shown = await showTestNotification(
+        this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_TITLE'),
+        this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_BODY')
+      );
+      if (!shown) {
+        useAlert(
+          this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_BLOCKED_HINT')
+        );
+      }
     },
     onRequestPermissions(value) {
       if (value) {
@@ -280,14 +310,49 @@ export default {
           class="flex-shrink-0 text-n-slate-12"
           size="18"
         />
-        <span class="text-body-main text-n-slate-12">
-          {{ $t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_PERMISSION') }}
-        </span>
+        <div class="flex flex-col">
+          <span class="text-body-main text-n-slate-12">
+            {{ $t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_PERMISSION') }}
+          </span>
+          <span class="text-sm text-n-slate-11">
+            {{
+              $t(
+                `PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_STATE_${browserPermission.toUpperCase()}`
+              )
+            }}
+          </span>
+          <span
+            v-if="browserPermission === 'denied'"
+            class="text-sm text-n-ruby-11"
+          >
+            {{
+              $t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_BLOCKED_HINT')
+            }}
+          </span>
+        </div>
       </div>
-      <ToggleSwitch
-        v-model="hasEnabledPushPermissions"
-        @change="onRequestPermissions"
-      />
+      <div class="flex items-center gap-2">
+        <button
+          v-if="!hasEnabledPushPermissions"
+          type="button"
+          class="px-3 py-1.5 text-sm font-semibold rounded-lg bg-n-brand text-white hover:opacity-90"
+          @click="activateBrowserNotifications"
+        >
+          {{ $t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.ACTIVATE_BROWSER') }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-n-weak text-n-slate-12 hover:bg-n-alpha-2"
+          @click="testBrowserNotification"
+        >
+          {{ $t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_BUTTON') }}
+        </button>
+        <ToggleSwitch
+          v-model="hasEnabledPushPermissions"
+          @change="onRequestPermissions"
+        />
+      </div>
     </div>
   </div>
 </template>

@@ -23,6 +23,7 @@ import { updateNotificationBadges } from './helper/AudioAlerts/faviconHelper';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import NativeShareInbox from '../native/components/NativeShareInbox.vue';
 import NativePushPrompt from '../native/components/NativePushPrompt.vue';
+import PushNotificationBanner from './components/PushNotificationBanner.vue';
 
 export default {
   name: 'App',
@@ -37,6 +38,7 @@ export default {
     PendingEmailVerificationBanner,
     NativeShareInbox,
     NativePushPrompt,
+    PushNotificationBanner,
   },
   setup() {
     const router = useRouter();
@@ -183,6 +185,13 @@ export default {
     <UpdateBanner :latest-chatwoot-version="latestChatwootVersion" />
     <StatusBanner />
     <template v-if="currentAccountId">
+      <!-- Convite para ativar a janelinha de notificação do navegador em
+           todas as telas (antes só na lista de Conversas: quem vive no
+           Leads/Kanban nunca via e a permissão nunca era pedida). -->
+      <PushNotificationBanner
+        v-if="!isNativeApp"
+        :account-id="currentAccountId"
+      />
       <PendingEmailVerificationBanner v-if="hideOnOnboardingView" />
       <PaymentPendingBanner v-if="hideOnOnboardingView" />
     </template>

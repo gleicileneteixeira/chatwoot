@@ -34,6 +34,9 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
+  // Exterior of the page on mobile (overscroll, safe-area edges) follows
+  // the app background instead of showing an unstyled/brand residue.
+  background-color: rgb(var(--background-color, 247 247 247));
 }
 
 .tooltip {

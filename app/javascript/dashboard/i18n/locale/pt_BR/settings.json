@@ -162,7 +162,16 @@
           "SLA_MISSED_NEXT_RESPONSE": "Uma conversa perde o SLA da próxima resposta",
           "SLA_MISSED_RESOLUTION": "Uma conversa perde o SLA de resolução"
         },
-        "BROWSER_PERMISSION": "Ative notificações push em seu navegador para poder recebê-las"
+        "BROWSER_PERMISSION": "Janelinha de notificação do navegador",
+        "BROWSER_STATE_GRANTED": "Permissão concedida neste navegador.",
+        "BROWSER_STATE_DENIED": "Permissão bloqueada neste navegador.",
+        "BROWSER_STATE_DEFAULT": "O navegador ainda não pediu a permissão.",
+        "BROWSER_STATE_UNSUPPORTED": "Este navegador não suporta notificações.",
+        "BROWSER_BLOCKED_HINT": "Libere em: cadeado ao lado do endereço → Notificações → Permitir. Depois recarregue a página.",
+        "ACTIVATE_BROWSER": "Ativar notificações",
+        "TEST_BUTTON": "Testar notificação",
+        "TEST_TITLE": "Notificação de teste",
+        "TEST_BODY": "Funcionou! É assim que o aviso de mensagem nova vai aparecer."
       },
       "API": {
         "UPDATE_SUCCESS": "Suas preferências de notificação foram atualizadas com sucesso",

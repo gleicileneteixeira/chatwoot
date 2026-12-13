@@ -5,7 +5,15 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   before_action :resolve_conversation_id, only: [:create, :update]
 
   def index
-    @deals = deals_scope
+    if params[:paginated].present?
+      # Quadro/lista de negócios: 15 por etapa, totais reais por etapa.
+      page = Kanban::DealBoardPage.new(deals_scope, params).perform
+      @deals = page[:deals]
+      @stage_totals = page[:stage_totals]
+      @per_stage = page[:per_stage]
+    else
+      @deals = deals_scope
+    end
   end
 
   # LTV: os clientes com maior valor ganho (soma dos negócios com status
@@ -99,8 +107,82 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
     deals = deals.where(contact_type: params[:contact_type]) if params[:contact_type].present?
     deals = deals.where(contact_id: params[:contact_id]) if params[:contact_id].present?
     deals = deals.where(conversation_id: params[:conversation_id]) if params[:conversation_id].present?
-    deals = deals.where('deals.name ILIKE ?', "%#{params[:q]}%") if params[:q].present?
-    deals.order(:stage_id, :position)
+    deals = apply_board_filters(deals)
+    deals.order(:stage_id, :position, :id)
+  end
+
+  # Busca e filtros do quadro/lista, recortados no servidor para a
+  # paginação por etapa trazer só o que bate (antes era tudo na tela,
+  # com o funil inteiro carregado).
+  def apply_board_filters(deals)
+    if params[:q].present?
+      query = "%#{params[:q]}%"
+      deals = deals.left_joins(:contact)
+                   .where('deals.name ILIKE :query OR contacts.name ILIKE :query', query: query)
+    end
+    if params[:period_start].present?
+      # Período pela data que importa: ganho, perda ou criação.
+      deals = deals.where(
+        "(CASE deals.status WHEN 'won' THEN deals.won_at WHEN 'lost' THEN deals.lost_at ELSE deals.created_at END) >= ?",
+        Time.zone.parse(params[:period_start].to_s)
+      )
+    end
+    deals = deals.where(amount_in_cents: params[:filter_amount_cents].to_i) if params[:filter_amount_cents].present?
+    deals = deals.where(priority_level: params[:filter_priority]) if params[:filter_priority].present?
+    deals = filter_by_assignee(deals) if params[:filter_assignee].present?
+    deals = filter_by_contact_name(deals) if params[:filter_contact].present?
+    if params[:filter_created_from].present? && params[:filter_created_to].present?
+      deals = deals.where(created_at: Time.zone.parse(params[:filter_created_from].to_s)...Time.zone.parse(params[:filter_created_to].to_s))
+    end
+    deals = filter_by_custom_field(deals) if params[:filter_custom_id].present? && params[:filter_custom_value].present?
+    deals
+  end
+
+  # Responsável principal ou participante; 'none' é sem ninguém.
+  def filter_by_assignee(deals)
+    if params[:filter_assignee] == 'none'
+      deals.where(assignee_id: nil)
+           .where.not(id: DealParticipant.select(:deal_id))
+    else
+      user_id = params[:filter_assignee].to_i
+      deals.where(
+        'deals.assignee_id = :user_id OR deals.id IN (SELECT deal_id FROM deal_participants WHERE user_id = :user_id)',
+        user_id: user_id
+      )
+    end
+  end
+
+  # Nome do contato principal ou de um adicional.
+  def filter_by_contact_name(deals)
+    query = "%#{params[:filter_contact]}%"
+    deals.left_joins(:contact)
+         .where(
+           'contacts.name ILIKE :query OR deals.id IN ' \
+           '(SELECT deal_contacts.deal_id FROM deal_contacts ' \
+           'JOIN contacts additional ON additional.id = deal_contacts.contact_id ' \
+           'WHERE additional.name ILIKE :query)',
+           query: query
+         )
+  end
+
+  def filter_by_custom_field(deals)
+    key = params[:filter_custom_id].to_s
+    value = params[:filter_custom_value].to_s
+    case params[:filter_custom_type]
+    when 'number', 'currency'
+      # Compara em centavos, igual à tela: "29,90" acha 29.9 gravado.
+      cents = (value.to_f * 100).round
+      deals.where(
+        "deals.custom_attributes ->> :key ~ '^-?[0-9]+(\\.[0-9]+)?$' " \
+        'AND ROUND((deals.custom_attributes ->> :key)::numeric * 100) = :cents',
+        key: key, cents: cents
+      )
+    when 'select', 'date'
+      deals.where('LEFT(deals.custom_attributes ->> :key, :length) = :value',
+                  key: key, length: value.length, value: value)
+    else
+      deals.where('deals.custom_attributes ->> :key ILIKE :query', key: key, query: "%#{value}%")
+    end
   end
 
   def export_custom_field_definitions

@@ -86,8 +86,10 @@ class Account < ApplicationRecord
   has_many :deal_custom_field_definitions, dependent: :destroy_async
   has_many :deal_lost_reasons, dependent: :destroy_async
   has_many :lead_columns, dependent: :destroy_async
+  has_many :flow_media, dependent: :destroy_async
   has_many :events, dependent: :destroy_async
   has_many :ai_hub_credentials, class_name: 'AiHub::Credential', dependent: :destroy_async
+  has_many :ai_rescue_configs, dependent: :destroy_async
   has_many :attachments, dependent: :destroy
   has_many :group_contacts, dependent: :destroy
   has_many :csat_survey_responses, dependent: :destroy_async

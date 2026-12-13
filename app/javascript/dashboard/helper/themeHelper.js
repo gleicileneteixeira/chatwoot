@@ -306,8 +306,36 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
   setThemeProperty('--solid-iris', rgbValue(palette[isDark ? 5 : 3]));
   setThemeProperty('--solid-purple', rgbValue(palette[isDark ? 5 : 3]));
 
-  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  // The server may force the brown Viper palette class on <html> when the
+  // installation color is the Viper brown. Once a mode is applied, that
+  // class must follow the chosen mode, otherwise brown residue survives
+  // on surfaces the inline palette does not override (mobile edges).
+  document.documentElement.classList.toggle(
+    'brand-viper',
+    normalized.brand_theme === 'viper'
+  );
+  document.body?.classList.toggle(
+    'brand-viper',
+    normalized.brand_theme === 'viper'
+  );
+
+  // Mobile browser bars (top and bottom) are painted from theme-color;
+  // create the meta when the layout did not render one.
+  let themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  if (!themeColorMeta && document.head) {
+    themeColorMeta = document.createElement('meta');
+    themeColorMeta.setAttribute('name', 'theme-color');
+    document.head.appendChild(themeColorMeta);
+  }
   themeColorMeta?.setAttribute('content', color);
+
+  // Overscroll and safe-area edges show the html/body background, which
+  // had no color at all. Paint it with the app background so the exterior
+  // of the page follows light/dark instead of a leftover brand color.
+  const pageBackground = isDark ? '#1C1D20' : '#F7F7F7';
+  targets.forEach(target => {
+    target.style.backgroundColor = pageBackground;
+  });
 };
 
 export const clearBrandTheme = () => {

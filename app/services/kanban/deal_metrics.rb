@@ -45,7 +45,9 @@ class Kanban::DealMetrics
       previous: decided_stats(@previous_range),
       loss_reasons: loss_reasons,
       first_response: first_response,
-      ranking: ranking
+      ranking: ranking,
+      value_by_stage: value_by_stage,
+      monthly_decided: monthly_decided
     }
   end
 
@@ -152,6 +154,48 @@ class Kanban::DealMetrics
       avg_seconds: avg&.to_f&.round,
       median_seconds: median&.to_f&.round
     }
+  end
+
+  # Valor aberto por etapa (gráfico dos Relatórios). Veio para o
+  # servidor porque o quadro agora carrega 15 por etapa: contar dos
+  # cards carregados subcontaria.
+  def value_by_stage
+    return [] unless @pipeline
+
+    rows = deals.where(status: :open)
+                .group(:stage_id)
+                .pluck(:stage_id, Arel.sql('COUNT(*)'), Arel.sql('COALESCE(SUM(deals.amount_in_cents), 0)'))
+                .to_h { |stage_id, count, value| [stage_id, { count: count.to_i, value_cents: value.to_i }] }
+    @pipeline.stages.ordered.map do |stage|
+      row = rows[stage.id] || { count: 0, value_cents: 0 }
+      { stage_id: stage.id, name: stage.name, count: row[:count], value_cents: row[:value_cents] }
+    end
+  end
+
+  # Ganhos x perdidos dos últimos 6 meses (gráfico dos Relatórios),
+  # pelo mês do ganho/perda no fuso da aplicação.
+  def monthly_decided
+    start = @now.beginning_of_month - 5.months
+    won = monthly_rows(deals.where(won_at: start..), :won_at)
+    lost = monthly_rows(deals.where(lost_at: start..), :lost_at)
+    (0..5).map do |index|
+      month = start + index.months
+      key = month.strftime('%Y-%m')
+      {
+        key: key,
+        won_count: won.dig(key, :count).to_i,
+        won_value_cents: won.dig(key, :value_cents).to_i,
+        lost_count: lost.dig(key, :count).to_i,
+        lost_value_cents: lost.dig(key, :value_cents).to_i
+      }
+    end
+  end
+
+  def monthly_rows(scope, column)
+    month_sql = "TO_CHAR(DATE_TRUNC('month', deals.#{column} AT TIME ZONE 'UTC' AT TIME ZONE '#{Time.zone.tzinfo.name}'), 'YYYY-MM')"
+    scope.group(Arel.sql(month_sql))
+         .pluck(Arel.sql(month_sql), Arel.sql('COUNT(*)'), Arel.sql('COALESCE(SUM(deals.amount_in_cents), 0)'))
+         .to_h { |key, count, value| [key, { count: count.to_i, value_cents: value.to_i }] }
   end
 
   def ranking

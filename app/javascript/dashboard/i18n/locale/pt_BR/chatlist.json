@@ -8,8 +8,8 @@
     },
     "FAILED_TO_SEND": "Falha ao enviar",
     "PUSH_NOTIFICATIONS": {
-      "DISABLED": "As notificações de mensagens estão desativadas.",
-      "ACTIVATE": "Ativar",
+      "DISABLED": "A janelinha de notificação do navegador está desligada. Ative para ser avisado quando chegar mensagem.",
+      "ACTIVATE": "Ativar notificações",
       "CLOSE": "Fechar aviso de notificações",
       "BLOCKED": "As notificações estão bloqueadas no navegador. Libere a permissão nas configurações deste site."
     },

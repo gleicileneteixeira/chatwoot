@@ -14,6 +14,8 @@ import Draggable from 'vuedraggable';
 import { vOnClickOutside } from '@vueuse/components';
 import ConversationApi from 'dashboard/api/inbox/conversation';
 import LeadColumnsApi from 'dashboard/api/leadColumns';
+import wootConstants from 'dashboard/constants/globals';
+import { findSnoozeTime } from 'dashboard/helper/snoozeHelpers';
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
@@ -31,7 +33,7 @@ const store = useStore();
 const router = useRouter();
 const { accountId } = useAccount();
 
-const STATUSES = ['open', 'pending', 'resolved'];
+const STATUSES = ['open', 'pending', 'snoozed', 'resolved'];
 // Filtro de atenção do quadro: quem está esperando resposta, quem
 // tem mensagem não lida, quem já foi respondido, ou todas. O valor
 // vai para o servidor como attention_filter; '' é todas (sem filtro).
@@ -49,7 +51,7 @@ const ATTENTION_FILTERS = [
 ];
 // Filtro de data por coluna: iconzinho no título de cada coluna,
 // escolha independente e salva por coluna. Padrão: Resolvido hoje,
-// Aberto/Pendente todos. Recorte no servidor (column_period).
+// Aberto/Pendente/Adiado todos. Recorte no servidor (column_period).
 const COLUMN_PERIODS = [
   { value: 'today', labelKey: 'KANBAN.CONVERSATION_KANBAN_RESOLVED_TODAY' },
   {
@@ -83,6 +85,13 @@ const columnStyle = {
     bar: 'border-teal-500',
     badge: 'bg-teal-500 text-white',
   },
+  snoozed: {
+    column:
+      'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
+    header: 'bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-white',
+    bar: 'border-amber-500',
+    badge: 'bg-amber-500 text-white',
+  },
   resolved: {
     column:
       'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
@@ -92,11 +101,15 @@ const columnStyle = {
   },
 };
 
-const columns = ref({ open: [], pending: [], resolved: [] });
+const columns = ref({ open: [], pending: [], snoozed: [], resolved: [] });
 // Colunas livres: personalizadas da conta + ordem do quadro inteiro
 // (fixas e personalizadas misturadas, arrastando o cabeçalho).
 const customColumns = ref([]);
 const boardOrder = ref([...STATUSES]);
+// Colunas fixas ocultas (escolha da conta, só administrador muda):
+// somem do quadro sem excluir e sem mudar o status de ninguém.
+// Card marcado numa personalizada continua aparecendo nela.
+const hiddenFixedColumns = ref([]);
 const currentUser = useMapGetter('getCurrentUser');
 const isAdministrator = computed(
   () =>
@@ -117,6 +130,10 @@ const boardKeys = computed(() => {
     ...valid.filter(key => !boardOrder.value.includes(key)),
   ];
 });
+// O que o quadro mostra: a ordem inteira menos as fixas ocultas.
+const visibleBoardKeys = computed(() =>
+  boardKeys.value.filter(key => !hiddenFixedColumns.value.includes(key))
+);
 const columnDescriptor = key => {
   if (!isCustomKey(key)) return { key, status: key, custom: null };
   const custom = customColumns.value.find(
@@ -152,11 +169,17 @@ const lastUpdatedAt = ref(null);
 // a coluna. A API não devolve total de páginas, então "tem mais" é:
 // a página veio cheia (15). Se veio com menos, acabou.
 const PAGE_SIZE = 15;
-const pageByStatus = ref({ open: 1, pending: 1, resolved: 1 });
-const hasMoreByStatus = ref({ open: true, pending: true, resolved: true });
+const pageByStatus = ref({ open: 1, pending: 1, snoozed: 1, resolved: 1 });
+const hasMoreByStatus = ref({
+  open: true,
+  pending: true,
+  snoozed: true,
+  resolved: true,
+});
 const loadingMoreByStatus = ref({
   open: false,
   pending: false,
+  snoozed: false,
   resolved: false,
 });
 const showSearch = ref(false);
@@ -171,6 +194,7 @@ const columnPeriodsStorageKey = `${LOCAL_STORAGE_KEYS.LEADS_COLUMN_PERIODS}::${a
 const defaultColumnPeriods = () => ({
   open: { value: 'all', start: '', end: '' },
   pending: { value: 'all', start: '', end: '' },
+  snoozed: { value: 'all', start: '', end: '' },
   // Migra a escolha antiga da coluna Resolvido, se houver.
   resolved: {
     value:
@@ -214,7 +238,7 @@ const {
 
 const isSearching = computed(() => !!searchQuery.value.trim());
 const totalCount = computed(() =>
-  boardKeys.value.reduce(
+  visibleBoardKeys.value.reduce(
     (sum, key) => sum + (columns.value[key]?.length || 0),
     0
   )
@@ -481,6 +505,9 @@ const loadCustomColumns = async () => {
     const { data } = await LeadColumnsApi.get();
     customColumns.value = data.payload || [];
     boardOrder.value = data.board_order || [...STATUSES];
+    hiddenFixedColumns.value = (data.hidden_columns || []).filter(key =>
+      STATUSES.includes(key)
+    );
     boardKeys.value.forEach(ensureColumnState);
   } catch (error) {
     // Sem as personalizadas o quadro continua com as fixas.
@@ -496,7 +523,8 @@ const loadBoard = async () => {
     pageByStatus.value[key] = 1;
     hasMoreByStatus.value[key] = true;
   });
-  const loads = boardKeys.value.map(key => loadColumn(key));
+  // Coluna oculta não carrega: ninguém vê, não gasta o servidor.
+  const loads = visibleBoardKeys.value.map(key => loadColumn(key));
   try {
     // O quadro aparece quando a primeira coluna chegar; as outras
     // continuam carregando e aparecem sozinhas, sem travar a tela.
@@ -657,7 +685,7 @@ const unsubscribeStore = store.subscribe(mutation => {
 // debounce, pela mesma API de lista. Nada de endpoint novo.
 let openReloadTimer = null;
 const scheduleOpenReload = () => {
-  if (openReloadTimer) return;
+  if (openReloadTimer || hiddenFixedColumns.value.includes('open')) return;
   openReloadTimer = setTimeout(() => {
     openReloadTimer = null;
     loadOpenColumn();
@@ -705,7 +733,9 @@ const onClearSelection = () => {
 // Todas as conversas carregadas no quadro, respeitando busca e
 // filtro de caixa atuais.
 const onSelectAll = () => {
-  const all = boardKeys.value.flatMap(key => displayedConversations(key));
+  const all = visibleBoardKeys.value.flatMap(key =>
+    displayedConversations(key)
+  );
   if (all.length === 0) return;
   selectAllConversations(true, all);
   selectionMode.value = true;
@@ -780,19 +810,36 @@ const onOpenConversation = conversation => {
 // Arrastar entre colunas muda o status pela mesma API da conversa:
 // POST /api/v1/accounts/:id/conversations/:id/toggle_status
 // (ConversationApi.toggleStatus). Em caso de erro, recarrega o quadro.
-const onListChange = async (status, event) => {
-  const change = event.added;
-  if (!change?.element?.id) return;
-  const conversationId = change.element.id;
-  // Regra da fila: arrastado para outra coluna, o card cai no fim da
-  // fila dela, sem passar na frente de quem já esperava. Arrastar
-  // dentro da mesma coluna fica onde ela soltou (moved, sem chamada).
-  const list = columns.value[status];
-  const index = list.findIndex(item => item.id === conversationId);
-  if (index > -1 && index < list.length - 1) {
-    const [movedCard] = list.splice(index, 1);
-    list.push(movedCard);
-  }
+// Arrastar para Adiado abre as opções de prazo do adiar existente
+// (até a próxima resposta, daqui a uma hora, amanhã, próxima semana,
+// próximo mês ou personalizado); cancelar devolve o card recarregando.
+const SNOOZE_OPTIONS = [
+  {
+    value: wootConstants.SNOOZE_OPTIONS.UNTIL_NEXT_REPLY,
+    labelKey: 'COMMAND_BAR.COMMANDS.UNTIL_NEXT_REPLY',
+  },
+  {
+    value: wootConstants.SNOOZE_OPTIONS.AN_HOUR_FROM_NOW,
+    labelKey: 'COMMAND_BAR.COMMANDS.AN_HOUR_FROM_NOW',
+  },
+  {
+    value: wootConstants.SNOOZE_OPTIONS.UNTIL_TOMORROW,
+    labelKey: 'COMMAND_BAR.COMMANDS.UNTIL_TOMORROW',
+  },
+  {
+    value: wootConstants.SNOOZE_OPTIONS.UNTIL_NEXT_WEEK,
+    labelKey: 'COMMAND_BAR.COMMANDS.UNTIL_NEXT_WEEK',
+  },
+  {
+    value: wootConstants.SNOOZE_OPTIONS.UNTIL_NEXT_MONTH,
+    labelKey: 'COMMAND_BAR.COMMANDS.UNTIL_NEXT_MONTH',
+  },
+];
+const pendingSnoozeConversationId = ref(null);
+const showCustomSnooze = ref(false);
+const customSnoozeDraft = ref('');
+
+const persistMove = async (status, conversationId, snoozedUntil = null) => {
   try {
     if (isCustomKey(status)) {
       // Personalizada: só marca, o status da conversa não muda.
@@ -802,7 +849,11 @@ const onListChange = async (status, event) => {
       });
     } else {
       // Fixa: muda o status e limpa a marca da personalizada.
-      await ConversationApi.toggleStatus({ conversationId, status });
+      await ConversationApi.toggleStatus({
+        conversationId,
+        status,
+        snoozedUntil,
+      });
     }
     const moved = columns.value[status].find(item => item.id === conversationId);
     if (moved) {
@@ -811,6 +862,10 @@ const onListChange = async (status, event) => {
       } else {
         moved.status = status;
         moved.lead_column_id = null;
+        moved.snoozed_until =
+          status === 'snoozed' && snoozedUntil
+            ? new Date(snoozedUntil * 1000).toISOString()
+            : null;
       }
       // Resolver limpa o waiting_since no servidor; espelha aqui para
       // o critério do filtro enxergar o estado novo.
@@ -829,6 +884,49 @@ const onListChange = async (status, event) => {
     useAlert(t('KANBAN.CONVERSATION_KANBAN_MOVE_ERROR'));
     await loadBoard();
   }
+};
+
+const onListChange = async (status, event) => {
+  const change = event.added;
+  if (!change?.element?.id) return;
+  const conversationId = change.element.id;
+  // Regra da fila: arrastado para outra coluna, o card cai no fim da
+  // fila dela, sem passar na frente de quem já esperava. Arrastar
+  // dentro da mesma coluna fica onde ela soltou (moved, sem chamada).
+  const list = columns.value[status];
+  const index = list.findIndex(item => item.id === conversationId);
+  if (index > -1 && index < list.length - 1) {
+    const [movedCard] = list.splice(index, 1);
+    list.push(movedCard);
+  }
+  if (status === 'snoozed') {
+    pendingSnoozeConversationId.value = conversationId;
+    showCustomSnooze.value = false;
+    customSnoozeDraft.value = '';
+    return;
+  }
+  await persistMove(status, conversationId);
+};
+
+const onChooseSnooze = async snoozeType => {
+  const conversationId = pendingSnoozeConversationId.value;
+  pendingSnoozeConversationId.value = null;
+  if (!conversationId) return;
+  await persistMove('snoozed', conversationId, findSnoozeTime(snoozeType));
+};
+
+const onChooseCustomSnooze = async () => {
+  const when = new Date(customSnoozeDraft.value).getTime();
+  if (!when || when <= Date.now()) return;
+  const conversationId = pendingSnoozeConversationId.value;
+  pendingSnoozeConversationId.value = null;
+  if (!conversationId) return;
+  await persistMove('snoozed', conversationId, Math.floor(when / 1000));
+};
+
+const onCancelSnooze = async () => {
+  pendingSnoozeConversationId.value = null;
+  await loadBoard();
 };
 
 // Gestão das colunas livres (só administrador cria/renomeia/exclui
@@ -915,10 +1013,14 @@ const persistBoardOrder = async order => {
 };
 
 const onMoveColumn = (key, direction) => {
+  // Troca com a vizinha visível, para coluna oculta no meio não
+  // engolir o movimento; a ordem salva continua a do quadro inteiro.
+  const visible = visibleBoardKeys.value;
+  const neighbor = visible[visible.indexOf(key) + direction];
+  if (!neighbor) return;
   const order = [...boardKeys.value];
   const index = order.indexOf(key);
-  const target = index + direction;
-  if (index < 0 || target < 0 || target >= order.length) return;
+  const target = order.indexOf(neighbor);
   [order[index], order[target]] = [order[target], order[index]];
   showColumnMenuFor.value = '';
   persistBoardOrder(order);
@@ -937,6 +1039,60 @@ const onColumnDrop = targetKey => {
   const order = boardKeys.value.filter(key => key !== dragged);
   order.splice(order.indexOf(targetKey), 0, dragged);
   persistBoardOrder(order);
+};
+
+// Ocultar coluna fixa (só administrador): some do quadro, sem
+// excluir e sem mudar o status de ninguém. Quem está marcado numa
+// personalizada continua aparecendo nela. Reexibir pelo botão
+// discreto de colunas ocultas na barra do quadro.
+const showHiddenColumnsMenu = ref(false);
+
+const persistHiddenColumns = async hidden => {
+  try {
+    const { data } = await LeadColumnsApi.setHidden(hidden);
+    hiddenFixedColumns.value = (data.hidden_columns || []).filter(key =>
+      STATUSES.includes(key)
+    );
+    return true;
+  } catch (error) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_COLUMN_ERROR'));
+    return false;
+  }
+};
+
+const onHideColumn = async status => {
+  showColumnMenuFor.value = '';
+  if (visibleBoardKeys.value.length <= 1) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_COLUMN_HIDE_LAST'));
+    return;
+  }
+  const confirmKey =
+    status === 'pending'
+      ? 'KANBAN.CONVERSATION_KANBAN_COLUMN_HIDE_PENDING_CONFIRM'
+      : status === 'snoozed'
+        ? 'KANBAN.CONVERSATION_KANBAN_COLUMN_HIDE_SNOOZED_CONFIRM'
+        : 'KANBAN.CONVERSATION_KANBAN_COLUMN_HIDE_CONFIRM';
+  // eslint-disable-next-line no-alert
+  if (!window.confirm(t(confirmKey))) return;
+  const hidden = [...new Set([...hiddenFixedColumns.value, status])];
+  if (await persistHiddenColumns(hidden)) {
+    // Limpa os cards carregados da oculta: seleção e contadores só
+    // enxergam o que está no quadro.
+    columns.value[status] = [];
+  }
+};
+
+const onShowColumn = async status => {
+  const hidden = hiddenFixedColumns.value.filter(key => key !== status);
+  if (await persistHiddenColumns(hidden)) {
+    showHiddenColumnsMenu.value = hidden.length > 0;
+    ensureColumnState(status);
+    try {
+      await loadColumn(status);
+    } catch (error) {
+      // Falha silenciosa: o botão Atualizar recarrega o quadro.
+    }
+  }
 };
 
 // Ações em massa atualizam só os cards selecionados, sem recarregar
@@ -1232,7 +1388,52 @@ const onBulkAssignTeam = team =>
       >
         {{ lastUpdatedLabel }}
       </span>
-      <div v-if="isAdministrator" class="relative ml-auto">
+      <div
+        v-if="isAdministrator && hiddenFixedColumns.length > 0"
+        class="relative ml-auto"
+        v-on-click-outside="() => (showHiddenColumnsMenu = false)"
+        @keydown.esc="showHiddenColumnsMenu = false"
+      >
+        <button
+          type="button"
+          :title="t('KANBAN.CONVERSATION_KANBAN_HIDDEN_COLUMNS')"
+          class="flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+          @click="showHiddenColumnsMenu = !showHiddenColumnsMenu"
+        >
+          <span class="i-lucide-eye-off size-4 shrink-0" />
+          {{ hiddenFixedColumns.length }}
+        </button>
+        <div
+          v-if="showHiddenColumnsMenu"
+          class="absolute right-0 z-30 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+        >
+          <p
+            class="px-3 py-1.5 text-xs font-medium text-slate-400 dark:text-slate-500"
+          >
+            {{ t('KANBAN.CONVERSATION_KANBAN_HIDDEN_COLUMNS') }}
+          </p>
+          <button
+            v-for="status in hiddenFixedColumns"
+            :key="status"
+            type="button"
+            class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+            @click="onShowColumn(status)"
+          >
+            <span class="i-lucide-eye size-4 shrink-0" />
+            <span class="min-w-0 flex-1 truncate">
+              {{ t(`KANBAN.CONVERSATION_KANBAN_${status.toUpperCase()}`) }}
+            </span>
+            <span class="text-xs text-violet-600 dark:text-violet-300">
+              {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_SHOW') }}
+            </span>
+          </button>
+        </div>
+      </div>
+      <div
+        v-if="isAdministrator"
+        class="relative"
+        :class="hiddenFixedColumns.length > 0 ? '' : 'ml-auto'"
+      >
         <button
           type="button"
           class="flex items-center gap-1 rounded-lg border border-violet-400 px-3 py-2 text-sm font-medium text-violet-700 hover:bg-violet-50 dark:border-violet-500 dark:text-violet-300 dark:hover:bg-violet-900"
@@ -1336,7 +1537,7 @@ const onBulkAssignTeam = team =>
     </div>
     <div v-else class="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
       <section
-        v-for="status in boardKeys"
+        v-for="status in visibleBoardKeys"
         :key="status"
         class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-xl border"
         :class="
@@ -1403,7 +1604,7 @@ const onBulkAssignTeam = team =>
                 <button
                   type="button"
                   class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-700"
-                  :disabled="boardKeys.indexOf(status) === 0"
+                  :disabled="visibleBoardKeys.indexOf(status) === 0"
                   @click="onMoveColumn(status, -1)"
                 >
                   <span class="i-lucide-arrow-left size-4 shrink-0" />
@@ -1413,12 +1614,22 @@ const onBulkAssignTeam = team =>
                   type="button"
                   class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-700"
                   :disabled="
-                    boardKeys.indexOf(status) === boardKeys.length - 1
+                    visibleBoardKeys.indexOf(status) ===
+                    visibleBoardKeys.length - 1
                   "
                   @click="onMoveColumn(status, 1)"
                 >
                   <span class="i-lucide-arrow-right size-4 shrink-0" />
                   {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_MOVE_RIGHT') }}
+                </button>
+                <button
+                  v-if="!isCustomKey(status)"
+                  type="button"
+                  class="flex w-full items-center gap-2 border-t border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
+                  @click="onHideColumn(status)"
+                >
+                  <span class="i-lucide-eye-off size-4 shrink-0" />
+                  {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_HIDE') }}
                 </button>
                 <template v-if="isCustomKey(status)">
                   <div
@@ -1614,6 +1825,66 @@ const onBulkAssignTeam = team =>
           {{ t('KANBAN.CONVERSATION_KANBAN_EMPTY') }}
         </p>
       </section>
+    </div>
+    <div
+      v-if="pendingSnoozeConversationId"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      @keydown.esc="onCancelSnooze"
+    >
+      <div
+        class="w-full max-w-sm rounded-xl bg-white p-4 shadow-xl dark:bg-slate-800"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="t('CONVERSATION.CUSTOM_SNOOZE.TITLE')"
+      >
+        <h2
+          class="mb-3 text-base font-semibold text-slate-900 dark:text-white"
+        >
+          {{ t('CONVERSATION.CUSTOM_SNOOZE.TITLE') }}
+        </h2>
+        <div class="flex flex-col gap-1">
+          <button
+            v-for="option in SNOOZE_OPTIONS"
+            :key="option.value"
+            type="button"
+            class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-amber-50 dark:text-slate-200 dark:hover:bg-slate-700"
+            @click="onChooseSnooze(option.value)"
+          >
+            <span class="i-lucide-alarm-clock size-4 shrink-0 text-amber-500" />
+            {{ t(option.labelKey) }}
+          </button>
+          <button
+            type="button"
+            class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-amber-50 dark:text-slate-200 dark:hover:bg-slate-700"
+            @click="showCustomSnooze = !showCustomSnooze"
+          >
+            <span class="i-lucide-calendar-clock size-4 shrink-0 text-amber-500" />
+            {{ t('COMMAND_BAR.COMMANDS.UNTIL_CUSTOM_TIME') }}
+          </button>
+          <div v-if="showCustomSnooze" class="flex flex-col gap-2 px-3 py-2">
+            <input
+              v-model="customSnoozeDraft"
+              type="datetime-local"
+              class="w-full rounded-md border border-slate-300 px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            />
+            <button
+              type="button"
+              class="rounded-md bg-amber-500 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+              :disabled="!customSnoozeDraft"
+              @click="onChooseCustomSnooze"
+            >
+              {{ t('CONVERSATION.CUSTOM_SNOOZE.APPLY') }}
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="mt-3 w-full rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+          @click="onCancelSnooze"
+        >
+          {{ t('CONVERSATION.CUSTOM_SNOOZE.CANCEL') }}
+        </button>
+      </div>
     </div>
     <ConversationQuickView
       v-if="quickViewConversation"

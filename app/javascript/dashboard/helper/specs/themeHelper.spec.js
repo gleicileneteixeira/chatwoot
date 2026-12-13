@@ -128,6 +128,37 @@ describe('themeHelper', () => {
       );
     });
 
+    it('drops the forced Viper palette class and paints mobile edges with the chosen mode', () => {
+      document.documentElement.classList.add('brand-viper');
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.remove();
+
+      applyBrandTheme({ brand_theme: 'chatwoot' }, false);
+
+      expect(document.documentElement.classList.contains('brand-viper')).toBe(
+        false
+      );
+      expect(
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.getAttribute('content')
+      ).toBe('#1F6FEB');
+      expect(document.documentElement.style.backgroundColor).toBe(
+        'rgb(247, 247, 247)'
+      );
+
+      applyBrandTheme({ brand_theme: 'viper' }, false);
+      expect(document.documentElement.classList.contains('brand-viper')).toBe(
+        true
+      );
+      expect(
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.getAttribute('content')
+      ).toBe('#6F3935');
+    });
+
     it('keeps custom dark surfaces visibly tinted instead of mixing them with pure black', () => {
       applyBrandTheme(
         {

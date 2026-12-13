@@ -1,11 +1,12 @@
 class Api::V1::Accounts::LeadColumnsController < Api::V1::Accounts::BaseController
   before_action :current_account
-  before_action :fetch_column, except: [:index, :create, :reorder]
+  before_action :fetch_column, except: [:index, :create, :reorder, :hidden]
   before_action :check_authorization
 
   def index
     @columns = Current.account.lead_columns.ordered
     @board_order = LeadColumn.board_order(Current.account)
+    @hidden_columns = LeadColumn.hidden_fixed_keys(Current.account)
   end
 
   def show; end
@@ -42,6 +43,19 @@ class Api::V1::Accounts::LeadColumnsController < Api::V1::Accounts::BaseControll
     end
     @columns = Current.account.lead_columns.ordered
     @board_order = order
+    @hidden_columns = LeadColumn.hidden_fixed_keys(Current.account)
+    render :index
+  end
+
+  # Ocultar/reexibir colunas fixas: recebe as chaves fixas que devem
+  # ficar ocultas e guarda só as conhecidas. Não muda o status de
+  # nenhuma conversa; card marcado numa personalizada continua nela.
+  def hidden
+    keys = Array(params[:hidden]).map(&:to_s) & LeadColumn::FIXED_KEYS
+    Current.account.update!(leads_hidden_columns: keys)
+    @columns = Current.account.lead_columns.ordered
+    @board_order = LeadColumn.board_order(Current.account)
+    @hidden_columns = keys
     render :index
   end
 
