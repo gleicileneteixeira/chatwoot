@@ -11,26 +11,59 @@ const updateAppBadge = count => {
   if (action && action.catch) action.catch(() => {});
 };
 
+// Assume na hora quando uma versão nova do sw.js chega: sem skipWaiting +
+// clients.claim, a versão nova fica esperando todas as abas fecharem — e a
+// aba do atendimento quase nunca fecha, então a correção nunca entrava.
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener('push', event => {
-  let notification = event.data && event.data.json();
-  if (!notification) return;
+  let notification = {};
+  try {
+    notification = (event.data && event.data.json()) || {};
+  } catch (error) {
+    // Payload ilegível não pode engolir o aviso: com userVisibleOnly, push
+    // sem showNotification faz o Chrome mostrar um aviso genérico ou punir
+    // a inscrição. Mostra o aviso padrão abaixo.
+    console.error('Push payload parse failed:', error);
+  }
 
   updateAppBadge(notification.unread_count);
 
   event.waitUntil(
-    self.registration.showNotification(notification.title, {
-      body: notification.body,
-      icon: notification.icon,
-      badge: notification.badge,
-      // Tag por conversa: a mensagem nova substitui a notificação anterior
-      // da mesma conversa (agrupa, estilo WhatsApp) e renotify faz alertar
-      // de novo mesmo substituindo.
-      tag: notification.tag,
-      renotify: Boolean(notification.renotify),
-      data: {
-        url: notification.url,
-      },
-    })
+    clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then(windowClients => {
+        // Aba do app visível: a janelinha já subiu pelo tempo real
+        // (showLocalNotification) com a mesma tag. Substitui sem renotify
+        // para não tocar duas vezes pela mesma mensagem. Sem aba visível
+        // (segundo plano ou fechada), renotify alerta de verdade.
+        const hasVisibleClient = windowClients.some(
+          client => client.visibilityState === 'visible'
+        );
+        return self.registration.showNotification(
+          notification.title || 'Nova mensagem',
+          {
+            body: notification.body || '',
+            icon: notification.icon || '/favicon-512x512.png',
+            badge: notification.badge || '/favicon-96x96.png',
+            // Tag por conversa: a mensagem nova substitui a notificação
+            // anterior da mesma conversa (agrupa, estilo WhatsApp).
+            tag: notification.tag,
+            renotify: hasVisibleClient
+              ? false
+              : Boolean(notification.renotify),
+            data: {
+              url: notification.url || '/',
+            },
+          }
+        );
+      })
   );
 });
 

@@ -7,6 +7,7 @@ import {
   getNotificationPermission,
   hasPushPermissions,
   requestPushPermissions,
+  requestServerPushTest,
   showTestNotification,
   verifyServiceWorkerExistence,
 } from 'dashboard/helper/pushHelper.js';
@@ -27,6 +28,7 @@ export default {
       enableAudioAlerts: false,
       hasEnabledPushPermissions: false,
       browserPermission: getNotificationPermission(),
+      isTestingNotification: false,
       notificationTypes: NOTIFICATION_TYPES,
     };
   },
@@ -96,15 +98,56 @@ export default {
         },
       });
     },
+    // Teste que prova: 1) a janelinha sobe neste navegador (permissão +
+    // service worker); 2) o servidor manda um push de verdade para a
+    // inscrição deste navegador (VAPID + entrega). Qualquer falha aparece
+    // na tela com o motivo, em vez de não acontecer nada.
     async testBrowserNotification() {
-      const shown = await showTestNotification(
-        this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_TITLE'),
-        this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_BODY')
-      );
-      if (!shown) {
+      if (this.isTestingNotification) return;
+      this.isTestingNotification = true;
+      const title = this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_TITLE');
+      const body = this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_BODY');
+      try {
+        await showTestNotification(title, body);
+      } catch (error) {
+        this.browserPermission = getNotificationPermission();
         useAlert(
-          this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_BLOCKED_HINT')
+          this.$t(
+            error?.message === 'denied' || error?.message === 'not_granted'
+              ? 'PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_BLOCKED_HINT'
+              : 'PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_LOCAL_FAILED',
+            { detail: error?.message || '' }
+          )
         );
+        this.isTestingNotification = false;
+        return;
+      }
+      try {
+        const result = await requestServerPushTest(title, body);
+        if (result?.status === 'success') {
+          useAlert(
+            this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_SENT')
+          );
+        } else {
+          useAlert(
+            this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_SERVER_FAILED', {
+              detail: result?.message || result?.status || '',
+            })
+          );
+        }
+      } catch (error) {
+        const detail =
+          error?.response?.data?.message ||
+          error?.response?.data?.error ||
+          error?.message ||
+          '';
+        useAlert(
+          this.$t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_SERVER_FAILED', {
+            detail,
+          })
+        );
+      } finally {
+        this.isTestingNotification = false;
       }
     },
     onRequestPermissions(value) {
@@ -348,10 +391,17 @@ export default {
         <button
           v-else
           type="button"
-          class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-n-weak text-n-slate-12 hover:bg-n-alpha-2"
+          class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-n-weak text-n-slate-12 hover:bg-n-alpha-2 disabled:cursor-wait disabled:opacity-60"
+          :disabled="isTestingNotification"
           @click="testBrowserNotification"
         >
-          {{ $t('PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_BUTTON') }}
+          {{
+            $t(
+              isTestingNotification
+                ? 'PROFILE_SETTINGS.FORM.NOTIFICATIONS.TESTING'
+                : 'PROFILE_SETTINGS.FORM.NOTIFICATIONS.TEST_BUTTON'
+            )
+          }}
         </button>
         <ToggleSwitch
           v-model="hasEnabledPushPermissions"

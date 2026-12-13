@@ -2,7 +2,10 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
-import { requestPushPermissions } from 'dashboard/helper/pushHelper';
+import {
+  registerServiceWorker,
+  requestPushPermissions,
+} from 'dashboard/helper/pushHelper';
 import { LocalStorage } from 'shared/helpers/localStorage';
 
 const props = defineProps({
@@ -18,6 +21,8 @@ const hasPushSubscription = ref(true);
 const isCheckingPushState = ref(true);
 const isDismissed = ref(false);
 const isActivating = ref(false);
+const activationFailed = ref(false);
+let verifiedSubscription = false;
 
 const dismissalKey = computed(
   () => `push-notification-banner-dismissed-${props.accountId || 'global'}`
@@ -32,14 +37,15 @@ const isPushSupported = computed(
     Boolean(window.chatwootConfig?.vapidPublicKey)
 );
 
-// Quem já ativou (permissão concedida) nunca vê o aviso de novo: se a
-// inscrição push sumiu, ela é refeita em silêncio no syncPushState. O
-// aviso só aparece para quem ainda não decidiu, uma vez por dispensa.
+// Quem já ativou (permissão concedida) não vê o aviso de novo: se a
+// inscrição push sumiu, ela é refeita em silêncio no syncPushState. Mas se
+// essa refeitura FALHAR, o aviso volta com botão de tentar de novo — antes
+// a falha era engolida e a pessoa achava que estava ativado sem estar.
 const shouldShow = computed(
   () =>
     isPushSupported.value &&
     !isCheckingPushState.value &&
-    permission.value === 'default' &&
+    (permission.value === 'default' || activationFailed.value) &&
     !isDismissed.value
 );
 
@@ -57,21 +63,33 @@ const syncPushState = async () => {
   }
 
   try {
-    const registration = await window.navigator.serviceWorker.ready;
+    // Registra antes de olhar: serviceWorker.ready sem registro nunca
+    // resolve e a faixa ficava escondida para sempre.
+    const registration = await registerServiceWorker();
     const subscription = await registration.pushManager.getSubscription();
     hasPushSubscription.value = Boolean(subscription);
-    if (!subscription) {
-      // Permissão já concedida e inscrição faltando: refazer em silêncio,
-      // sem faixa pedindo para ativar de novo.
+    if (!subscription || !verifiedSubscription) {
+      // Permissão já concedida: refazer a inscrição que falta e, uma vez
+      // por abertura, confirmar que ela está salva no servidor (inscrição
+      // só no navegador, sem linha no servidor, nunca recebe push).
+      verifiedSubscription = true;
       requestPushPermissions({
         onSuccess: () => {
           hasPushSubscription.value = true;
+          activationFailed.value = false;
         },
-        onError: () => {},
+        onError: error => {
+          // eslint-disable-next-line no-console
+          console.error('Push activation failed:', error);
+          activationFailed.value = true;
+        },
       });
     }
-  } catch {
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Push state check failed:', error);
     hasPushSubscription.value = false;
+    activationFailed.value = true;
   } finally {
     isCheckingPushState.value = false;
   }
@@ -118,11 +136,13 @@ const activate = async () => {
     onSuccess: () => {
       isActivating.value = false;
       hasPushSubscription.value = true;
+      activationFailed.value = false;
       // Ativou: não mostrar o aviso de novo neste navegador.
       dismiss();
     },
     onError: error => {
       isActivating.value = false;
+      activationFailed.value = true;
       const reason = error?.message;
       useAlert(
         t(
@@ -160,7 +180,13 @@ onUnmounted(() => window.removeEventListener('focus', syncPushState));
       />
       <div class="flex min-w-0 flex-1 items-center gap-2 text-xs leading-4">
         <p class="m-0 font-medium">
-          {{ $t('CHAT_LIST.PUSH_NOTIFICATIONS.DISABLED') }}
+          {{
+            $t(
+              activationFailed
+                ? 'CHAT_LIST.PUSH_NOTIFICATIONS.FAILED'
+                : 'CHAT_LIST.PUSH_NOTIFICATIONS.DISABLED'
+            )
+          }}
         </p>
         <button
           type="button"

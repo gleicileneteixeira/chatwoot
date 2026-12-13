@@ -71,7 +71,12 @@ class Notification < ApplicationRecord
       last_activity_at: last_activity_at.to_i,
       snoozed_until: snoozed_until,
       meta: meta,
-      account_id: account_id
+      account_id: account_id,
+      # Para a janelinha com a aba aberta (tempo real): mesmo título/corpo do
+      # push do servidor e se este tipo está ligado nas preferências push.
+      browser_push_title: primary_actor.present? ? browser_push_title : nil,
+      browser_push_body: primary_actor.present? ? browser_push_body : nil,
+      push_enabled: user_subscribed_to_notification?('push')
     }
     payload.merge!(primary_actor_data) if primary_actor.present?
     payload

@@ -594,7 +594,9 @@ Rails.application.routes.draw do
         end
       end
 
-      resource :notification_subscriptions, only: [:create, :destroy]
+      resource :notification_subscriptions, only: [:create, :destroy] do
+        post :test
+      end
 
       namespace :widget do
         resource :direct_uploads, only: [:create]

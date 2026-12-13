@@ -28,23 +28,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  // Faixinha pastel no topo do card, na cor da coluna, marcando o
-  // ponto de arrastar: classe para coluna fixa, estilo para coluna
-  // criada por ela (a cor é dado guardado, não classe).
-  dragStripClass: {
-    type: String,
-    default: 'bg-violet-100 border-violet-200',
-  },
-  dragStripStyle: {
-    type: Object,
-    default: null,
-  },
 });
 
 const emit = defineEmits([
   'open',
   'toggle-select',
-  'long-press',
   'conversation-updated',
 ]);
 
@@ -112,70 +100,10 @@ const labelColor = title => {
   return found?.color || '#94a3b8';
 };
 
-// Clicar no corpo do card abre a janela suspensa, sempre. Quem separa
-// clique de arraste é o quadro: o arrastar só começa depois de uma
-// esperinha com o botão apertado (delay do Draggable), então um clique
-// normal — mesmo lento ou com a deriva natural do trackpad — não vira
-// arraste e o clique chega aqui. Depois de um arraste de verdade, o
-// quadro ignora o clique que vem colado no soltar. A guarda antiga
-// rejeitava clique com deriva maior que 14px e clique segurado por
-// mais de 650ms (virava seleção sem ela perceber), e a janela não
-// abria no uso real.
-//
-// Toque longo continua existindo só no toque (celular): segurar o card
-// entra no modo de seleção e o clique que vem ao soltar é ignorado
-// uma vez. Com mouse, segurar é só um clique lento: abre.
-const LONG_PRESS_MS = 650;
-const LONG_PRESS_MAX_MOVE_PX = 12;
-let longPressTimer = null;
-let longPressStart = null;
-let suppressNextClick = false;
-
-const cancelLongPress = () => {
-  if (longPressTimer) clearTimeout(longPressTimer);
-  longPressTimer = null;
-  longPressStart = null;
-};
-const onCardPointerDown = event => {
-  cancelLongPress();
-  if (event.pointerType === 'mouse') return;
-  longPressStart = { x: event.clientX, y: event.clientY };
-  longPressTimer = setTimeout(() => {
-    longPressTimer = null;
-    suppressNextClick = true;
-    emit('long-press', props.conversation);
-  }, LONG_PRESS_MS);
-};
-const onCardPointerMove = event => {
-  if (!longPressStart) return;
-  const moved = Math.hypot(
-    event.clientX - longPressStart.x,
-    event.clientY - longPressStart.y
-  );
-  if (moved > LONG_PRESS_MAX_MOVE_PX) cancelLongPress();
-};
-const openOnClick = () => {
-  cancelLongPress();
-  if (suppressNextClick) {
-    suppressNextClick = false;
-    return;
-  }
-  emit('open', props.conversation);
-};
-// Caminho extra que ela sugeriu: dois cliques no card também abrem a
-// janela flutuante. Não substitui nada — arrastar pelo nome, clicar
-// na mensagem e o "Ler mais" continuam como estão. Só não vale em
-// cima de botão/campo (resposta rápida, balão, quadradinho) nem no
-// modo de seleção, para não abrir por engano escrevendo.
-const openOnDoubleClick = event => {
-  if (props.selectionMode) return;
-  if (event.target.closest('button, input, textarea, a, .leads-no-drag')) {
-    return;
-  }
-  cancelLongPress();
-  suppressNextClick = false;
-  emit('open', props.conversation);
-};
+// Simples, como ela pediu: clicar no card (mensagem, "Ler mais" ou
+// corpo) abre a janela flutuante. Arrastar é só pelo nome/cabeçalho
+// (handle do quadro), então clique e arraste não se atrapalham e não
+// precisa de guarda nenhuma aqui.
 </script>
 
 <template>
@@ -184,30 +112,16 @@ const openOnDoubleClick = event => {
     tabindex="0"
     class="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
     :class="selected ? 'ring-2 ring-violet-400 dark:ring-violet-500' : ''"
-    @pointerdown="onCardPointerDown"
-    @pointermove="onCardPointerMove"
-    @pointerup="cancelLongPress"
-    @pointercancel="cancelLongPress"
-    @click="openOnClick"
-    @dblclick="openOnDoubleClick"
+    @click="emit('open', conversation)"
     @keydown.enter="emit('open', conversation)"
   >
     <!-- Cabeçalho com o nome é a área de arrastar (handle do quadro):
       segurar aqui e arrastar move o card; clicar na mensagem ou no
-      "Ler mais" abre a janela flutuante, sem arrastar. A faixinha
-      pastel na cor da coluna separa esse ponto do resto do card,
-      igual a mensagem tem a parte clarinha dela, e a letra fica
-      escura e legível nos dois temas. -->
+      "Ler mais" abre a janela flutuante, sem arrastar. -->
     <div
-      class="card-drag-handle -mx-3 -mt-3 flex cursor-grab items-start gap-2 rounded-t-lg border-b px-3 py-2.5 active:cursor-grabbing"
-      :class="dragStripClass"
-      :style="dragStripStyle"
+      class="card-drag-handle flex cursor-grab items-start gap-2.5 active:cursor-grabbing"
       :title="t('KANBAN.DRAG_BY_NAME')"
     >
-      <span
-        aria-hidden="true"
-        class="i-lucide-grip-vertical mt-2.5 size-4 shrink-0 text-slate-500"
-      />
       <input
         v-if="selectionMode"
         type="checkbox"
@@ -230,7 +144,7 @@ const openOnDoubleClick = event => {
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
           <h4
-            class="min-w-0 truncate text-sm font-semibold text-slate-900"
+            class="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-white"
           >
             <ContactHovercard
               :contact-id="sender.id"
@@ -245,7 +159,7 @@ const openOnDoubleClick = event => {
               o arrastar não rouba este botão. -->
             <button
               type="button"
-              class="leads-no-drag flex size-9 items-center justify-center rounded-lg text-violet-600 transition hover:bg-white/60"
+              class="leads-no-drag flex size-9 items-center justify-center rounded-lg text-violet-500 transition hover:bg-violet-100 dark:text-violet-300 dark:hover:bg-violet-500/20"
               :aria-label="t('KANBAN.OPEN_CONVERSATION')"
               :title="t('KANBAN.OPEN_CONVERSATION')"
               @pointerdown.stop
@@ -261,19 +175,19 @@ const openOnDoubleClick = event => {
             >
               {{ conversation.unread_count }}
             </span>
-            <span class="text-xs text-slate-500">
+            <span class="text-xs text-slate-400 dark:text-slate-500">
               {{ lastActivityAt }}
             </span>
           </div>
         </div>
         <div
           v-if="inboxLabel"
-          class="mt-0.5 flex items-center gap-1 text-xs text-slate-600"
+          class="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
         >
           <ChannelIcon
             :inbox="channelInbox"
             use-brand-icon
-            class="size-3.5 shrink-0 text-slate-600"
+            class="size-3.5 shrink-0 text-slate-500 dark:text-slate-400"
           />
           <span class="truncate">
             {{ t('KANBAN.CONVERSATION_KANBAN_FROM', { channel: inboxLabel }) }}

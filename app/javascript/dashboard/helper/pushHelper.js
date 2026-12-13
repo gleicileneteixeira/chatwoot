@@ -2,6 +2,14 @@
 import NotificationSubscriptions from '../api/notificationSubscription';
 import auth from '../api/auth';
 
+// updateViaCache 'none': o navegador busca o sw.js novo sem passar pelo
+// cache HTTP. Sem isso, um sw.js antigo em cache podia segurar a versão
+// velha do service worker por horas e a janelinha nunca mudava.
+const SERVICE_WORKER_OPTIONS = { updateViaCache: 'none' };
+
+export const registerServiceWorker = () =>
+  navigator.serviceWorker.register('/sw.js', SERVICE_WORKER_OPTIONS);
+
 export const verifyServiceWorkerExistence = (callback = () => {}) => {
   if (window.chatwootConfig?.isNativeApp) return;
 
@@ -15,8 +23,7 @@ export const verifyServiceWorkerExistence = (callback = () => {}) => {
     return;
   }
 
-  navigator.serviceWorker
-    .register('/sw.js')
+  registerServiceWorker()
     .then(registration => callback(registration))
     .catch(registrationError => {
       // eslint-disable-next-line
@@ -75,7 +82,7 @@ const subscribeToPush = async () => {
   const vapidPublicKey = window.chatwootConfig.vapidPublicKey;
   // Garante o service worker registrado antes de esperar por ele: sem
   // registro, serviceWorker.ready nunca resolve e nada acontece.
-  await navigator.serviceWorker.register('/sw.js');
+  await registerServiceWorker();
   const registration = await navigator.serviceWorker.ready;
 
   const existing = await registration.pushManager.getSubscription();
@@ -129,17 +136,135 @@ export const getNotificationPermission = () => {
   return Notification.permission;
 };
 
+// serviceWorker.ready nunca resolve se o service worker não estiver
+// registrado/ativo: sem prazo, o botão de testar ficava mudo para sempre.
+// Registra antes e desiste com erro nomeado depois de 5 segundos.
+const readyRegistration = async () => {
+  await registerServiceWorker();
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('service_worker_timeout')), 5000);
+    }),
+  ]);
+};
+
+const showViaServiceWorker = async (title, options) => {
+  const registration = await readyRegistration();
+  await registration.showNotification(title, options);
+};
+
+// Reserva direta pela Notification API, para quando o service worker não
+// responde. No Chrome de computador funciona com a permissão concedida;
+// onde o construtor é proibido (Android), lança e quem chamou mostra o erro.
+const showDirectNotification = (title, options) => {
+  const notification = new Notification(title, options);
+  notification.onclick = () => {
+    window.focus();
+    if (options.data?.url) {
+      window.location.assign(options.data.url);
+    }
+    notification.close();
+  };
+};
+
 // Notificação de teste disparada pelo próprio navegador (service worker):
 // prova na hora se a janelinha do Chrome sobe, sem depender de mensagem nova.
+// Falha lança erro nomeado para a tela mostrar o motivo em português, em vez
+// de não acontecer nada.
 export const showTestNotification = async (title, body) => {
-  if (getNotificationPermission() !== 'granted') return false;
-  const registration = await navigator.serviceWorker.ready;
-  await registration.showNotification(title, {
+  const permission = getNotificationPermission();
+  if (permission !== 'granted') {
+    throw new Error(permission === 'denied' ? 'denied' : 'not_granted');
+  }
+  const options = {
     body,
     icon: '/favicon-512x512.png',
     badge: '/favicon-96x96.png',
     tag: 'chatwoot-test-notification',
+    renotify: true,
+    data: { url: window.location.pathname },
+  };
+  try {
+    await showViaServiceWorker(title, options);
+  } catch (error) {
+    console.error('Test notification via service worker failed:', error);
+    showDirectNotification(title, options);
+  }
+  return true;
+};
+
+// Teste de ponta a ponta: garante a inscrição deste navegador salva no
+// servidor e pede para o servidor mandar um push de verdade para ela.
+// Se voltar sucesso, VAPID + inscrição + entrega estão provados; se falhar,
+// o erro do servidor volta para a tela mostrar em português.
+export const requestServerPushTest = async (title, body) => {
+  if (!window.chatwootConfig.vapidPublicKey) {
+    throw new Error('missing_vapid_key');
+  }
+  const subscription = await subscribeToPush();
+  await sendRegistrationToServer(subscription);
+  const response = await NotificationSubscriptions.testPush({
+    endpoint: subscription.endpoint,
+    title,
+    body,
   });
+  return response.data;
+};
+
+// Janelinha com a aba aberta: quando a notificação chega pelo tempo real
+// (ActionCable), mostra direto neste navegador, sem depender da entrega do
+// push pelo servidor do Google. O push do servidor continua valendo para
+// aba fechada; quando os dois chegam, a mesma tag faz um substituir o outro
+// sem alertar duas vezes. Só não mostra se a pessoa já está olhando aquela
+// conversa com a aba focada — aí o aviso seria ruído.
+export const showLocalNotification = async notification => {
+  if (!notification || notification.push_enabled === false) return false;
+  if (getNotificationPermission() !== 'granted') return false;
+  if (window.chatwootConfig?.isNativeApp) return false;
+
+  const conversation = notification.primary_actor || {};
+  const accountId = notification.account_id;
+  const conversationId = conversation.id;
+  const url =
+    accountId && conversationId
+      ? `/app/accounts/${accountId}/conversations/${conversationId}`
+      : '/app';
+
+  const lookingAtConversation =
+    document.visibilityState === 'visible' &&
+    document.hasFocus() &&
+    conversationId &&
+    window.location.pathname.endsWith(`/conversations/${conversationId}`);
+  if (lookingAtConversation) return false;
+
+  const title =
+    notification.browser_push_title ||
+    conversation.meta?.sender?.name ||
+    conversation.group_title ||
+    notification.push_message_title ||
+    'Nova mensagem';
+  const options = {
+    body: notification.browser_push_body || notification.push_message_body || '',
+    icon: '/favicon-512x512.png',
+    badge: '/favicon-96x96.png',
+    tag:
+      accountId && conversationId
+        ? `conversation_${accountId}_${conversationId}`
+        : `notification_${notification.id}`,
+    // Renotify para cada mensagem nova alertar de novo na mesma conversa.
+    // O push do servidor, ao chegar com aba visível, substitui esta sem
+    // renotify (ver sw.js), então não toca duas vezes pela mesma mensagem.
+    renotify: true,
+    data: { url },
+  };
+
+  try {
+    await showViaServiceWorker(title, options);
+  } catch (error) {
+    console.error('Local notification via service worker failed:', error);
+    showDirectNotification(title, options);
+  }
   return true;
 };
 

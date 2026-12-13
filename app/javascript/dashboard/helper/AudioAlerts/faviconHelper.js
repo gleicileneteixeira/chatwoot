@@ -40,16 +40,16 @@ const drawBadge = (image, count) => {
 
   // Logo um pouco menor e encostado embaixo, à esquerda: sobra o cantinho
   // de cima para a bolinha ficar ao lado do ícone, sem tampar o logo.
-  const iconSize = 52;
+  const iconSize = 48;
   context.drawImage(image, 0, size - iconSize, iconSize, iconSize);
 
   const label = badgeLabel(count);
-  // Bolinha menor que a anterior e no canto superior direito. Na aba o
-  // favicon aparece com ~16px, então o número continua em negrito e a
-  // pílula mantém altura suficiente para ler sem cobrir o centro do logo.
+  // Bolinha como já era, só maior para ficar visível dentro do
+  // favicon, no canto superior direito sem tampar o centro do logo,
+  // com o número branco dentro em negrito bem grande.
   // Margem de 1px para a borda branca não cortar nas bordas do canvas.
-  const pillHeight = 30;
-  const pillWidth = label.length > 2 ? 48 : label.length > 1 ? 40 : 30;
+  const pillHeight = 38;
+  const pillWidth = label.length > 2 ? 60 : label.length > 1 ? 50 : 38;
   const x = size - pillWidth - 1;
   const y = 1;
   const radius = pillHeight / 2;
@@ -74,7 +74,7 @@ const drawBadge = (image, count) => {
   context.stroke();
 
   context.fillStyle = '#ffffff';
-  context.font = `bold ${label.length > 2 ? 17 : label.length > 1 ? 19 : 21}px sans-serif`;
+  context.font = `bold ${label.length > 2 ? 21 : label.length > 1 ? 24 : 26}px sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillText(label, x + pillWidth / 2, y + pillHeight / 2 + 1);
@@ -132,9 +132,17 @@ export const setAppBadgeCount = count => {
   if (action && action.catch) action.catch(() => {});
 };
 
+// Título da aba igual ao WhatsApp: "(12) Nome" quando há não lidas,
+// sem o número quando zera. O título base é o atual sem o prefixo.
+const updateTabTitle = count => {
+  const base = document.title.replace(/^\(\d+\+?\)\s*/, '');
+  document.title = count > 0 ? `(${badgeLabel(count)}) ${base}` : base;
+};
+
 export const updateNotificationBadges = count => {
   setFaviconBadge(count);
   setAppBadgeCount(count);
+  updateTabTitle(Math.max(0, Number(count) || 0));
 };
 
 // Base do favicon vinda da config da instalação (frente de marca): o href

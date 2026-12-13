@@ -77,56 +77,48 @@ const FIXED_COLOR_STYLES = {
     header: 'bg-violet-200 border-violet-400 text-slate-900',
     badge: 'bg-violet-500 text-white',
     swatch: 'bg-violet-200 border-violet-400',
-    strip: 'bg-violet-100 border-violet-200',
   },
   amber: {
     column: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
     header: 'bg-amber-200 border-amber-400 text-slate-900',
     badge: 'bg-amber-500 text-white',
     swatch: 'bg-amber-200 border-amber-400',
-    strip: 'bg-amber-100 border-amber-200',
   },
   blue: {
     column: 'bg-blue-50/70 dark:bg-blue-950/25 border-blue-200 dark:border-blue-900',
     header: 'bg-blue-200 border-blue-400 text-slate-900',
     badge: 'bg-blue-500 text-white',
     swatch: 'bg-blue-200 border-blue-400',
-    strip: 'bg-blue-100 border-blue-200',
   },
   green: {
     column: 'bg-green-50/70 dark:bg-green-950/25 border-green-200 dark:border-green-900',
     header: 'bg-green-200 border-green-400 text-slate-900',
     badge: 'bg-green-600 text-white',
     swatch: 'bg-green-200 border-green-400',
-    strip: 'bg-green-100 border-green-200',
   },
   rose: {
     column: 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
     header: 'bg-rose-200 border-rose-400 text-slate-900',
     badge: 'bg-rose-500 text-white',
     swatch: 'bg-rose-200 border-rose-400',
-    strip: 'bg-rose-100 border-rose-200',
   },
   teal: {
     column: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
     header: 'bg-teal-200 border-teal-400 text-slate-900',
     badge: 'bg-teal-600 text-white',
     swatch: 'bg-teal-200 border-teal-400',
-    strip: 'bg-teal-100 border-teal-200',
   },
   pink: {
     column: 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900',
     header: 'bg-pink-200 border-pink-400 text-slate-900',
     badge: 'bg-pink-500 text-white',
     swatch: 'bg-pink-200 border-pink-400',
-    strip: 'bg-pink-100 border-pink-200',
   },
   indigo: {
     column: 'bg-indigo-50/70 dark:bg-indigo-950/25 border-indigo-200 dark:border-indigo-900',
     header: 'bg-indigo-200 border-indigo-400 text-slate-900',
     badge: 'bg-indigo-500 text-white',
     swatch: 'bg-indigo-200 border-indigo-400',
-    strip: 'bg-indigo-100 border-indigo-200',
   },
 };
 const DEFAULT_FIXED_COLORS = {
@@ -185,23 +177,6 @@ const columnDescriptor = key => {
   );
   return { key, status: null, custom };
 };
-// Faixinha pastel no topo do card marcando onde arrasta, na cor da
-// coluna: fixa usa a classe pastel do estilo dela; coluna criada por
-// ela tem a cor guardada como dado, então entra como estilo com a cor
-// bem clarinha (transparência) para a letra escura continuar legível
-// nos dois temas.
-const cardDragStripClass = status =>
-  isCustomKey(status) ? '' : fixedStyle(status).strip;
-const cardDragStripStyle = status => {
-  if (!isCustomKey(status)) return undefined;
-  const color = columnDescriptor(status).custom?.color;
-  if (!color) return undefined;
-  return {
-    backgroundColor: `${color}26`,
-    borderBottomColor: `${color}40`,
-  };
-};
-
 // Em que coluna o card mora: marcada numa personalizada, é ela;
 // senão, a coluna do status.
 const keyForConversation = conversation =>
@@ -275,19 +250,9 @@ const columnPeriods = ref({
 });
 const showPeriodMenuFor = ref('');
 const customPeriodDraft = ref({ start: '', end: '' });
-// Sem quadradinho no card até segurar: o modo de seleção só entra
-// com o toque longo no card.
+// Modo de seleção em massa do quadro.
 const selectionMode = ref(false);
 const quickViewConversation = ref(null);
-// Depois de arrastar um card de verdade, o navegador pode disparar um
-// clique colado no soltar: esse clique não abre a janela. Clique
-// normal (sem arraste) não passa por aqui, porque o arrastar só
-// começa depois da esperinha do Draggable.
-let lastDragEndedAt = 0;
-const onCardDragEnd = () => {
-  lastDragEndedAt = Date.now();
-};
-
 const inboxes = useMapGetter('inboxes/getInboxes');
 const accountLabels = useMapGetter('labels/getLabels');
 const {
@@ -814,7 +779,6 @@ const onSelectAll = () => {
 // No modo de seleção o toque alterna a seleção em vez de abrir;
 // fora dele, abre a tela suspensa sem sair do quadro.
 const onCardOpen = conversation => {
-  if (Date.now() - lastDragEndedAt < 350) return;
   if (selectionMode.value) {
     onToggleSelect(conversation);
     return;
@@ -822,12 +786,6 @@ const onCardOpen = conversation => {
   quickViewConversation.value = conversation;
 };
 
-const onCardLongPress = conversation => {
-  selectionMode.value = true;
-  if (!isConversationSelected(conversation.id)) {
-    selectConversation(conversation.id, conversation.inbox_id);
-  }
-};
 
 const onCloseQuickView = () => {
   // Fechar não recarrega o quadro: a tela suspensa avisa cada
@@ -1948,21 +1906,17 @@ const onBulkAssignTeam = team =>
         </header>
         <!-- Arrastar só pelo nome/cabeçalho do card (handle), como ela
           pediu: clicar na mensagem ou no "Ler mais" abre a janela
-          flutuante, e o resto do card não arrasta. delay vale para
-          mouse e toque; filter: balão, "Ler mais", quadradinho e
-          resposta rápida nunca arrastam. -->
+          flutuante, e o resto do card não arrasta. -->
         <Draggable
           :list="displayedConversations(status)"
           group="conversation-kanban"
           item-key="id"
           :disabled="isSearching"
           handle=".card-drag-handle"
-          :delay="150"
           :touch-start-threshold="8"
           filter=".leads-no-drag"
           :prevent-on-filter="false"
           class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2"
-          @end="onCardDragEnd"
           @change="onListChange(status, $event)"
           @scroll="onColumnScroll(status, $event)"
         >
@@ -1973,10 +1927,7 @@ const onBulkAssignTeam = team =>
               :account-labels="accountLabels"
               :selected="isConversationSelected(conversation.id)"
               :selection-mode="selectionMode"
-              :drag-strip-class="cardDragStripClass(status)"
-              :drag-strip-style="cardDragStripStyle(status)"
               @open="onCardOpen"
-              @long-press="onCardLongPress"
               @toggle-select="onToggleSelect"
               @conversation-updated="applyConversationUpdate"
             />

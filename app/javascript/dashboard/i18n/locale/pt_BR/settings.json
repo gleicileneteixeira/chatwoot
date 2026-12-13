@@ -171,7 +171,11 @@
         "ACTIVATE_BROWSER": "Ativar notificações",
         "TEST_BUTTON": "Testar notificação",
         "TEST_TITLE": "Notificação de teste",
-        "TEST_BODY": "Funcionou! É assim que o aviso de mensagem nova vai aparecer."
+        "TEST_BODY": "Funcionou! É assim que o aviso de mensagem nova vai aparecer.",
+        "TESTING": "Testando...",
+        "TEST_SENT": "Teste enviado pelo servidor para este navegador. Se a janelinha não apareceu, verifique o Não Perturbe/Foco do computador e as notificações do Chrome.",
+        "TEST_LOCAL_FAILED": "A janelinha não subiu neste navegador ({detail}). Recarregue a página e tente de novo.",
+        "TEST_SERVER_FAILED": "A janelinha local funcionou, mas o push do servidor falhou: {detail}"
       },
       "API": {
         "UPDATE_SUCCESS": "Suas preferências de notificação foram atualizadas com sucesso",

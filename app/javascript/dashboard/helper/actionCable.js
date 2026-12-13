@@ -5,6 +5,7 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { emitter } from 'shared/helpers/mitt';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { showLocalNotification } from './pushHelper';
 
 const { isImpersonating } = useImpersonation();
 const UNREAD_COUNTS_REFETCH_THROTTLE_MS = 5000;
@@ -311,6 +312,13 @@ class ActionCableConnector extends BaseActionCableConnector {
 
   onNotificationCreated = data => {
     this.app.$store.dispatch('notifications/addNotification', data);
+    // Janelinha do navegador com a aba aberta, direto pelo tempo real: não
+    // depende da entrega do push. Erro aqui não pode quebrar o tempo real,
+    // mas fica no console em vez de sumir em silêncio.
+    showLocalNotification(data?.notification).catch(error => {
+      // eslint-disable-next-line no-console
+      console.error('Local notification failed:', error);
+    });
   };
 
   onNotificationDeleted = data => {

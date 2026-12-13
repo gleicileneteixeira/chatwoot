@@ -13,6 +13,11 @@ vi.mock('dashboard/composables', () => ({
 
 vi.mock('dashboard/helper/pushHelper', () => ({
   requestPushPermissions: vi.fn(({ onSuccess }) => onSuccess()),
+  registerServiceWorker: vi.fn(async () => ({
+    pushManager: {
+      getSubscription: vi.fn().mockResolvedValue({ endpoint: 'https://push.example/1' }),
+    },
+  })),
 }));
 
 const mountComponent = () =>
@@ -103,6 +108,19 @@ describe('PushNotificationBanner', () => {
     expect(Notification.requestPermission).toHaveBeenCalled();
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
   });
+  it('mostra o aviso de novo se a ativação silenciosa falhar', async () => {
+    window.Notification.permission = 'granted';
+    requestPushPermissions.mockImplementationOnce(({ onError }) =>
+      onError(new Error('subscribe failed'))
+    );
+    const wrapper = mountComponent();
+    await nextTick();
+    await flushPromises();
+
+    expect(wrapper.find('[role="status"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('CHAT_LIST.PUSH_NOTIFICATIONS.FAILED');
+  });
+
   it('não mostra o aviso para quem já concedeu a permissão', async () => {
     window.Notification.permission = 'granted';
     const wrapper = mountComponent();

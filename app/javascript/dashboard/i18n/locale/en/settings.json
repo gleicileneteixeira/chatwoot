@@ -183,7 +183,11 @@
         "ACTIVATE_BROWSER": "Turn on notifications",
         "TEST_BUTTON": "Test notification",
         "TEST_TITLE": "Test notification",
-        "TEST_BODY": "It works! This is how a new-message alert will look."
+        "TEST_BODY": "It works! This is how a new-message alert will look.",
+        "TESTING": "Testing...",
+        "TEST_SENT": "Test sent by the server to this browser. If the pop-up did not appear, check Do Not Disturb/Focus on this computer and Chrome notifications.",
+        "TEST_LOCAL_FAILED": "The pop-up did not show in this browser ({detail}). Reload the page and try again.",
+        "TEST_SERVER_FAILED": "The local pop-up worked, but the server push failed: {detail}"
       },
       "API": {
         "UPDATE_SUCCESS": "Your notification preferences are updated successfully",
