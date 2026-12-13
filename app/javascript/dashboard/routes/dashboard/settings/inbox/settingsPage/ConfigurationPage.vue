@@ -14,6 +14,7 @@ import SmtpSettings from '../SmtpSettings.vue';
 import { useVuelidate } from '@vuelidate/core';
 import { required } from '@vuelidate/validators';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import TextArea from 'next/textarea/TextArea.vue';
 import { sanitizeAllowedDomains } from 'dashboard/helper/URLHelper';
 import InputControl from 'dashboard/components-next/input/Input.vue';
@@ -27,6 +28,7 @@ export default {
     ImapSettings,
     SmtpSettings,
     NextButton,
+    Dialog,
     TextArea,
     InputControl,
   },
@@ -71,6 +73,7 @@ export default {
       },
       isSettingDefaults: false,
       isReconfiguring: false,
+      isResettingHmacToken: false,
     };
   },
   validations: {
@@ -151,6 +154,34 @@ export default {
     },
     handleHmacFlag() {
       this.updateInbox();
+    },
+    openResetHmacTokenDialog() {
+      this.$refs.resetHmacTokenDialog?.open();
+    },
+    async resetHmacToken() {
+      this.isResettingHmacToken = true;
+      try {
+        const response = await this.$store.dispatch(
+          'inboxes/resetHmacToken',
+          this.inbox.id
+        );
+        if (response) {
+          this.$refs.resetHmacTokenDialog?.close();
+          useAlert(
+            this.$t(
+              'INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.RESET_SUCCESS'
+            )
+          );
+        } else {
+          useAlert(
+            this.$t(
+              'INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.RESET_ERROR'
+            )
+          );
+        }
+      } finally {
+        this.isResettingHmacToken = false;
+      }
     },
     async updateInbox() {
       try {
@@ -631,6 +662,16 @@ export default {
               }}
             </a>
           </p>
+          <div class="mt-3 flex justify-end">
+            <NextButton
+              variant="outline"
+              color="ruby"
+              :label="
+                $t('INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.RESET_BUTTON')
+              "
+              @click="openResetHmacTokenDialog"
+            />
+          </div>
         </template>
       </SettingsToggleSection>
 
@@ -660,6 +701,16 @@ export default {
       :help-text="$t('INBOX_MGMT.SETTINGS_POPUP.HMAC_DESCRIPTION')"
     >
       <woot-code :script="inbox.hmac_token" />
+      <div class="mt-3 flex justify-end">
+        <NextButton
+          variant="outline"
+          color="ruby"
+          :label="
+            $t('INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.RESET_BUTTON')
+          "
+          @click="openResetHmacTokenDialog"
+        />
+      </div>
     </SettingsFieldSection>
     <SettingsFieldSection
       :label="$t('INBOX_MGMT.SETTINGS_POPUP.HMAC_MANDATORY_VERIFICATION')"
@@ -703,7 +754,9 @@ export default {
       </SettingsFieldSection>
     </div>
     <ImapSettings :inbox="inbox" />
-    <SmtpSettings v-if="inbox.imap_enabled" :inbox="inbox" />
+    <!-- SMTP de envio é independente do IMAP de recebimento: a seção
+         aparece sempre, inclusive em caixa só com encaminhamento. -->
+    <SmtpSettings :inbox="inbox" />
   </div>
   <div v-else-if="isAWhatsAppChannel && !isATwilioChannel">
     <div v-if="inbox.provider_config">
@@ -796,6 +849,21 @@ export default {
       </SettingsFieldSection>
     </div>
   </div>
+
+  <Dialog
+    ref="resetHmacTokenDialog"
+    type="alert"
+    mobile-constrained
+    :title="$t('INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.RESET_TITLE')"
+    :description="
+      $t('INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.RESET_DESCRIPTION')
+    "
+    :confirm-button-label="
+      $t('INBOX_MGMT.SETTINGS_POPUP.IDENTITY_VALIDATION.RESET_CONFIRM')
+    "
+    :is-loading="isResettingHmacToken"
+    @confirm="resetHmacToken"
+  />
 </template>
 
 <style lang="scss" scoped>

@@ -11,6 +11,8 @@ import App from '../v3/App.vue';
 import router, { initalizeRouter } from '../v3/views/index';
 import store from '../v3/store';
 import FluentIcon from 'shared/components/FluentIcon/DashboardIcon.vue';
+import VueDOMPurifyHTML from 'vue-dompurify-html';
+import { domPurifyConfig } from 'shared/helpers/HTMLSanitizer.js';
 // import { emitter } from '../shared/helpers/mitt';
 
 // [VITE] This was added in https://github.com/chatwoot/chatwoot/commit/b57063a8b83c86819bd285f481298d7cd38ad50e
@@ -27,6 +29,7 @@ const app = createApp(App);
 app.use(i18n);
 app.use(store);
 app.use(router);
+app.use(VueDOMPurifyHTML, domPurifyConfig);
 
 // Vue.use(VueRouter);
 // Vue.use(VueI18n);

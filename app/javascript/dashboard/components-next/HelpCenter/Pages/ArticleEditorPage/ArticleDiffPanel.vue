@@ -137,7 +137,6 @@ useKeyboardEvents({ Escape: { action: close, allowOnFocusedInput: true } });
         <div
           class="flex flex-col flex-1 min-h-0 gap-4 px-6 pt-4 pb-6 overflow-y-auto"
         >
-          <!-- eslint-disable vue/no-v-html -->
           <div
             v-if="titleChanged"
             class="flex flex-col gap-1.5 border-s-[3px] border-transparent ps-3"
@@ -149,7 +148,7 @@ useKeyboardEvents({ Escape: { action: close, allowOnFocusedInput: true } });
             </span>
             <h1
               class="text-lg font-semibold leading-snug text-n-slate-12"
-              v-html="titleDiff"
+              v-dompurify-html="titleDiff"
             />
           </div>
 
@@ -162,10 +161,9 @@ useKeyboardEvents({ Escape: { action: close, allowOnFocusedInput: true } });
               :key="index"
               class="px-3 py-1.5 overflow-x-auto text-sm leading-relaxed break-words border-s-[3px] rounded-e-md text-n-slate-12 prose-sm prose dark:prose-invert max-w-none [&_p]:my-0 [&>:first-child]:mt-0 [&>:last-child]:mb-0"
               :class="blockClass(block.type)"
-              v-html="renderMarkdown(block.md)"
+              v-dompurify-html="renderMarkdown(block.md)"
             />
           </div>
-          <!-- eslint-enable vue/no-v-html -->
         </div>
       </aside>
     </Transition>

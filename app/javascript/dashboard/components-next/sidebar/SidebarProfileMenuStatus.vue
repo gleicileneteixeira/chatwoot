@@ -110,6 +110,10 @@ const browserPushToggle = computed({
       onSuccess: () => {
         browserPushEnabled.value = true;
       },
+      onError: () => {
+        browserPushEnabled.value = false;
+        useAlert(t('CHAT_LIST.PUSH_NOTIFICATIONS.FAILED'));
+      },
     });
   },
 });

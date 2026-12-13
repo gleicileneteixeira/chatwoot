@@ -66,40 +66,84 @@ const COLUMN_PERIODS = [
   },
   { value: 'all', labelKey: 'KANBAN.CONVERSATION_KANBAN_RESOLVED_ALL' },
 ];
-// Cabeçalho da coluna em cor sólida e alto contraste nos dois modos:
-// claro pastel sólido com texto escuro, escuro sólido com texto branco.
-// Sem opacidade: no print da usuária o "Aberto" estava claro sobre
-// claro e quase não dava para ler.
-const columnStyle = {
-  open: {
-    column:
-      'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200 dark:border-violet-900',
-    header: 'bg-violet-200 dark:bg-violet-800 text-violet-900 dark:text-white',
-    bar: 'border-violet-500',
+// Coluna fixa sempre pastel com letra escura legível, nos dois
+// temas, igual aos blocos do fluxo: fundo claro sólido, sem
+// opacidade e sem virar preto no modo escuro. Padrão: Aberto
+// roxo, Pendente âmbar, Adiado azul, Resolvido verde; a
+// administradora troca no menu da coluna e fica salvo na conta.
+const FIXED_COLOR_STYLES = {
+  violet: {
+    column: 'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200 dark:border-violet-900',
+    header: 'bg-violet-200 border-violet-400 text-slate-900',
     badge: 'bg-violet-500 text-white',
+    swatch: 'bg-violet-200 border-violet-400',
+    strip: 'bg-violet-100 border-violet-200',
   },
-  pending: {
-    column:
-      'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
-    header: 'bg-teal-200 dark:bg-teal-800 text-teal-900 dark:text-white',
-    bar: 'border-teal-500',
-    badge: 'bg-teal-500 text-white',
-  },
-  snoozed: {
-    column:
-      'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
-    header: 'bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-white',
-    bar: 'border-amber-500',
+  amber: {
+    column: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
+    header: 'bg-amber-200 border-amber-400 text-slate-900',
     badge: 'bg-amber-500 text-white',
+    swatch: 'bg-amber-200 border-amber-400',
+    strip: 'bg-amber-100 border-amber-200',
   },
-  resolved: {
-    column:
-      'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
-    header: 'bg-rose-200 dark:bg-rose-800 text-rose-900 dark:text-white',
-    bar: 'border-rose-500',
+  blue: {
+    column: 'bg-blue-50/70 dark:bg-blue-950/25 border-blue-200 dark:border-blue-900',
+    header: 'bg-blue-200 border-blue-400 text-slate-900',
+    badge: 'bg-blue-500 text-white',
+    swatch: 'bg-blue-200 border-blue-400',
+    strip: 'bg-blue-100 border-blue-200',
+  },
+  green: {
+    column: 'bg-green-50/70 dark:bg-green-950/25 border-green-200 dark:border-green-900',
+    header: 'bg-green-200 border-green-400 text-slate-900',
+    badge: 'bg-green-600 text-white',
+    swatch: 'bg-green-200 border-green-400',
+    strip: 'bg-green-100 border-green-200',
+  },
+  rose: {
+    column: 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
+    header: 'bg-rose-200 border-rose-400 text-slate-900',
     badge: 'bg-rose-500 text-white',
+    swatch: 'bg-rose-200 border-rose-400',
+    strip: 'bg-rose-100 border-rose-200',
+  },
+  teal: {
+    column: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
+    header: 'bg-teal-200 border-teal-400 text-slate-900',
+    badge: 'bg-teal-600 text-white',
+    swatch: 'bg-teal-200 border-teal-400',
+    strip: 'bg-teal-100 border-teal-200',
+  },
+  pink: {
+    column: 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900',
+    header: 'bg-pink-200 border-pink-400 text-slate-900',
+    badge: 'bg-pink-500 text-white',
+    swatch: 'bg-pink-200 border-pink-400',
+    strip: 'bg-pink-100 border-pink-200',
+  },
+  indigo: {
+    column: 'bg-indigo-50/70 dark:bg-indigo-950/25 border-indigo-200 dark:border-indigo-900',
+    header: 'bg-indigo-200 border-indigo-400 text-slate-900',
+    badge: 'bg-indigo-500 text-white',
+    swatch: 'bg-indigo-200 border-indigo-400',
+    strip: 'bg-indigo-100 border-indigo-200',
   },
 };
+const DEFAULT_FIXED_COLORS = {
+  open: 'violet',
+  pending: 'amber',
+  snoozed: 'blue',
+  resolved: 'green',
+};
+const fixedColumnColors = ref({ ...DEFAULT_FIXED_COLORS });
+const fixedStyle = status =>
+  FIXED_COLOR_STYLES[fixedColumnColors.value[status]] ||
+  FIXED_COLOR_STYLES[DEFAULT_FIXED_COLORS[status]];
+const applyFixedColumnColors = colors => {
+  if (!colors || typeof colors !== 'object') return;
+  fixedColumnColors.value = { ...DEFAULT_FIXED_COLORS, ...colors };
+};
+
 
 const columns = ref({ open: [], pending: [], snoozed: [], resolved: [] });
 // Colunas livres: personalizadas da conta + ordem do quadro inteiro
@@ -141,6 +185,23 @@ const columnDescriptor = key => {
   );
   return { key, status: null, custom };
 };
+// Faixinha pastel no topo do card marcando onde arrasta, na cor da
+// coluna: fixa usa a classe pastel do estilo dela; coluna criada por
+// ela tem a cor guardada como dado, então entra como estilo com a cor
+// bem clarinha (transparência) para a letra escura continuar legível
+// nos dois temas.
+const cardDragStripClass = status =>
+  isCustomKey(status) ? '' : fixedStyle(status).strip;
+const cardDragStripStyle = status => {
+  if (!isCustomKey(status)) return undefined;
+  const color = columnDescriptor(status).custom?.color;
+  if (!color) return undefined;
+  return {
+    backgroundColor: `${color}26`,
+    borderBottomColor: `${color}40`,
+  };
+};
+
 // Em que coluna o card mora: marcada numa personalizada, é ela;
 // senão, a coluna do status.
 const keyForConversation = conversation =>
@@ -218,6 +279,14 @@ const customPeriodDraft = ref({ start: '', end: '' });
 // com o toque longo no card.
 const selectionMode = ref(false);
 const quickViewConversation = ref(null);
+// Depois de arrastar um card de verdade, o navegador pode disparar um
+// clique colado no soltar: esse clique não abre a janela. Clique
+// normal (sem arraste) não passa por aqui, porque o arrastar só
+// começa depois da esperinha do Draggable.
+let lastDragEndedAt = 0;
+const onCardDragEnd = () => {
+  lastDragEndedAt = Date.now();
+};
 
 const inboxes = useMapGetter('inboxes/getInboxes');
 const accountLabels = useMapGetter('labels/getLabels');
@@ -508,6 +577,7 @@ const loadCustomColumns = async () => {
     hiddenFixedColumns.value = (data.hidden_columns || []).filter(key =>
       STATUSES.includes(key)
     );
+    applyFixedColumnColors(data.fixed_column_colors);
     boardKeys.value.forEach(ensureColumnState);
   } catch (error) {
     // Sem as personalizadas o quadro continua com as fixas.
@@ -744,6 +814,7 @@ const onSelectAll = () => {
 // No modo de seleção o toque alterna a seleção em vez de abrir;
 // fora dele, abre a tela suspensa sem sair do quadro.
 const onCardOpen = conversation => {
+  if (Date.now() - lastDragEndedAt < 350) return;
   if (selectionMode.value) {
     onToggleSelect(conversation);
     return;
@@ -940,6 +1011,7 @@ const showColumnMenuFor = ref('');
 const renamingColumnId = ref(null);
 const renameDraft = ref('');
 const draggedColumnKey = ref('');
+const dragOverColumnKey = ref('');
 
 const onCreateColumn = async () => {
   const name = newColumnName.value.trim();
@@ -986,6 +1058,18 @@ const onRecolorColumn = async (column, color) => {
   }
 };
 
+const onRecolorFixedColumn = async (status, color) => {
+  const previous = { ...fixedColumnColors.value };
+  fixedColumnColors.value = { ...previous, [status]: color };
+  try {
+    const { data } = await LeadColumnsApi.setFixedColors({ [status]: color });
+    applyFixedColumnColors(data.fixed_column_colors);
+  } catch (error) {
+    fixedColumnColors.value = previous;
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_COLUMN_ERROR'));
+  }
+};
+
 const onDeleteColumn = async column => {
   // eslint-disable-next-line no-alert
   if (!window.confirm(t('KANBAN.CONVERSATION_KANBAN_COLUMN_DELETE_CONFIRM')))
@@ -1026,15 +1110,34 @@ const onMoveColumn = (key, direction) => {
   persistBoardOrder(order);
 };
 
+// Segurar o cabeçalho e arrastar a coluna, igual arrasta card. Os
+// botões e campos do cabeçalho (menu, filtro, renomear) não arrastam.
 const onColumnDragStart = (key, event) => {
+  if (
+    event.target.closest(
+      'button, input, select, textarea, label, form, a, [data-no-column-drag]'
+    )
+  ) {
+    event.preventDefault();
+    return;
+  }
   draggedColumnKey.value = key;
   event.dataTransfer.effectAllowed = 'move';
   event.dataTransfer.setData('text/plain', key);
 };
 
+const onColumnDragEnd = () => {
+  draggedColumnKey.value = '';
+  dragOverColumnKey.value = '';
+};
+
+const onColumnDragOver = key => {
+  if (draggedColumnKey.value) dragOverColumnKey.value = key;
+};
+
 const onColumnDrop = targetKey => {
   const dragged = draggedColumnKey.value;
-  draggedColumnKey.value = '';
+  onColumnDragEnd();
   if (!dragged || dragged === targetKey) return;
   const order = boardKeys.value.filter(key => key !== dragged);
   order.splice(order.indexOf(targetKey), 0, dragged);
@@ -1420,6 +1523,10 @@ const onBulkAssignTeam = team =>
             @click="onShowColumn(status)"
           >
             <span class="i-lucide-eye size-4 shrink-0" />
+            <span
+              :title="t('KANBAN.CONVERSATION_KANBAN_COLUMN_FIXED')"
+              class="i-lucide-pin size-3.5 shrink-0 opacity-70"
+            />
             <span class="min-w-0 flex-1 truncate">
               {{ t(`KANBAN.CONVERSATION_KANBAN_${status.toUpperCase()}`) }}
             </span>
@@ -1539,21 +1646,36 @@ const onBulkAssignTeam = team =>
       <section
         v-for="status in visibleBoardKeys"
         :key="status"
-        class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-xl border"
-        :class="
+        class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-xl border transition-opacity"
+        :class="[
           isCustomKey(status)
             ? 'border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/40'
-            : columnStyle[status].column
-        "
-        @dragover.prevent
+            : fixedStyle(status).column,
+          draggedColumnKey === status ? 'opacity-50' : '',
+          dragOverColumnKey === status && draggedColumnKey !== status
+            ? 'ring-2 ring-violet-400 ring-inset'
+            : '',
+        ]"
+        @dragover.prevent="onColumnDragOver(status)"
         @drop="onColumnDrop(status)"
       >
         <header
+          :draggable="isAdministrator"
+          :title="
+            isAdministrator
+              ? t('KANBAN.CONVERSATION_KANBAN_COLUMN_DRAG')
+              : undefined
+          "
           class="rounded-t-xl border-t-4 px-3 py-2.5"
+          :class="
+            isAdministrator ? 'cursor-grab select-none active:cursor-grabbing' : ''
+          "
+          @dragstart="onColumnDragStart(status, $event)"
+          @dragend="onColumnDragEnd"
           :class="
             isCustomKey(status)
               ? 'text-white'
-              : [columnStyle[status].header, columnStyle[status].bar]
+              : fixedStyle(status).header
           "
           :style="
             isCustomKey(status)
@@ -1567,11 +1689,8 @@ const onBulkAssignTeam = team =>
           <div class="flex items-center justify-between gap-2">
             <span
               v-if="isAdministrator"
-              draggable="true"
-              :title="t('KANBAN.CONVERSATION_KANBAN_COLUMN_DRAG')"
-              class="i-lucide-grip-vertical size-4 shrink-0 cursor-grab opacity-70 active:cursor-grabbing"
-              @dragstart="onColumnDragStart(status, $event)"
-              @dragend="draggedColumnKey = ''"
+              aria-hidden="true"
+              class="i-lucide-grip-vertical size-4 shrink-0 opacity-70"
             />
             <h2 class="min-w-0 truncate text-sm font-semibold">
               {{
@@ -1580,6 +1699,25 @@ const onBulkAssignTeam = team =>
                   : t(`KANBAN.CONVERSATION_KANBAN_${status.toUpperCase()}`)
               }}
             </h2>
+            <!-- Selo para bater o olho: alfinete = coluna fixa, que
+                 muda o status; pessoa = coluna criada por ela, que
+                 não muda o status. Resolve os dois "Pendente". -->
+            <span
+              :title="
+                isCustomKey(status)
+                  ? t('KANBAN.CONVERSATION_KANBAN_COLUMN_OWN')
+                  : t('KANBAN.CONVERSATION_KANBAN_COLUMN_FIXED')
+              "
+              class="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/70 text-slate-800"
+            >
+              <span
+                aria-hidden="true"
+                class="size-3.5 shrink-0"
+                :class="
+                  isCustomKey(status) ? 'i-lucide-user-round' : 'i-lucide-pin'
+                "
+              />
+            </span>
             <div
               v-if="isAdministrator"
               class="relative"
@@ -1589,7 +1727,7 @@ const onBulkAssignTeam = team =>
               <button
                 type="button"
                 :title="t('KANBAN.CONVERSATION_KANBAN_COLUMN_MENU')"
-                class="flex size-7 items-center justify-center rounded-md bg-white/60 dark:bg-black/25"
+                class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800"
                 @click="
                   showColumnMenuFor =
                     showColumnMenuFor === status ? '' : status
@@ -1622,6 +1760,31 @@ const onBulkAssignTeam = team =>
                   <span class="i-lucide-arrow-right size-4 shrink-0" />
                   {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_MOVE_RIGHT') }}
                 </button>
+                <div
+                  v-if="!isCustomKey(status)"
+                  class="border-t border-slate-200 px-3 py-2 dark:border-slate-700"
+                >
+                  <p class="mb-2 text-sm text-slate-700 dark:text-slate-200">
+                    {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_COLOR') }}
+                  </p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button
+                      v-for="(style, color) in FIXED_COLOR_STYLES"
+                      :key="color"
+                      type="button"
+                      :title="t(`KANBAN.CONVERSATION_KANBAN_COLUMN_COLOR_${color.toUpperCase()}`)"
+                      :aria-label="t(`KANBAN.CONVERSATION_KANBAN_COLUMN_COLOR_${color.toUpperCase()}`)"
+                      class="flex size-7 items-center justify-center rounded-full border-2 text-slate-900"
+                      :class="style.swatch"
+                      @click="onRecolorFixedColumn(status, color)"
+                    >
+                      <span
+                        v-if="fixedColumnColors[status] === color"
+                        class="i-lucide-check size-4 shrink-0"
+                      />
+                    </button>
+                  </div>
+                </div>
                 <button
                   v-if="!isCustomKey(status)"
                   type="button"
@@ -1707,7 +1870,7 @@ const onBulkAssignTeam = team =>
               <button
                 type="button"
                 :title="`${t('KANBAN.CONVERSATION_KANBAN_PERIOD_FILTER')}: ${periodLabel(status)}`"
-                class="relative flex size-7 items-center justify-center rounded-md bg-white/60 dark:bg-black/25"
+                class="relative flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800"
                 @click="
                   showPeriodMenuFor =
                     showPeriodMenuFor === status ? '' : status
@@ -1778,22 +1941,30 @@ const onBulkAssignTeam = team =>
               :class="
                 isCustomKey(status)
                   ? 'bg-white/25 text-white'
-                  : columnStyle[status].badge
+                  : fixedStyle(status).badge
               "
             >
               {{ displayedConversations(status).length }}
             </span>
           </div>
         </header>
+        <!-- Arrastar só pelo nome/cabeçalho do card (handle), como ela
+          pediu: clicar na mensagem ou no "Ler mais" abre a janela
+          flutuante, e o resto do card não arrasta. delay vale para
+          mouse e toque; filter: balão, "Ler mais", quadradinho e
+          resposta rápida nunca arrastam. -->
         <Draggable
           :list="displayedConversations(status)"
           group="conversation-kanban"
           item-key="id"
           :disabled="isSearching"
-          :delay="200"
-          :delay-on-touch-only="true"
+          handle=".card-drag-handle"
+          :delay="150"
           :touch-start-threshold="8"
+          filter=".leads-no-drag"
+          :prevent-on-filter="false"
           class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2"
+          @end="onCardDragEnd"
           @change="onListChange(status, $event)"
           @scroll="onColumnScroll(status, $event)"
         >
@@ -1804,6 +1975,8 @@ const onBulkAssignTeam = team =>
               :account-labels="accountLabels"
               :selected="isConversationSelected(conversation.id)"
               :selection-mode="selectionMode"
+              :drag-strip-class="cardDragStripClass(status)"
+              :drag-strip-style="cardDragStripStyle(status)"
               @open="onCardOpen"
               @long-press="onCardLongPress"
               @toggle-select="onToggleSelect"

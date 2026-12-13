@@ -82,15 +82,17 @@ export default {
     activateBrowserNotifications() {
       requestPushPermissions({
         onSuccess: this.onRegistrationSuccess,
-        onError: () => {
+        onError: error => {
           this.browserPermission = getNotificationPermission();
-          if (this.browserPermission === 'denied') {
-            useAlert(
-              this.$t(
-                'PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_BLOCKED_HINT'
-              )
-            );
-          }
+          useAlert(
+            this.$t(
+              this.browserPermission === 'denied'
+                ? 'PROFILE_SETTINGS.FORM.NOTIFICATIONS.BROWSER_BLOCKED_HINT'
+                : error?.message === 'insecure_context'
+                  ? 'CHAT_LIST.PUSH_NOTIFICATIONS.INSECURE'
+                  : 'CHAT_LIST.PUSH_NOTIFICATIONS.FAILED'
+            )
+          );
         },
       });
     },
@@ -110,6 +112,9 @@ export default {
         // Enable / re-enable push notifications
         requestPushPermissions({
           onSuccess: this.onRegistrationSuccess,
+          onError: () => {
+            useAlert(this.$t('CHAT_LIST.PUSH_NOTIFICATIONS.FAILED'));
+          },
         });
       } else {
         // Disable push notifications

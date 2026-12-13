@@ -38,7 +38,7 @@ describe('PushNotificationBanner', () => {
     Object.defineProperty(window, 'Notification', {
       configurable: true,
       value: {
-        permission: 'granted',
+        permission: 'default',
         requestPermission: vi.fn(async () => {
           window.Notification.permission = 'granted';
           return 'granted';
@@ -83,8 +83,8 @@ describe('PushNotificationBanner', () => {
 
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
     expect(
-      window.localStorage.getItem('push-notification-banner-dismissed-16')
-    ).toBe('true');
+      Number(window.localStorage.getItem('push-notification-banner-dismissed-16'))
+    ).toBeGreaterThan(0);
   });
 
   it('requests permission and registers browser push when activated', async () => {
@@ -100,7 +100,15 @@ describe('PushNotificationBanner', () => {
       .trigger('click');
     await vi.waitFor(() => expect(requestPushPermissions).toHaveBeenCalled());
 
-    expect(Notification.requestPermission).not.toHaveBeenCalled();
+    expect(Notification.requestPermission).toHaveBeenCalled();
+    expect(wrapper.find('[role="status"]').exists()).toBe(false);
+  });
+  it('não mostra o aviso para quem já concedeu a permissão', async () => {
+    window.Notification.permission = 'granted';
+    const wrapper = mountComponent();
+    await nextTick();
+    await flushPromises();
+
     expect(wrapper.find('[role="status"]').exists()).toBe(false);
   });
 });

@@ -82,6 +82,17 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     @inbox.channel.reset_secret!
   end
 
+  # Rotaciona o segredo de verificação de identidade (HMAC) da caixa de
+  # site/API. Sessões já verificadas não quebram: o hmac_verified fica
+  # gravado no contact_inbox e o token de sessão do widget não deriva
+  # deste segredo. Só identificações novas (set_user/identifier_hash)
+  # passam a exigir o segredo novo, então o site precisa ser atualizado.
+  def reset_hmac_token
+    return head :not_found unless @inbox.web_widget? || @inbox.api?
+
+    @inbox.channel.regenerate_hmac_token
+  end
+
   def retry_tiktok_lite_registration
     return head :not_found unless @inbox.tiktok_lite?
 

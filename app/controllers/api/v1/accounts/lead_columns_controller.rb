@@ -1,12 +1,13 @@
 class Api::V1::Accounts::LeadColumnsController < Api::V1::Accounts::BaseController
   before_action :current_account
-  before_action :fetch_column, except: [:index, :create, :reorder, :hidden]
+  before_action :fetch_column, except: [:index, :create, :reorder, :hidden, :colors]
   before_action :check_authorization
 
   def index
     @columns = Current.account.lead_columns.ordered
     @board_order = LeadColumn.board_order(Current.account)
     @hidden_columns = LeadColumn.hidden_fixed_keys(Current.account)
+    @fixed_column_colors = LeadColumn.fixed_column_colors(Current.account)
   end
 
   def show; end
@@ -44,6 +45,7 @@ class Api::V1::Accounts::LeadColumnsController < Api::V1::Accounts::BaseControll
     @columns = Current.account.lead_columns.ordered
     @board_order = order
     @hidden_columns = LeadColumn.hidden_fixed_keys(Current.account)
+    @fixed_column_colors = LeadColumn.fixed_column_colors(Current.account)
     render :index
   end
 
@@ -56,6 +58,25 @@ class Api::V1::Accounts::LeadColumnsController < Api::V1::Accounts::BaseControll
     @columns = Current.account.lead_columns.ordered
     @board_order = LeadColumn.board_order(Current.account)
     @hidden_columns = keys
+    @fixed_column_colors = LeadColumn.fixed_column_colors(Current.account)
+    render :index
+  end
+
+  # Cor das colunas fixas: recebe { 'pending' => 'amber', ... } e
+  # guarda só chave fixa com cor pastel conhecida, mesclando com o
+  # que já estava salvo. Coluna dela mantém a cor escolhida nela.
+  def colors
+    incoming = params[:colors].is_a?(ActionController::Parameters) ? params[:colors].to_unsafe_h : {}
+    valid = incoming.slice(*LeadColumn::FIXED_KEYS)
+                    .select { |_key, color| LeadColumn::FIXED_COLORS.include?(color.to_s) }
+                    .transform_values(&:to_s)
+    Current.account.update!(
+      leads_fixed_column_colors: LeadColumn.fixed_column_colors(Current.account).merge(valid)
+    )
+    @columns = Current.account.lead_columns.ordered
+    @board_order = LeadColumn.board_order(Current.account)
+    @hidden_columns = LeadColumn.hidden_fixed_keys(Current.account)
+    @fixed_column_colors = LeadColumn.fixed_column_colors(Current.account)
     render :index
   end
 

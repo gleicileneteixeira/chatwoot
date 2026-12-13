@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -27,47 +27,47 @@ const { t } = useI18n();
 // Cores por tipo de bloco, como no print da usuária: Início verde,
 // Enviar Texto azul, Capturar Input rosa, Switch roxo, e assim por diante.
 const BLOCK_DEFS = [
-  { type: 'start', group: 'start_end', card: 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/50', icon: 'i-lucide-play', chip: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300', strip: 'bg-emerald-500' },
-  { type: 'send_text', group: 'messages', card: 'border-blue-400 bg-blue-50 dark:bg-blue-950/50', icon: 'i-lucide-message-square-text', chip: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300', strip: 'bg-blue-500' },
-  { type: 'send_file', group: 'messages', card: 'border-sky-400 bg-sky-50 dark:bg-sky-950/50', icon: 'i-lucide-paperclip', chip: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300', strip: 'bg-sky-500' },
-  { type: 'condition', group: 'actions', card: 'border-amber-400 bg-amber-50 dark:bg-amber-950/50', icon: 'i-lucide-git-branch', chip: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300', strip: 'bg-amber-500' },
-  { type: 'switch', group: 'actions', card: 'border-purple-400 bg-purple-50 dark:bg-purple-950/50', icon: 'i-lucide-split', chip: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300', strip: 'bg-purple-500' },
-  { type: 'delay', group: 'actions', card: 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/50', icon: 'i-lucide-clock', chip: 'bg-slate-100 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300', strip: 'bg-slate-500' },
-  { type: 'change_status', group: 'actions', card: 'border-teal-400 bg-teal-50 dark:bg-teal-950/50', icon: 'i-lucide-refresh-cw', chip: 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300', strip: 'bg-teal-500' },
-  { type: 'add_labels', group: 'actions', card: 'border-fuchsia-400 bg-fuchsia-50 dark:bg-fuchsia-950/50', icon: 'i-lucide-tag', chip: 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/40 dark:text-fuchsia-300', strip: 'bg-fuchsia-500' },
-  { type: 'remove_labels', group: 'actions', card: 'border-pink-400 bg-pink-50 dark:bg-pink-950/50', icon: 'i-lucide-tag-x', chip: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300', strip: 'bg-pink-500' },
-  { type: 'assign_agent', group: 'actions', card: 'border-teal-400 bg-teal-50 dark:bg-teal-950/50', icon: 'i-lucide-user-plus', chip: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300', strip: 'bg-indigo-500' },
-  { type: 'unassign_agent', group: 'actions', card: 'border-teal-300 bg-teal-50/70 dark:bg-teal-950/40', icon: 'i-lucide-user-x', chip: 'bg-indigo-100 text-indigo-400 dark:bg-indigo-900/40 dark:text-indigo-300', strip: 'bg-indigo-300' },
-  { type: 'assign_team', group: 'actions', card: 'border-cyan-400 bg-cyan-50 dark:bg-cyan-950/50', icon: 'i-lucide-users', chip: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300', strip: 'bg-cyan-500' },
-  { type: 'unassign_team', group: 'actions', card: 'border-cyan-300 bg-cyan-50/70 dark:bg-cyan-950/40', icon: 'i-lucide-users', chip: 'bg-cyan-100 text-cyan-400 dark:bg-cyan-900/40 dark:text-cyan-300', strip: 'bg-cyan-300' },
-  { type: 'resolve_conversation', group: 'actions', card: 'border-green-400 bg-green-50 dark:bg-green-950/50', icon: 'i-lucide-check-circle-2', chip: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300', strip: 'bg-green-600' },
-  { type: 'reopen_conversation', group: 'actions', card: 'border-lime-400 bg-lime-50 dark:bg-lime-950/50', icon: 'i-lucide-rotate-ccw', chip: 'bg-lime-100 text-lime-700 dark:bg-lime-900/40 dark:text-lime-300', strip: 'bg-lime-500' },
-  { type: 'snooze_conversation', group: 'actions', card: 'border-orange-400 bg-orange-50 dark:bg-orange-950/50', icon: 'i-lucide-alarm-clock', chip: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300', strip: 'bg-orange-500' },
-  { type: 'send_private_note', group: 'messages', card: 'border-amber-400 bg-amber-50 dark:bg-amber-950/50', icon: 'i-lucide-sticky-note', chip: 'bg-stone-100 text-stone-700 dark:bg-stone-700/60 dark:text-stone-300', strip: 'bg-stone-500' },
-  { type: 'send_webhook', group: 'integrations', card: 'border-rose-400 bg-rose-50 dark:bg-rose-950/50', icon: 'i-lucide-webhook', chip: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300', strip: 'bg-rose-500' },
-  { type: 'ai_agent', group: 'integrations', card: 'border-violet-400 bg-violet-50 dark:bg-violet-950/50', icon: 'i-lucide-bot', chip: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300', strip: 'bg-violet-500' },
-  { type: 'wait_reply', group: 'actions', card: 'border-yellow-400 bg-yellow-50 dark:bg-yellow-950/50', icon: 'i-lucide-hourglass', chip: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300', strip: 'bg-yellow-500' },
-  { type: 'capture_input', group: 'actions', card: 'border-violet-400 bg-violet-50 dark:bg-violet-950/50', icon: 'i-lucide-keyboard', chip: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300', strip: 'bg-pink-500' },
-  { type: 'move_deal_stage', group: 'deals', card: 'border-orange-400 bg-orange-50 dark:bg-orange-950/50', icon: 'i-lucide-kanban-square', chip: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300', strip: 'bg-orange-500' },
-  { type: 'create_deal', group: 'deals', card: 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/50', icon: 'i-lucide-handshake', chip: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300', strip: 'bg-emerald-600' },
-  { type: 'add_contact_labels', group: 'deals', card: 'border-fuchsia-400 bg-fuchsia-50 dark:bg-fuchsia-950/50', icon: 'i-lucide-user-tag', chip: 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/40 dark:text-fuchsia-300', strip: 'bg-fuchsia-600' },
-  { type: 'remove_contact_labels', group: 'deals', card: 'border-pink-400 bg-pink-50 dark:bg-pink-950/50', icon: 'i-lucide-user-x', chip: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300', strip: 'bg-pink-600' },
-  { type: 'notify_agent', group: 'deals', card: 'border-red-400 bg-red-50 dark:bg-red-950/50', icon: 'i-lucide-bell-ring', chip: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300', strip: 'bg-red-500' },
-  { type: 'send_audio', group: 'messages', card: 'border-cyan-400 bg-cyan-50 dark:bg-cyan-950/50', icon: 'i-lucide-audio-lines', chip: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300', strip: 'bg-sky-600' },
-  { type: 'send_buttons', group: 'messages', card: 'border-green-400 bg-green-50 dark:bg-green-950/50', icon: 'i-lucide-mouse-pointer-click', chip: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300', strip: 'bg-green-500' },
-  { type: 'send_list', group: 'messages', card: 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/50', icon: 'i-lucide-list-checks', chip: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300', strip: 'bg-emerald-500' },
-  { type: 'set_variable', group: 'deals', card: 'border-violet-400 bg-violet-50 dark:bg-violet-950/50', icon: 'i-lucide-variable', chip: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300', strip: 'bg-violet-600' },
-  { type: 'move_lead_column', group: 'leads', card: 'border-violet-400 bg-violet-50 dark:bg-violet-950/50', icon: 'i-lucide-columns-3', chip: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300', strip: 'bg-violet-500' },
-  { type: 'remove_lead_column', group: 'leads', card: 'border-purple-300 bg-purple-50 dark:bg-purple-950/50', icon: 'i-lucide-column-remove', chip: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300', strip: 'bg-purple-400' },
-  { type: 'win_deal', group: 'deals', card: 'border-green-400 bg-green-50 dark:bg-green-950/50', icon: 'i-lucide-trophy', chip: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300', strip: 'bg-green-600' },
-  { type: 'lose_deal', group: 'deals', card: 'border-red-400 bg-red-50 dark:bg-red-950/50', icon: 'i-lucide-circle-x', chip: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300', strip: 'bg-red-500' },
-  { type: 'create_deal_task', group: 'deals', card: 'border-amber-400 bg-amber-50 dark:bg-amber-950/50', icon: 'i-lucide-calendar-plus', chip: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300', strip: 'bg-amber-500' },
-  { type: 'add_deal_participant', group: 'deals', card: 'border-cyan-400 bg-cyan-50 dark:bg-cyan-950/50', icon: 'i-lucide-user-plus', chip: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300', strip: 'bg-cyan-500' },
-  { type: 'assign_deal_agent', group: 'deals', card: 'border-teal-400 bg-teal-50 dark:bg-teal-950/50', icon: 'i-lucide-user-check', chip: 'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300', strip: 'bg-teal-500' },
-  { type: 'set_deal_priority', group: 'deals', card: 'border-rose-400 bg-rose-50 dark:bg-rose-950/50', icon: 'i-lucide-flag', chip: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300', strip: 'bg-rose-500' },
-  { type: 'apply_sla', group: 'actions', card: 'border-blue-400 bg-blue-50 dark:bg-blue-950/50', icon: 'i-lucide-timer', chip: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300', strip: 'bg-blue-500' },
-  { type: 'run_macro', group: 'actions', card: 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/50', icon: 'i-lucide-zap', chip: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300', strip: 'bg-indigo-500' },
-  { type: 'set_conversation_priority', group: 'actions', card: 'border-orange-400 bg-orange-50 dark:bg-orange-950/50', icon: 'i-lucide-flag', chip: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300', strip: 'bg-orange-500' },
+  { type: 'start', group: 'start_end', card: 'border-emerald-400 bg-emerald-100', icon: 'i-lucide-play', chip: 'bg-emerald-100 text-emerald-700', strip: 'bg-emerald-500' },
+  { type: 'send_text', group: 'messages', card: 'border-blue-400 bg-blue-100', icon: 'i-lucide-message-square-text', chip: 'bg-blue-100 text-blue-700', strip: 'bg-blue-500' },
+  { type: 'send_file', group: 'messages', card: 'border-sky-400 bg-sky-100', icon: 'i-lucide-paperclip', chip: 'bg-sky-100 text-sky-700', strip: 'bg-sky-500' },
+  { type: 'condition', group: 'actions', card: 'border-amber-400 bg-amber-100', icon: 'i-lucide-git-branch', chip: 'bg-amber-100 text-amber-700', strip: 'bg-amber-500' },
+  { type: 'switch', group: 'actions', card: 'border-purple-400 bg-purple-100', icon: 'i-lucide-split', chip: 'bg-purple-100 text-purple-700', strip: 'bg-purple-500' },
+  { type: 'delay', group: 'actions', card: 'border-indigo-400 bg-indigo-100', icon: 'i-lucide-clock', chip: 'bg-indigo-100 text-indigo-700', strip: 'bg-indigo-500' },
+  { type: 'change_status', group: 'actions', card: 'border-teal-400 bg-teal-100', icon: 'i-lucide-refresh-cw', chip: 'bg-teal-100 text-teal-700', strip: 'bg-teal-500' },
+  { type: 'add_labels', group: 'actions', card: 'border-fuchsia-400 bg-fuchsia-100', icon: 'i-lucide-tag', chip: 'bg-fuchsia-100 text-fuchsia-700', strip: 'bg-fuchsia-500' },
+  { type: 'remove_labels', group: 'actions', card: 'border-pink-400 bg-pink-100', icon: 'i-lucide-tag-x', chip: 'bg-pink-100 text-pink-700', strip: 'bg-pink-500' },
+  { type: 'assign_agent', group: 'actions', card: 'border-teal-400 bg-teal-100', icon: 'i-lucide-user-plus', chip: 'bg-indigo-100 text-indigo-700', strip: 'bg-indigo-500' },
+  { type: 'unassign_agent', group: 'actions', card: 'border-teal-300 bg-teal-100', icon: 'i-lucide-user-x', chip: 'bg-indigo-100 text-indigo-400', strip: 'bg-indigo-300' },
+  { type: 'assign_team', group: 'actions', card: 'border-cyan-400 bg-cyan-100', icon: 'i-lucide-users', chip: 'bg-cyan-100 text-cyan-700', strip: 'bg-cyan-500' },
+  { type: 'unassign_team', group: 'actions', card: 'border-cyan-300 bg-cyan-100', icon: 'i-lucide-users', chip: 'bg-cyan-100 text-cyan-400', strip: 'bg-cyan-300' },
+  { type: 'resolve_conversation', group: 'actions', card: 'border-green-400 bg-green-100', icon: 'i-lucide-check-circle-2', chip: 'bg-green-100 text-green-700', strip: 'bg-green-600' },
+  { type: 'reopen_conversation', group: 'actions', card: 'border-lime-400 bg-lime-100', icon: 'i-lucide-rotate-ccw', chip: 'bg-lime-100 text-lime-700', strip: 'bg-lime-500' },
+  { type: 'snooze_conversation', group: 'actions', card: 'border-orange-400 bg-orange-100', icon: 'i-lucide-alarm-clock', chip: 'bg-orange-100 text-orange-700', strip: 'bg-orange-500' },
+  { type: 'send_private_note', group: 'messages', card: 'border-amber-400 bg-amber-100', icon: 'i-lucide-sticky-note', chip: 'bg-amber-100 text-amber-800', strip: 'bg-amber-500' },
+  { type: 'send_webhook', group: 'integrations', card: 'border-rose-400 bg-rose-100', icon: 'i-lucide-webhook', chip: 'bg-rose-100 text-rose-700', strip: 'bg-rose-500' },
+  { type: 'ai_agent', group: 'integrations', card: 'border-violet-400 bg-violet-100', icon: 'i-lucide-bot', chip: 'bg-violet-100 text-violet-700', strip: 'bg-violet-500' },
+  { type: 'wait_reply', group: 'actions', card: 'border-yellow-400 bg-yellow-100', icon: 'i-lucide-hourglass', chip: 'bg-yellow-100 text-yellow-700', strip: 'bg-yellow-500' },
+  { type: 'capture_input', group: 'actions', card: 'border-violet-400 bg-violet-100', icon: 'i-lucide-keyboard', chip: 'bg-pink-100 text-pink-700', strip: 'bg-pink-500' },
+  { type: 'move_deal_stage', group: 'deals', card: 'border-orange-400 bg-orange-100', icon: 'i-lucide-kanban-square', chip: 'bg-orange-100 text-orange-700', strip: 'bg-orange-500' },
+  { type: 'create_deal', group: 'deals', card: 'border-emerald-400 bg-emerald-100', icon: 'i-lucide-handshake', chip: 'bg-emerald-100 text-emerald-700', strip: 'bg-emerald-600' },
+  { type: 'add_contact_labels', group: 'deals', card: 'border-fuchsia-400 bg-fuchsia-100', icon: 'i-lucide-user-tag', chip: 'bg-fuchsia-100 text-fuchsia-700', strip: 'bg-fuchsia-600' },
+  { type: 'remove_contact_labels', group: 'deals', card: 'border-pink-400 bg-pink-100', icon: 'i-lucide-user-x', chip: 'bg-pink-100 text-pink-700', strip: 'bg-pink-600' },
+  { type: 'notify_agent', group: 'deals', card: 'border-red-400 bg-red-100', icon: 'i-lucide-bell-ring', chip: 'bg-red-100 text-red-700', strip: 'bg-red-500' },
+  { type: 'send_audio', group: 'messages', card: 'border-cyan-400 bg-cyan-100', icon: 'i-lucide-audio-lines', chip: 'bg-sky-100 text-sky-700', strip: 'bg-sky-600' },
+  { type: 'send_buttons', group: 'messages', card: 'border-green-400 bg-green-100', icon: 'i-lucide-mouse-pointer-click', chip: 'bg-green-100 text-green-700', strip: 'bg-green-500' },
+  { type: 'send_list', group: 'messages', card: 'border-emerald-400 bg-emerald-100', icon: 'i-lucide-list-checks', chip: 'bg-emerald-100 text-emerald-700', strip: 'bg-emerald-500' },
+  { type: 'set_variable', group: 'deals', card: 'border-violet-400 bg-violet-100', icon: 'i-lucide-variable', chip: 'bg-violet-100 text-violet-700', strip: 'bg-violet-600' },
+  { type: 'move_lead_column', group: 'leads', card: 'border-violet-400 bg-violet-100', icon: 'i-lucide-columns-3', chip: 'bg-violet-100 text-violet-700', strip: 'bg-violet-500' },
+  { type: 'remove_lead_column', group: 'leads', card: 'border-purple-300 bg-purple-50', icon: 'i-lucide-column-remove', chip: 'bg-purple-100 text-purple-700', strip: 'bg-purple-400' },
+  { type: 'win_deal', group: 'deals', card: 'border-green-400 bg-green-100', icon: 'i-lucide-trophy', chip: 'bg-green-100 text-green-700', strip: 'bg-green-600' },
+  { type: 'lose_deal', group: 'deals', card: 'border-red-400 bg-red-100', icon: 'i-lucide-circle-x', chip: 'bg-red-100 text-red-700', strip: 'bg-red-500' },
+  { type: 'create_deal_task', group: 'deals', card: 'border-amber-400 bg-amber-100', icon: 'i-lucide-calendar-plus', chip: 'bg-amber-100 text-amber-700', strip: 'bg-amber-500' },
+  { type: 'add_deal_participant', group: 'deals', card: 'border-cyan-400 bg-cyan-100', icon: 'i-lucide-user-plus', chip: 'bg-cyan-100 text-cyan-700', strip: 'bg-cyan-500' },
+  { type: 'assign_deal_agent', group: 'deals', card: 'border-teal-400 bg-teal-100', icon: 'i-lucide-user-check', chip: 'bg-teal-100 text-teal-700', strip: 'bg-teal-500' },
+  { type: 'set_deal_priority', group: 'deals', card: 'border-rose-400 bg-rose-100', icon: 'i-lucide-flag', chip: 'bg-rose-100 text-rose-700', strip: 'bg-rose-500' },
+  { type: 'apply_sla', group: 'actions', card: 'border-blue-400 bg-blue-100', icon: 'i-lucide-timer', chip: 'bg-blue-100 text-blue-700', strip: 'bg-blue-500' },
+  { type: 'run_macro', group: 'actions', card: 'border-indigo-400 bg-indigo-100', icon: 'i-lucide-zap', chip: 'bg-indigo-100 text-indigo-700', strip: 'bg-indigo-500' },
+  { type: 'set_conversation_priority', group: 'actions', card: 'border-orange-400 bg-orange-100', icon: 'i-lucide-flag', chip: 'bg-orange-100 text-orange-700', strip: 'bg-orange-500' },
 ];
 
 const TRIGGER_TYPES = [
@@ -124,6 +124,11 @@ const selectedStep = computed(() =>
 // Paleta agrupada por seção, como no print de referência.
 const PALETTE_GROUPS = ['messages', 'actions', 'leads', 'deals', 'integrations', 'start_end'];
 const collapsedGroups = ref({});
+// Proporções do print de referência: paleta estreita, quadro enorme,
+// painel fininho. Os dois lados recolhem para o quadro crescer mais.
+const paletteOpen = ref(true);
+const panelOpen = ref(true);
+watch(selectedUid, uid => { if (uid) panelOpen.value = true; });
 const paletteGroups = computed(() =>
   PALETTE_GROUPS.map(group => ({
     group,
@@ -770,7 +775,7 @@ onMounted(async () => {
 <template>
   <SettingsLayout>
     <!-- Topo como no print: voltar, nome do fluxo, Ativo/Inativo e Salvar -->
-    <div class="mb-3 flex flex-wrap items-center gap-3">
+    <div class="mb-2 flex flex-wrap items-center gap-2">
       <button
         type="button"
         class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-n-slate-11 transition hover:bg-n-alpha-2 hover:text-n-slate-12"
@@ -783,13 +788,29 @@ onMounted(async () => {
         <input
           v-model="flow.name"
           type="text"
-          class="w-full max-w-md truncate rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-lg font-bold text-n-slate-12 outline-none transition hover:border-n-strong focus:border-n-brand"
+          class="w-full max-w-md truncate rounded-lg border border-transparent bg-transparent px-1 py-0.5 text-base font-bold text-n-slate-12 outline-none transition hover:border-n-strong focus:border-n-brand"
           :placeholder="t('CONVERSATION_FLOW.BUILDER.FLOW_NAME_PLACEHOLDER')"
         />
         <p class="truncate px-1 text-xs text-n-slate-11">
           {{ t('CONVERSATION_FLOW.BUILDER.DESCRIPTION') }}
         </p>
       </div>
+      <button
+        type="button"
+        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-n-slate-11 transition hover:bg-n-alpha-2 hover:text-n-slate-12"
+        :title="t('CONVERSATION_FLOW.BUILDER.TOGGLE_PALETTE')"
+        @click="paletteOpen = !paletteOpen"
+      >
+        <Icon :icon="paletteOpen ? 'i-lucide-panel-left-close' : 'i-lucide-panel-left-open'" class="size-4" />
+      </button>
+      <button
+        type="button"
+        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-n-slate-11 transition hover:bg-n-alpha-2 hover:text-n-slate-12"
+        :title="t('CONVERSATION_FLOW.BUILDER.TOGGLE_PANEL')"
+        @click="panelOpen = !panelOpen"
+      >
+        <Icon :icon="panelOpen ? 'i-lucide-panel-right-close' : 'i-lucide-panel-right-open'" class="size-4" />
+      </button>
       <label class="flex shrink-0 items-center gap-1.5 text-xs font-medium text-n-slate-11">
         {{ t('CONVERSATION_FLOW.BUILDER.INBOX') }}
         <select
@@ -819,9 +840,9 @@ onMounted(async () => {
       </button>
     </div>
 
-    <div class="flex flex-col gap-3 lg:h-[calc(100vh-13rem)] lg:flex-row">
+    <div class="flex flex-col gap-2 lg:h-[calc(100dvh-8rem)] lg:flex-row">
       <!-- Paleta de blocos agrupada por seção, cartões pastel -->
-      <div class="w-full shrink-0 lg:w-60 lg:overflow-y-auto lg:pr-1">
+      <div v-show="paletteOpen" class="w-full shrink-0 lg:w-44 lg:overflow-y-auto lg:pr-1 xl:w-48">
         <div v-for="section in paletteGroups" :key="section.group" class="mb-3">
           <button
             type="button"
@@ -839,14 +860,14 @@ onMounted(async () => {
               type="button"
               draggable="true"
               :disabled="def.type === 'start' && steps.some(step => step.block_type === 'start')"
-              :class="['flex items-start gap-2 rounded-xl border px-2.5 py-2 text-left shadow-sm transition hover:shadow disabled:opacity-40', def.card]"
+              :class="['flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-left shadow-sm transition hover:shadow disabled:opacity-40', def.card]"
               @click="addBlock(def.type)"
               @dragstart="onPaletteDragStart(def.type, $event)"
             >
-              <Icon :icon="def.icon" class="mt-0.5 size-4 shrink-0 text-n-slate-12" />
+              <Icon :icon="def.icon" class="mt-0.5 size-4 shrink-0 text-slate-800" />
               <span class="min-w-0">
-                <span class="block truncate text-xs font-semibold text-n-slate-12">{{ blockLabel(def.type) }}</span>
-                <span class="block truncate text-[11px] text-n-slate-11">{{ blockDesc(def.type) }}</span>
+                <span class="block truncate text-xs font-semibold text-slate-900">{{ blockLabel(def.type) }}</span>
+                <span class="block truncate text-[11px] text-slate-600">{{ blockDesc(def.type) }}</span>
               </span>
             </button>
           </div>
@@ -861,7 +882,7 @@ onMounted(async () => {
            estilo inline, só geometria do quadro. -->
       <div
         ref="canvasRef"
-        class="relative h-[62vh] min-w-0 flex-1 touch-none overflow-hidden rounded-2xl border border-n-strong bg-slate-50 dark:bg-slate-900"
+        class="relative h-[68dvh] min-w-0 flex-1 touch-none overflow-hidden rounded-2xl border border-n-strong bg-slate-50 dark:bg-slate-900 lg:h-auto"
         style="background-image: radial-gradient(circle, rgb(100 116 139 / 0.35) 1px, transparent 1px); background-size: 22px 22px"
         @pointerdown="startPan"
         @dragover.prevent
@@ -960,22 +981,22 @@ onMounted(async () => {
               ✕
             </button>
             <div class="flex items-center gap-2">
-              <Icon :icon="blockDef(step.block_type).icon" class="size-4 shrink-0 text-n-slate-12" />
-              <p class="min-w-0 flex-1 truncate text-sm font-semibold text-n-slate-12">
+              <Icon :icon="blockDef(step.block_type).icon" class="size-4 shrink-0 text-slate-800" />
+              <p class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
                 {{ blockLabel(step.block_type) }}
               </p>
-              <span class="shrink-0 rounded-full bg-white/70 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-800/70">
+              <span class="shrink-0 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                 {{ index + 1 }}
               </span>
             </div>
-            <p v-if="stepSummary(step)" class="mt-1 line-clamp-2 break-words text-xs text-n-slate-11">
+            <p v-if="stepSummary(step)" class="mt-1 line-clamp-2 break-words text-xs text-slate-700">
               {{ stepSummary(step) }}
             </p>
             <ul v-if="step.block_type === 'switch'" class="mt-1 space-y-0.5">
               <li
                 v-for="(flowCase, caseIndex) in step.config.cases || []"
                 :key="caseIndex"
-                class="flex items-center gap-1.5 truncate text-xs text-n-slate-11"
+                class="flex items-center gap-1.5 truncate text-xs text-slate-700"
               >
                 <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-purple-500" />
                 <span class="min-w-0 flex-1 truncate">{{ t('CONVERSATION_FLOW.BUILDER.CASE') }} {{ caseIndex + 1 }}<span v-if="flowCase.value">: {{ flowCase.value }}</span></span>
@@ -988,8 +1009,8 @@ onMounted(async () => {
               </li>
             </ul>
             <div class="mt-1.5 flex items-center gap-1">
-              <button type="button" class="rounded px-1 text-[10px] text-n-slate-10 transition hover:bg-white/70 hover:text-n-slate-12" :title="t('CONVERSATION_FLOW.BUILDER.MOVE_UP')" @click.stop="moveStep(index, -1)">▲</button>
-              <button type="button" class="rounded px-1 text-[10px] text-n-slate-10 transition hover:bg-white/70 hover:text-n-slate-12" :title="t('CONVERSATION_FLOW.BUILDER.MOVE_DOWN')" @click.stop="moveStep(index, 1)">▼</button>
+              <button type="button" class="rounded px-1 text-[10px] text-slate-500 transition hover:bg-white/70 hover:text-slate-900" :title="t('CONVERSATION_FLOW.BUILDER.MOVE_UP')" @click.stop="moveStep(index, -1)">▲</button>
+              <button type="button" class="rounded px-1 text-[10px] text-slate-500 transition hover:bg-white/70 hover:text-slate-900" :title="t('CONVERSATION_FLOW.BUILDER.MOVE_DOWN')" @click.stop="moveStep(index, 1)">▼</button>
             </div>
           </div>
           <p v-if="!steps.length" class="absolute left-1/2 top-24 -translate-x-1/2 rounded-2xl border border-dashed border-n-strong bg-n-background px-6 py-4 text-center text-sm text-n-slate-11">
@@ -1011,7 +1032,7 @@ onMounted(async () => {
       </div>
 
       <!-- Painel do bloco selecionado -->
-      <div class="w-full shrink-0 lg:w-80 lg:overflow-y-auto lg:pr-1">
+      <div v-show="panelOpen" class="w-full shrink-0 lg:w-60 lg:overflow-y-auto lg:pr-1 xl:w-64">
         <div v-if="!selectedStep" class="rounded-2xl border border-n-strong bg-n-background p-4">
           <div class="flex flex-col items-center gap-2 py-6 text-center">
             <Icon icon="i-lucide-mouse-pointer-click" class="size-8 text-n-slate-10" />

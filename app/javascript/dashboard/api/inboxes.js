@@ -53,6 +53,10 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/reset_secret`);
   }
 
+  resetHmacToken(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/reset_hmac_token`);
+  }
+
   retryTiktokLiteRegistration(inboxId) {
     return axios.post(
       `${this.url}/${inboxId}/retry_tiktok_lite_registration`

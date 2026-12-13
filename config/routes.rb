@@ -173,6 +173,7 @@ Rails.application.routes.draw do
             collection do
               post :reorder
               post :hidden
+              post :colors
             end
           end
           resources :schedules, only: [:index]
@@ -395,6 +396,7 @@ Rails.application.routes.draw do
             get :health, on: :member
             post :register_webhook, on: :member
             post :reset_secret, on: :member
+            post :reset_hmac_token, on: :member
             post :retry_tiktok_lite_registration, on: :member
             get :tiktok_lite_login_state, on: :member
             post :tiktok_lite_login_qr, on: :member

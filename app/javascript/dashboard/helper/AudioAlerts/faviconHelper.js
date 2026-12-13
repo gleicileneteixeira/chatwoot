@@ -38,16 +38,20 @@ const drawBadge = (image, count) => {
   const context = canvas.getContext('2d');
   if (!context) return null;
 
-  context.drawImage(image, 0, 0, size, size);
+  // Logo um pouco menor e encostado embaixo, à esquerda: sobra o cantinho
+  // de cima para a bolinha ficar ao lado do ícone, sem tampar o logo.
+  const iconSize = 52;
+  context.drawImage(image, 0, size - iconSize, iconSize, iconSize);
 
   const label = badgeLabel(count);
-  // Bolinha grande de propósito: na aba o favicon aparece com ~16px, então
-  // o selo precisa ocupar boa parte do ícone para o número ficar legível.
-  // Margem de 2px para a borda branca não cortar nas bordas do canvas.
-  const pillHeight = 40;
-  const pillWidth = label.length > 2 ? 60 : label.length > 1 ? 52 : 40;
-  const x = size - pillWidth - 2;
-  const y = size - pillHeight - 2;
+  // Bolinha menor que a anterior e no canto superior direito. Na aba o
+  // favicon aparece com ~16px, então o número continua em negrito e a
+  // pílula mantém altura suficiente para ler sem cobrir o centro do logo.
+  // Margem de 1px para a borda branca não cortar nas bordas do canvas.
+  const pillHeight = 30;
+  const pillWidth = label.length > 2 ? 48 : label.length > 1 ? 40 : 30;
+  const x = size - pillWidth - 1;
+  const y = 1;
   const radius = pillHeight / 2;
 
   context.beginPath();
@@ -65,12 +69,12 @@ const drawBadge = (image, count) => {
   context.closePath();
   context.fillStyle = '#e02424';
   context.fill();
-  context.lineWidth = 4;
+  context.lineWidth = 3;
   context.strokeStyle = '#ffffff';
   context.stroke();
 
   context.fillStyle = '#ffffff';
-  context.font = `bold ${label.length > 2 ? 24 : label.length > 1 ? 28 : 30}px sans-serif`;
+  context.font = `bold ${label.length > 2 ? 17 : label.length > 1 ? 19 : 21}px sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillText(label, x + pillWidth / 2, y + pillHeight / 2 + 1);

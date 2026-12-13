@@ -92,7 +92,14 @@ class SafeFetch::RequestOptions
 
   def request_proc
     proc do |request|
-      credentials = http_basic_authentication.presence || basic_authentication_for(request.uri)
+      # Caller-supplied credentials belong to the original (provider) origin
+      # only: a redirect to another host must not receive them, same as the
+      # embedded-credentials handling below.
+      credentials = if http_basic_authentication.present?
+                      http_basic_authentication if same_origin?(request.uri, uri)
+                    else
+                      basic_authentication_for(request.uri)
+                    end
       request.basic_auth(*credentials) if credentials.present?
     end
   end

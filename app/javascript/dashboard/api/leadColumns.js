@@ -29,6 +29,10 @@ class LeadColumnsAPI extends ApiClient {
   setHidden(hidden) {
     return axios.post(`${this.url}/hidden`, { hidden });
   }
+
+  setFixedColors(colors) {
+    return axios.post(`${this.url}/colors`, { colors });
+  }
 }
 
 export default new LeadColumnsAPI();

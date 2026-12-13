@@ -164,6 +164,29 @@ After`;
     });
   });
 
+  describe('image sizing params', () => {
+    it('applies a bounded px width from cw_image_width', () => {
+      const message =
+        '![img](https://example.com/a.png?cw_image_width=300px)';
+      expect(new MessageFormatter(message).formattedMessage).toContain(
+        'style="width: 300px; max-width: 100%; height: auto;"'
+      );
+    });
+
+    it('drops a cw_image_width that is not a bounded px value', () => {
+      const message =
+        '![img](https://example.com/a.png?cw_image_width=300px%3Bbackground%3Ared)';
+      const { formattedMessage } = new MessageFormatter(message);
+      expect(formattedMessage).not.toContain('background');
+      expect(formattedMessage).not.toContain('style=');
+    });
+
+    it('does not throw on a relative image src', () => {
+      const message = '![img](/relative/a.png?cw_image_width=300px)';
+      expect(() => new MessageFormatter(message).formattedMessage).not.toThrow();
+    });
+  });
+
   describe('#sanitize', () => {
     it('sanitizes markup and removes all unnecessary elements', () => {
       const message =

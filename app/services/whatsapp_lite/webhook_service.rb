@@ -202,7 +202,10 @@ class WhatsappLite::WebhookService
     return if url.blank?
 
     url = "#{waha_url}#{url}" unless url.start_with?('http')
-    downloaded_file = Down.download(url, headers: { 'X-Api-Key' => waha_api_key })
+    # The media URL comes from the webhook payload: only send the WAHA API
+    # key when the URL is on the configured WAHA origin.
+    headers = waha_origin?(url) ? { 'X-Api-Key' => waha_api_key } : {}
+    downloaded_file = Down.download(url, headers: headers)
     filename = media[:filename].presence || File.basename(URI.parse(url).path).presence || 'file'
     downloaded_file.define_singleton_method(:original_filename) { filename }
     downloaded_file
@@ -227,6 +230,16 @@ class WhatsappLite::WebhookService
   def waha_url
     additional_attributes['waha_url'].to_s.strip.delete_suffix('/').presence ||
       ENV.fetch('WHATSAPP_LITE_WAHA_URL', nil).to_s.strip.delete_suffix('/')
+  end
+
+  def waha_origin?(url)
+    return false if waha_url.blank?
+
+    media_uri = URI.parse(url.to_s)
+    waha_uri = URI.parse(waha_url)
+    media_uri.scheme == waha_uri.scheme && media_uri.host == waha_uri.host && media_uri.port == waha_uri.port
+  rescue URI::InvalidURIError
+    false
   end
 
   def waha_api_key

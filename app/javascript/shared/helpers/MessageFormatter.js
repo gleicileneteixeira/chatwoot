@@ -2,11 +2,26 @@ import MarkdownIt from 'markdown-it';
 import mila from 'markdown-it-link-attributes';
 import mentionPlugin from './markdownIt/link';
 
+// Only a bounded `<digits>px` value may reach the inline style, mirroring
+// BaseMarkdownRenderer#sanitize_pixel_value on the Ruby side — the query
+// param is sender-controlled and must not inject arbitrary CSS.
+const sanitizePixelValue = raw => {
+  const match = /^(\d+)px$/.exec(raw || '');
+  if (!match) return null;
+  const px = Number(match[1]);
+  return px >= 1 && px <= 2000 ? `${px}px` : null;
+};
+
 const setImageSizing = inlineToken => {
   const imgSrc = inlineToken.attrGet('src');
   if (!imgSrc) return;
-  const url = new URL(imgSrc);
-  const width = url.searchParams.get('cw_image_width');
+  let url;
+  try {
+    url = new URL(imgSrc);
+  } catch {
+    return;
+  }
+  const width = sanitizePixelValue(url.searchParams.get('cw_image_width'));
   if (width) {
     inlineToken.attrSet(
       'style',
@@ -14,7 +29,7 @@ const setImageSizing = inlineToken => {
     );
     return;
   }
-  const height = url.searchParams.get('cw_image_height');
+  const height = sanitizePixelValue(url.searchParams.get('cw_image_height'));
   if (height) inlineToken.attrSet('style', `height: ${height};`);
 };
 

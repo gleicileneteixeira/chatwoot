@@ -142,6 +142,34 @@ RSpec.describe SafeFetch do
       end
     end
 
+    context 'with caller-supplied basic auth credentials' do
+      it 'strips them on cross-origin redirects but keeps them on the original origin' do
+        redirect_url = 'https://cdn.example.net/public.png'
+        redirected_headers = nil
+        allow(Resolv).to receive(:getaddresses).with('cdn.example.net').and_return(['93.184.216.35'])
+
+        stub_request(:get, url)
+          .with(headers: { 'Authorization' => 'Basic dXNlcjpwYXNz' })
+          .to_return(status: 302, headers: { 'Location' => redirect_url })
+        stub_request(:get, redirect_url)
+          .with do |request|
+            redirected_headers = request.headers.transform_keys(&:downcase)
+            true
+          end
+          .to_return(
+            status: 200,
+            body: File.new(Rails.root.join('spec/assets/avatar.png')),
+            headers: { 'Content-Type' => 'image/png' }
+          )
+
+        described_class.fetch(url, http_basic_authentication: %w[user pass]) do |result|
+          expect(result.content_type).to eq('image/png')
+        end
+
+        expect(redirected_headers).not_to include('authorization')
+      end
+    end
+
     context 'with URL validation' do
       it 'raises InvalidUrlError for javascript: URLs' do
         expect { described_class.fetch('javascript:alert(1)') { nil } }.to raise_error do |error|

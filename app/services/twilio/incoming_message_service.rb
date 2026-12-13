@@ -187,7 +187,18 @@ class Twilio::IncomingMessageService
                          [twilio_channel.account_sid, twilio_channel.auth_token]
                        end
 
+    # MediaUrl comes from the webhook payload: only send the account
+    # credentials to Twilio's own hosts, never to an arbitrary URL.
+    return Down.download(media_url) unless twilio_media_host?(media_url)
+
     Down.download(media_url, http_basic_authentication: auth_credentials)
+  end
+
+  def twilio_media_host?(media_url)
+    host = URI.parse(media_url.to_s).host.to_s.downcase
+    host == 'twilio.com' || host.end_with?('.twilio.com')
+  rescue URI::InvalidURIError
+    false
   end
 
   def handle_download_attachment_error(error, media_url)

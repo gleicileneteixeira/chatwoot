@@ -1074,6 +1074,48 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(email_channel.reload.smtp_port).to eq(587)
         expect(email_channel.reload.smtp_authentication).to eq('plain')
       end
+
+      it 'enables smtp for sending while imap receiving stays disabled' do
+        smtp_connection = double
+        allow(smtp_connection).to receive(:open_timeout=).and_return(10)
+        allow(smtp_connection).to receive(:start).and_return(true)
+        allow(smtp_connection).to receive(:finish).and_return(true)
+        allow(smtp_connection).to receive(:respond_to?).and_return(true)
+        allow(smtp_connection).to receive(:enable_starttls_auto).and_return(true)
+        allow(Net::SMTP).to receive(:new).and_return(smtp_connection)
+        expect(Net::IMAP).not_to receive(:new)
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: {
+                channel: {
+                  imap_enabled: false,
+                  smtp_enabled: true,
+                  smtp_address: 'smtp.example.com',
+                  smtp_port: 587,
+                  smtp_login: 'sender@example.com',
+                  smtp_enable_starttls_auto: true
+                }
+              },
+              as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(email_channel.reload.smtp_enabled).to be true
+        expect(email_channel.reload.imap_enabled).to be false
+      end
+
+      it 'keeps smtp enabled when imap is disabled' do
+        email_channel.update!(imap_enabled: true, smtp_enabled: true, smtp_address: 'smtp.example.com', smtp_port: 587)
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { imap_enabled: false } },
+              as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(email_channel.reload.imap_enabled).to be false
+        expect(email_channel.reload.smtp_enabled).to be true
+      end
     end
 
     context 'when handling CSAT configuration' do
@@ -1592,6 +1634,75 @@ RSpec.describe 'Inboxes API', type: :request do
 
           expect(response).to have_http_status(:not_found)
         end
+      end
+    end
+  end
+  describe 'POST /api/v1/accounts/{account.id}/inboxes/:id/reset_hmac_token' do
+    let(:web_widget_channel) { create(:channel_widget, account: account) }
+    let(:web_widget_inbox) { web_widget_channel.inbox }
+
+    context 'when it is an unauthenticated user' do
+      it 'returns unauthorized and keeps the secret' do
+        old_token = web_widget_channel.hmac_token
+
+        post "/api/v1/accounts/#{account.id}/inboxes/#{web_widget_inbox.id}/reset_hmac_token"
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(web_widget_channel.reload.hmac_token).to eq(old_token)
+      end
+    end
+
+    context 'when it is an authenticated agent' do
+      it 'returns unauthorized and keeps the secret' do
+        create(:inbox_member, user: agent, inbox: web_widget_inbox)
+        old_token = web_widget_channel.hmac_token
+
+        post "/api/v1/accounts/#{account.id}/inboxes/#{web_widget_inbox.id}/reset_hmac_token",
+             headers: agent.create_new_auth_token,
+             as: :json
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(web_widget_channel.reload.hmac_token).to eq(old_token)
+      end
+    end
+
+    context 'when it is an authenticated administrator' do
+      it 'rotates the web widget secret and keeps verified sessions verified' do
+        contact_inbox = create(:contact_inbox, inbox: web_widget_inbox, hmac_verified: true)
+        old_token = web_widget_channel.hmac_token
+
+        post "/api/v1/accounts/#{account.id}/inboxes/#{web_widget_inbox.id}/reset_hmac_token",
+             headers: admin.create_new_auth_token,
+             as: :json
+
+        expect(response).to have_http_status(:success)
+        new_token = web_widget_channel.reload.hmac_token
+        expect(new_token).to be_present
+        expect(new_token).not_to eq(old_token)
+        expect(response.parsed_body['hmac_token']).to eq(new_token)
+        expect(contact_inbox.reload.hmac_verified).to be true
+      end
+
+      it 'rotates the api channel secret' do
+        api_channel = create(:channel_api, account: account)
+        old_token = api_channel.hmac_token
+
+        post "/api/v1/accounts/#{account.id}/inboxes/#{api_channel.inbox.id}/reset_hmac_token",
+             headers: admin.create_new_auth_token,
+             as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(api_channel.reload.hmac_token).not_to eq(old_token)
+      end
+
+      it 'returns not found for inboxes without identity verification secret' do
+        email_inbox = create(:inbox, :with_email, account: account)
+
+        post "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}/reset_hmac_token",
+             headers: admin.create_new_auth_token,
+             as: :json
+
+        expect(response).to have_http_status(:not_found)
       end
     end
   end

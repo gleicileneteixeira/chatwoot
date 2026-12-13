@@ -222,7 +222,7 @@ onBeforeUnmount(close);
         @mouseleave="scheduleClose"
         @focusin="cancelClose"
         @focusout="onFocusOut"
-        @click.stop
+        @click.stop="close"
         @mousedown.stop
         @pointerdown.stop
         @touchstart.stop

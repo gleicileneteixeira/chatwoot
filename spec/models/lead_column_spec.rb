@@ -68,4 +68,16 @@ describe LeadColumn do
     expect(described_class.board_order(account)).to eq(%w[resolved open pending snoozed])
     expect(described_class.hidden_fixed_keys(account)).to eq(['snoozed'])
   end
+  it 'cor da coluna fixa nasce colorida e só aceita pastel conhecido' do
+    expect(described_class.fixed_column_colors(account)).to eq(
+      'open' => 'violet', 'pending' => 'amber', 'snoozed' => 'blue', 'resolved' => 'green'
+    )
+
+    account.update!(leads_fixed_column_colors: { 'pending' => 'pink', 'open' => 'preto', 'custom:1' => 'rose' })
+
+    colors = described_class.fixed_column_colors(account)
+    expect(colors['pending']).to eq('pink')
+    expect(colors['open']).to eq('violet')
+    expect(colors).not_to have_key('custom:1')
+  end
 end

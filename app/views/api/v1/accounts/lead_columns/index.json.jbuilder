@@ -5,3 +5,4 @@ json.payload do
 end
 json.board_order @board_order
 json.hidden_columns @hidden_columns
+json.fixed_column_colors @fixed_column_colors

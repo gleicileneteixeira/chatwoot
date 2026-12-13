@@ -86,6 +86,10 @@ class InboxPolicy < ApplicationPolicy
     @account_user.administrator?
   end
 
+  def reset_hmac_token?
+    @account_user.administrator?
+  end
+
   def retry_tiktok_lite_registration?
     @account_user.administrator?
   end

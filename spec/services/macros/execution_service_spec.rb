@@ -32,6 +32,15 @@ RSpec.describe Macros::ExecutionService, type: :service do
         service.perform
       end
 
+      it 'skips actions outside the allowlist instead of dispatching them' do
+        allow(macro).to receive(:actions).and_return([
+                                                       { action_name: 'destroy', action_params: [] },
+                                                       { action_name: 'add_private_note', action_params: ['Test note'] }
+                                                     ])
+        expect(service).not_to receive(:destroy)
+        expect { service.perform }.to change(Message, :count).by(1)
+      end
+
       context 'when an action raises an error' do
         let(:exception_tracker) { instance_spy(ChatwootExceptionTracker) }
 

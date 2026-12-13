@@ -77,7 +77,7 @@ export default {
     async updateInbox() {
       try {
         this.loading = true;
-        let payload = {
+        const payload = {
           id: this.inbox.id,
           formData: false,
           channel: {
@@ -91,10 +91,8 @@ export default {
           },
         };
 
-        if (!this.isIMAPEnabled) {
-          payload.channel.smtp_enabled = false;
-        }
-
+        // Desligar o IMAP (recebimento) não desliga o SMTP (envio):
+        // são configurações independentes.
         await this.$store.dispatch('inboxes/updateInboxIMAP', payload);
         useAlert(this.$t('INBOX_MGMT.IMAP.EDIT.SUCCESS_MESSAGE'));
       } catch (error) {

@@ -1,7 +1,6 @@
 /* eslint-disable no-console */
 import NotificationSubscriptions from '../api/notificationSubscription';
 import auth from '../api/auth';
-import { useAlert } from 'dashboard/composables';
 
 export const verifyServiceWorkerExistence = (callback = () => {}) => {
   if (window.chatwootConfig?.isNativeApp) return;
@@ -55,20 +54,65 @@ export const sendRegistrationToServer = subscription => {
   return null;
 };
 
+const sameApplicationServerKey = (subscription, vapidPublicKey) => {
+  const currentKey = subscription?.options?.applicationServerKey;
+  if (!currentKey || !vapidPublicKey) return false;
+  const current = new Uint8Array(currentKey);
+  const expected = new Uint8Array(vapidPublicKey);
+  return (
+    current.length === expected.length &&
+    current.every((byte, index) => byte === expected[index])
+  );
+};
+
+// Assina o push de verdade. Qualquer falha aqui antes caía na mensagem
+// genérica em inglês "This browser does not support desktop notification",
+// mesmo no Chrome com suporte total: assinatura antiga com outra chave
+// VAPID (InvalidStateError), service worker ainda não registrado ou erro
+// ao salvar no servidor. Agora cada causa é tratada ou reportada com o
+// motivo certo para a tela mostrar em português.
+const subscribeToPush = async () => {
+  const vapidPublicKey = window.chatwootConfig.vapidPublicKey;
+  // Garante o service worker registrado antes de esperar por ele: sem
+  // registro, serviceWorker.ready nunca resolve e nada acontece.
+  await navigator.serviceWorker.register('/sw.js');
+  const registration = await navigator.serviceWorker.ready;
+
+  const existing = await registration.pushManager.getSubscription();
+  if (existing && sameApplicationServerKey(existing, vapidPublicKey)) {
+    return existing;
+  }
+  if (existing) {
+    // Chave VAPID mudou desde a assinatura antiga: sem cancelar a antiga,
+    // o Chrome recusa assinar de novo e a ativação nunca completa.
+    await existing.unsubscribe();
+  }
+
+  try {
+    return await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: vapidPublicKey,
+    });
+  } catch (error) {
+    if (error?.name !== 'InvalidStateError') throw error;
+    const stale = await registration.pushManager.getSubscription();
+    await stale?.unsubscribe();
+    return registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: vapidPublicKey,
+    });
+  }
+};
+
 export const registerSubscription = (
   onSuccess = () => {},
   onError = () => {}
 ) => {
   if (!window.chatwootConfig.vapidPublicKey) {
+    onError(new Error('missing_vapid_key'));
     return;
   }
-  navigator.serviceWorker.ready
-    .then(serviceWorkerRegistration =>
-      serviceWorkerRegistration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: window.chatwootConfig.vapidPublicKey,
-      })
-    )
+  subscribeToPush()
     .then(sendRegistrationToServer)
     .then(() => {
       onSuccess();
@@ -76,7 +120,6 @@ export const registerSubscription = (
     .catch(error => {
       // eslint-disable-next-line no-console
       console.error('Push subscription registration failed:', error);
-      useAlert('This browser does not support desktop notification');
       onError(error);
     });
 };
@@ -101,10 +144,13 @@ export const showTestNotification = async (title, body) => {
 };
 
 export const requestPushPermissions = ({ onSuccess, onError = () => {} }) => {
-  if (!('Notification' in window)) {
+  if (!window.isSecureContext) {
+    // Sem HTTPS o navegador nem oferece notificação: motivo certo, em vez
+    // de dizer que o navegador não suporta.
+    onError(new Error('insecure_context'));
+  } else if (!('Notification' in window)) {
     // eslint-disable-next-line no-console
     console.warn('Notification is not supported');
-    useAlert('This browser does not support desktop notification');
     onError(new Error('unsupported'));
   } else if (Notification.permission === 'granted') {
     registerSubscription(onSuccess, onError);

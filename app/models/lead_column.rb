@@ -5,6 +5,14 @@
 # status de cada um (dependent: :nullify).
 class LeadColumn < ApplicationRecord
   FIXED_KEYS = %w[open pending snoozed resolved].freeze
+  # Cores pastéis que a administradora pode pôr nas colunas fixas:
+  # fundo claro com letra escura legível nos dois temas, igual aos
+  # blocos do fluxo. O padrão já nasce colorido, uma cor por coluna.
+  FIXED_COLORS = %w[violet amber blue green rose teal pink indigo].freeze
+  DEFAULT_FIXED_COLORS = {
+    'open' => 'violet', 'pending' => 'amber',
+    'snoozed' => 'blue', 'resolved' => 'green'
+  }.freeze
 
   belongs_to :account
   has_many :conversations, dependent: :nullify, inverse_of: :lead_column
@@ -41,6 +49,17 @@ class LeadColumn < ApplicationRecord
   # Só chaves fixas conhecidas entram, sem duplicar.
   def self.hidden_fixed_keys(account)
     Array(account.leads_hidden_columns).map(&:to_s) & FIXED_KEYS
+  end
+
+  # Cor de cada coluna fixa: a salva na conta quando é uma cor
+  # conhecida, senão o padrão daquela coluna.
+  def self.fixed_column_colors(account)
+    saved = account.leads_fixed_column_colors
+    saved = {} unless saved.is_a?(Hash)
+    DEFAULT_FIXED_COLORS.merge(
+      saved.slice(*FIXED_KEYS).select { |_key, color| FIXED_COLORS.include?(color.to_s) }
+           .transform_values(&:to_s)
+    )
   end
 
   private

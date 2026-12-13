@@ -11,6 +11,10 @@ class Macros::ExecutionService < ActionService
     @macro.actions.each do |action|
       action = action.with_indifferent_access
       begin
+        # Re-check the model allowlist at execution time: never dispatch an
+        # arbitrary method name stored in the actions payload.
+        next unless Macro::ACTIONS_ATTRS.include?(action[:action_name].to_s)
+
         send(action[:action_name], action[:action_params])
       rescue StandardError => e
         ChatwootExceptionTracker.new(e, account: @account).capture_exception

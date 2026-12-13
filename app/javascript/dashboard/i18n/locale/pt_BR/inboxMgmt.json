@@ -1251,12 +1251,18 @@
         "SUBTITLE": "Check this if you embed the widget in iOS or Android apps. Mobile apps don't send domain information, so they would be blocked by domain restrictions unless this is enabled."
       },
       "IDENTITY_VALIDATION": {
-        "TITLE": "Identity Validation",
-        "DESCRIPTION": "Verify user authenticity by generating secure tokens. This prevents unauthorized users from impersonating others in your chat.",
-        "SECRET_KEY": "Secret Key",
-        "VIEW_DOCS": "View documentation",
-        "REQUIRE_LABEL": "Require identity validation for all conversations",
-        "REQUIRE_DESCRIPTION": "When enabled, users must provide a valid identity token to start conversations. Requests without valid tokens will be rejected."
+        "TITLE": "Validação de identidade",
+        "DESCRIPTION": "Verifique a autenticidade do usuário gerando tokens seguros. Isso impede que pessoas não autorizadas se passem por outras no seu chat.",
+        "SECRET_KEY": "Chave secreta",
+        "VIEW_DOCS": "Ver documentação",
+        "REQUIRE_LABEL": "Exigir validação de identidade em todas as conversas",
+        "REQUIRE_DESCRIPTION": "Quando ativado, os usuários precisam fornecer um token de identidade válido para iniciar conversas. Pedidos sem token válido serão recusados.",
+        "RESET_BUTTON": "Gerar nova chave secreta",
+        "RESET_TITLE": "Gerar uma nova chave secreta?",
+        "RESET_DESCRIPTION": "A chave atual para de funcionar na hora. As conversas já verificadas continuam funcionando, mas o seu site ou aplicativo precisa ser atualizado com a chave nova, senão os usuários novos vão falhar na validação de identidade.",
+        "RESET_CONFIRM": "Gerar nova chave",
+        "RESET_SUCCESS": "Nova chave secreta gerada. Atualize no seu site ou aplicativo.",
+        "RESET_ERROR": "Não foi possível gerar uma nova chave secreta"
       },
       "VOICE_AGENT_CREDENTIALS_TITLE": "Voice agent credentials",
       "VOICE_AGENT_CREDENTIALS_SUB_TEXT": "Set WebRTC credentials per agent for this voice inbox",
@@ -1492,10 +1498,10 @@
     },
     "SMTP": {
       "TITLE": "SMTP",
-      "SUBTITLE": "Defina seus detalhes do SMTP",
+      "SUBTITLE": "Defina o SMTP de envio de e-mail. Funciona com ou sem IMAP.",
       "UPDATE": "Atualizar configurações de SMTP",
       "TOGGLE_AVAILABILITY": "Ativar a configuração SMTP para esta caixa de entrada",
-      "TOGGLE_HELP": "Habilitar o SMTP ajudará o usuário a enviar e-mail",
+      "TOGGLE_HELP": "O envio (SMTP) é independente do recebimento (IMAP): dá para ligar um sem o outro.",
       "EDIT": {
         "SUCCESS_MESSAGE": "Configurações de SMTP atualizadas com sucesso",
         "ERROR_MESSAGE": "Não é possível atualizar as configurações de SMTP"

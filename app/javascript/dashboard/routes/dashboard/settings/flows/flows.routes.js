@@ -23,6 +23,7 @@ export default {
           component: FlowBuilder,
           meta: {
             permissions: ['administrator'],
+            wide: true,
           },
         },
         {
@@ -31,6 +32,7 @@ export default {
           component: FlowBuilder,
           meta: {
             permissions: ['administrator'],
+            wide: true,
           },
         },
       ],

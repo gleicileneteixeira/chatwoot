@@ -1215,7 +1215,13 @@
         "SECRET_KEY": "Secret Key",
         "VIEW_DOCS": "View documentation",
         "REQUIRE_LABEL": "Require identity validation for all conversations",
-        "REQUIRE_DESCRIPTION": "When enabled, users must provide a valid identity token to start conversations. Requests without valid tokens will be rejected."
+        "REQUIRE_DESCRIPTION": "When enabled, users must provide a valid identity token to start conversations. Requests without valid tokens will be rejected.",
+        "RESET_BUTTON": "Generate new secret key",
+        "RESET_TITLE": "Generate a new secret key?",
+        "RESET_DESCRIPTION": "The current secret stops working immediately. Conversations already verified keep working, but your website or app must be updated with the new secret, otherwise new users will fail identity validation.",
+        "RESET_CONFIRM": "Generate new secret",
+        "RESET_SUCCESS": "New secret key generated. Update it on your website or app.",
+        "RESET_ERROR": "Could not generate a new secret key"
       },
       "INBOX_AGENTS": "Agents",
       "INBOX_AGENTS_SUB_TEXT": "Add or remove agents from this inbox",
@@ -1587,10 +1593,10 @@
     },
     "SMTP": {
       "TITLE": "SMTP",
-      "SUBTITLE": "Set your SMTP details",
+      "SUBTITLE": "Set your SMTP details for sending email. It works with or without IMAP.",
       "UPDATE": "Update SMTP settings",
       "TOGGLE_AVAILABILITY": "Enable SMTP configuration for this inbox",
-      "TOGGLE_HELP": "Enabling SMTP will help the user to send email",
+      "TOGGLE_HELP": "Sending (SMTP) is independent from receiving (IMAP): you can enable one without the other.",
       "EDIT": {
         "SUCCESS_MESSAGE": "SMTP settings updated successfully",
         "ERROR_MESSAGE": "Unable to update SMTP settings"

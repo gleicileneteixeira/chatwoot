@@ -433,6 +433,16 @@ export const actions = {
       return null;
     }
   },
+  resetHmacToken: async ({ commit }, inboxId) => {
+    try {
+      const response = await InboxesAPI.resetHmacToken(inboxId);
+      commit(types.default.EDIT_INBOXES, response.data);
+      return response.data;
+    } catch (error) {
+      throwErrorMessage(error);
+      return null;
+    }
+  },
 };
 
 export const mutations = {

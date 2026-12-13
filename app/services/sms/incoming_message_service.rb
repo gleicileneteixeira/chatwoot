@@ -83,10 +83,16 @@ class Sms::IncomingMessageService
       # we don't need to process this files since chatwoot doesn't support it
       next if media_url.end_with?('.smil', '.xml')
 
-      attachment_file = Down.download(
-        media_url,
-        http_basic_authentication: [channel.provider_config['api_key'], channel.provider_config['api_secret']]
-      )
+      # Media URLs come from the webhook payload: only send the Bandwidth
+      # credentials to Bandwidth's own host, never to an arbitrary URL.
+      attachment_file = if bandwidth_media_host?(media_url)
+                          Down.download(
+                            media_url,
+                            http_basic_authentication: [channel.provider_config['api_key'], channel.provider_config['api_secret']]
+                          )
+                        else
+                          Down.download(media_url)
+                        end
 
       @message.attachments.new(
         account_id: @message.account_id,
@@ -98,5 +104,12 @@ class Sms::IncomingMessageService
         }
       )
     end
+  end
+
+  def bandwidth_media_host?(media_url)
+    host = URI.parse(media_url.to_s).host.to_s.downcase
+    host == 'bandwidth.com' || host.end_with?('.bandwidth.com')
+  rescue URI::InvalidURIError
+    false
   end
 end

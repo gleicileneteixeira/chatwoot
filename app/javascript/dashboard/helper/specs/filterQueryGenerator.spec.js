@@ -65,6 +65,43 @@ describe('#filterQueryGenerator', () => {
     ).toBe(true);
   });
 
+  it('keeps a message content value containing commas as a single value', () => {
+    ['contains', 'does_not_contain', 'equal_to', 'not_equal_to'].forEach(
+      filterOperator => {
+        const result = filterQueryGenerator([
+          {
+            attribute_key: 'content',
+            filter_operator: filterOperator,
+            values: 'obrigado, tchau',
+            query_operator: 'and',
+          },
+        ]);
+
+        expect(result.payload[0].values).toEqual(['obrigado, tchau']);
+      }
+    );
+  });
+
+  it('keeps plain text and label values containing commas intact', () => {
+    const result = filterQueryGenerator([
+      {
+        attribute_key: 'company_name',
+        filter_operator: 'contains',
+        values: 'Acme, Inc.',
+        query_operator: 'and',
+      },
+      {
+        attribute_key: 'labels',
+        filter_operator: 'equal_to',
+        values: [{ id: 'a, b', name: 'a, b' }],
+        query_operator: 'and',
+      },
+    ]);
+
+    expect(result.payload[0].values).toEqual(['Acme, Inc.']);
+    expect(result.payload[1].values).toEqual(['a, b']);
+  });
+
   it('serializes a selected contact object to contact id', () => {
     const result = filterQueryGenerator([
       {

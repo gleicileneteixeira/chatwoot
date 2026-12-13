@@ -26,4 +26,8 @@ class LeadColumnPolicy < ApplicationPolicy
   def hidden?
     @account_user.administrator?
   end
+
+  def colors?
+    @account_user.administrator?
+  end
 end

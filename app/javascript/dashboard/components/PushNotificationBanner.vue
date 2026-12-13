@@ -32,11 +32,14 @@ const isPushSupported = computed(
     Boolean(window.chatwootConfig?.vapidPublicKey)
 );
 
+// Quem já ativou (permissão concedida) nunca vê o aviso de novo: se a
+// inscrição push sumiu, ela é refeita em silêncio no syncPushState. O
+// aviso só aparece para quem ainda não decidiu, uma vez por dispensa.
 const shouldShow = computed(
   () =>
     isPushSupported.value &&
     !isCheckingPushState.value &&
-    (permission.value !== 'granted' || !hasPushSubscription.value) &&
+    permission.value === 'default' &&
     !isDismissed.value
 );
 
@@ -57,6 +60,16 @@ const syncPushState = async () => {
     const registration = await window.navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
     hasPushSubscription.value = Boolean(subscription);
+    if (!subscription) {
+      // Permissão já concedida e inscrição faltando: refazer em silêncio,
+      // sem faixa pedindo para ativar de novo.
+      requestPushPermissions({
+        onSuccess: () => {
+          hasPushSubscription.value = true;
+        },
+        onError: () => {},
+      });
+    }
   } catch {
     hasPushSubscription.value = false;
   } finally {
@@ -105,9 +118,21 @@ const activate = async () => {
     onSuccess: () => {
       isActivating.value = false;
       hasPushSubscription.value = true;
+      // Ativou: não mostrar o aviso de novo neste navegador.
+      dismiss();
     },
-    onError: () => {
+    onError: error => {
       isActivating.value = false;
+      const reason = error?.message;
+      useAlert(
+        t(
+          reason === 'insecure_context'
+            ? 'CHAT_LIST.PUSH_NOTIFICATIONS.INSECURE'
+            : reason === 'unsupported'
+              ? 'CHAT_LIST.PUSH_NOTIFICATIONS.UNSUPPORTED'
+              : 'CHAT_LIST.PUSH_NOTIFICATIONS.FAILED'
+        )
+      );
     },
   });
 };
@@ -127,13 +152,13 @@ onUnmounted(() => window.removeEventListener('focus', syncPushState));
       v-if="shouldShow"
       role="status"
       aria-live="polite"
-      class="mx-2 mt-2 mb-1 flex min-h-16 items-center gap-3 rounded-2xl border border-n-brand/20 bg-n-brand/10 px-3 py-2.5 text-n-slate-12 dark:bg-n-brand/15"
+      class="mx-2 mt-1.5 mb-0.5 flex min-h-9 items-center gap-2 rounded-xl border border-n-brand/20 bg-n-brand/10 px-2.5 py-1 text-n-slate-12 dark:bg-n-brand/15"
     >
       <span
-        class="i-lucide-bell-off size-7 flex-shrink-0 text-n-brand"
+        class="i-lucide-bell-off size-4 flex-shrink-0 text-n-brand"
         aria-hidden="true"
       />
-      <div class="min-w-0 flex-1 text-sm leading-5">
+      <div class="flex min-w-0 flex-1 items-center gap-2 text-xs leading-4">
         <p class="m-0 font-medium">
           {{ $t('CHAT_LIST.PUSH_NOTIFICATIONS.DISABLED') }}
         </p>
@@ -148,11 +173,11 @@ onUnmounted(() => window.removeEventListener('focus', syncPushState));
       </div>
       <button
         type="button"
-        class="grid size-8 flex-shrink-0 place-items-center rounded-lg text-n-slate-11 transition-colors hover:bg-n-brand/10 hover:text-n-brand"
+        class="grid size-6 flex-shrink-0 place-items-center rounded-md text-n-slate-11 transition-colors hover:bg-n-brand/10 hover:text-n-brand"
         :aria-label="$t('CHAT_LIST.PUSH_NOTIFICATIONS.CLOSE')"
         @click="dismiss"
       >
-        <span class="i-lucide-x size-5" aria-hidden="true" />
+        <span class="i-lucide-x size-4" aria-hidden="true" />
       </button>
     </div>
   </div>

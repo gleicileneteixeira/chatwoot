@@ -440,8 +440,10 @@ const onSendAudio = () => {
     pointerdown/click parados aqui. -->
   <div
     v-if="canQuickReply"
-    class="mt-2 border-t border-slate-200 pt-2 dark:border-slate-700"
+    class="leads-no-drag mt-2 border-t border-slate-200 pt-2 dark:border-slate-700"
     @pointerdown.stop
+    @mousedown.stop
+    @touchstart.stop
     @click.stop
     @keydown.enter.stop
   >

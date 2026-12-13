@@ -8,10 +8,13 @@
     },
     "FAILED_TO_SEND": "Failed to send",
     "PUSH_NOTIFICATIONS": {
-      "DISABLED": "Browser notification pop-ups are off. Turn them on to be alerted when a message arrives.",
+      "DISABLED": "Browser notifications are off.",
       "ACTIVATE": "Turn on notifications",
       "CLOSE": "Dismiss notification warning",
-      "BLOCKED": "Notifications are blocked in your browser. Allow them in this site's settings."
+      "BLOCKED": "Notifications are blocked in your browser. Allow them in this site's settings.",
+      "FAILED": "Could not turn on notifications in this browser. Reload the page and try again.",
+      "INSECURE": "Notifications only work on a secure address (HTTPS). Open the system using the padlock address.",
+      "UNSUPPORTED": "This browser does not offer desktop notifications."
     },
     "INSTALL_APP": {
       "TITLE": "Install the app on this device to get message notifications.",

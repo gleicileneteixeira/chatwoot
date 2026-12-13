@@ -8,10 +8,13 @@
     },
     "FAILED_TO_SEND": "Falha ao enviar",
     "PUSH_NOTIFICATIONS": {
-      "DISABLED": "A janelinha de notificação do navegador está desligada. Ative para ser avisado quando chegar mensagem.",
+      "DISABLED": "Notificações do navegador desligadas.",
       "ACTIVATE": "Ativar notificações",
       "CLOSE": "Fechar aviso de notificações",
-      "BLOCKED": "As notificações estão bloqueadas no navegador. Libere a permissão nas configurações deste site."
+      "BLOCKED": "As notificações estão bloqueadas no navegador. Libere a permissão nas configurações deste site.",
+      "FAILED": "Não foi possível ativar as notificações neste navegador. Recarregue a página e tente de novo.",
+      "INSECURE": "Notificações só funcionam com endereço seguro (HTTPS). Acesse o sistema pelo endereço com cadeado.",
+      "UNSUPPORTED": "Este navegador não oferece notificações de área de trabalho."
     },
     "INSTALL_APP": {
       "TITLE": "Instale o aplicativo neste aparelho para receber as notificações de mensagens.",
