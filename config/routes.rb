@@ -31,6 +31,7 @@ Rails.application.routes.draw do
     get '/app/accounts/:account_id/settings/inboxes/:inbox_id', to: 'dashboard#index', as: 'app_email_inbox_settings'
     get '/app/accounts/:account_id/onboarding/inbox-setup', to: 'dashboard#index', as: 'app_onboarding_inbox_setup'
 
+    get '/manifest.json', to: 'manifest#show'
     resource :widget, only: [:show]
     namespace :survey do
       resources :responses, only: [:show]
@@ -55,12 +56,16 @@ Rails.application.routes.draw do
             resource :contact_merge, only: [:create]
           end
           resource :bulk_actions, only: [:create]
+          resource :branding, only: [:show, :update]
           resource :onboarding, only: [:update] do
             get :help_center_generation
           end
           resources :agents, only: [:index, :create, :update, :destroy] do
             post :bulk_create, on: :collection
           end
+          # Permissões do atendente (abas, conversas/negócios que vê,
+          # excluir negócio, caixas): só administradora.
+          resources :agent_permissions, only: [:index, :update]
           namespace :captain do
             resource :preferences, only: [:show, :update]
             resources :assistants do
@@ -166,6 +171,7 @@ Rails.application.routes.draw do
               get :import_template
               post :import
               get :ltv
+              get :metrics
             end
             member do
               post :mark_as_won
@@ -179,6 +185,13 @@ Rails.application.routes.draw do
           end
           resources :products, only: [:index, :show, :create, :update, :destroy]
           resources :scheduled_messages, only: [:index, :create, :update, :destroy]
+          # Backup da conta + planilha de conversas (só administrador)
+          resource :account_backup, only: [:show, :update] do
+            post :generate
+            post :export_conversations
+            post :preview_restore
+            post :restore
+          end
           resources :whatsapp_stickers, only: [:index, :create, :destroy] do
             delete :bulk_destroy, on: :collection
           end

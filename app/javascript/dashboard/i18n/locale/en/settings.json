@@ -278,8 +278,18 @@
     },
     "BRAND": {
       "LABEL": "Primary color",
-      "ORIGINAL": "Original blue",
+      "CHATWOOT": "Chatwoot",
       "CUSTOM": "Custom"
+    },
+    "BRANDING": {
+      "LABEL": "Installation logo and favicon",
+      "HINT": "Applies to everyone: home screen, login and browser tab. Only administrators can see and save this.",
+      "LOGO_LIGHT": "Logo (light theme)",
+      "LOGO_DARK": "Logo (dark theme)",
+      "FAVICON": "Favicon (browser tab icon)",
+      "LINK_PLACEHOLDER": "Paste an image link or upload a file",
+      "UPLOAD": "Upload image",
+      "INSTALLATION_COLOR": "Installation default color (login and home screen)"
     },
     "CUSTOM_COLOR": "Your color",
     "LIGHT_COLOR": "Light theme color",
@@ -397,6 +407,7 @@
     "CAPTAIN_SETTINGS": "Settings",
     "HOME": "Home",
     "AGENTS": "Agents",
+    "AGENT_PERMISSIONS": "Agent permissions",
     "AGENT_BOTS": "Bots",
     "AUDIT_LOGS": "Audit Logs",
     "INBOXES": "Inboxes",
@@ -404,6 +415,7 @@
     "CANNED_RESPONSES": "Canned Responses",
     "INTEGRATIONS": "Integrations",
     "DATA": "Data",
+    "BACKUP": "Backup and spreadsheets",
     "PROFILE_SETTINGS": "Profile Settings",
     "ACCOUNT_SETTINGS": "Account Settings",
     "APPLICATIONS": "Applications",

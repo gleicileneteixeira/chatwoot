@@ -71,6 +71,26 @@ const formatContextWindow = value => {
   return `${value}`;
 };
 
+// Aplica a credencial devolvida pela ação na lista local, sem recarregar
+// tudo (recarregar ligava o loading da tela inteira e piscava).
+const upsertCredential = credential => {
+  const { discovery, ...rest } = credential;
+  const index = credentials.value.findIndex(c => c.id === rest.id);
+  if (index === -1) {
+    credentials.value = [...credentials.value, rest];
+  } else {
+    credentials.value = credentials.value.map((c, i) =>
+      i === index ? { ...c, ...rest } : c
+    );
+  }
+};
+
+const patchCredential = (id, changes) => {
+  credentials.value = credentials.value.map(c =>
+    c.id === id ? { ...c, ...changes } : c
+  );
+};
+
 const loadCredentials = async () => {
   isLoading.value = true;
   try {
@@ -138,7 +158,7 @@ const saveCredential = async () => {
       );
     }
     showForm.value = false;
-    await loadCredentials();
+    upsertCredential(data);
   } catch (error) {
     if (error?.response?.status === 422) {
       useAlert(t('AI_HUB.KEY_INVALID'));
@@ -170,7 +190,10 @@ const testConnection = async credential => {
     } else {
       useAlert(t('AI_HUB.TEST_ERROR'));
     }
-    await loadCredentials();
+    patchCredential(credential.id, {
+      status: data.status,
+      ...(data.status === 'ok' ? { last_error: null } : {}),
+    });
   } catch {
     useAlert(t('AI_HUB.TEST_ERROR'));
   } finally {
@@ -185,7 +208,12 @@ const discoverModels = async credential => {
     useAlert(
       t('AI_HUB.DISCOVERED', { discovered: data.discovered, free: data.free })
     );
-    await loadCredentials();
+    patchCredential(credential.id, {
+      status: data.status,
+      models_count: data.discovered,
+      free_models_count: data.free,
+      ...(data.status === 'ok' ? { last_error: null } : {}),
+    });
     if (expandedId.value === credential.id) {
       await loadModels(credential);
     }
@@ -241,9 +269,10 @@ const confirmDelete = credential => {
 const deleteCredential = async () => {
   if (!credentialToDelete.value) return;
   try {
-    await AiHubAPI.delete(credentialToDelete.value.id);
+    const deletedId = credentialToDelete.value.id;
+    await AiHubAPI.delete(deletedId);
     useAlert(t('AI_HUB.DELETED'));
-    await loadCredentials();
+    credentials.value = credentials.value.filter(c => c.id !== deletedId);
   } catch {
     useAlert(t('AI_HUB.TEST_ERROR'));
   } finally {
@@ -388,13 +417,13 @@ onMounted(loadCredentials);
           class="rounded-lg border border-n-weak p-4"
         >
           <div class="flex flex-wrap items-center gap-2">
-            <span class="font-medium text-n-slate-12">
+            <span class="min-w-0 break-all font-medium text-n-slate-12">
               {{ credential.label || providerLabel(credential.provider) }}
             </span>
             <span class="text-sm text-n-slate-10">
               {{ providerLabel(credential.provider) }}
             </span>
-            <span class="text-sm text-n-slate-10 font-mono">
+            <span class="min-w-0 break-all text-sm text-n-slate-10 font-mono">
               {{ credential.masked_key }}
             </span>
             <span
@@ -417,7 +446,7 @@ onMounted(loadCredentials);
               <Switch v-model="credential.enabled" @change="toggleCredential(credential)" />
             </div>
           </div>
-          <div v-if="credential.last_error" class="mt-2 text-xs text-n-ruby-11">
+          <div v-if="credential.last_error" class="mt-2 break-all text-xs text-n-ruby-11">
             {{ credential.last_error }}
           </div>
           <div class="mt-3 flex flex-wrap gap-2">
@@ -477,7 +506,7 @@ onMounted(loadCredentials);
                 :key="model.id"
                 class="flex flex-wrap items-center gap-2 py-2"
               >
-                <span class="text-sm font-medium text-n-slate-12">
+                <span class="min-w-0 break-all text-sm font-medium text-n-slate-12">
                   {{ model.display_name || model.model_id }}
                 </span>
                 <span
@@ -504,7 +533,7 @@ onMounted(loadCredentials);
                 </span>
                 <span
                   v-if="model.stat.last_error"
-                  class="text-xs text-n-ruby-11"
+                  class="min-w-0 break-all text-xs text-n-ruby-11"
                 >
                   {{ $t('AI_HUB.LAST_ERROR') }}: {{ model.stat.last_error }}
                 </span>

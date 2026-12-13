@@ -5,6 +5,12 @@ import {
 } from './permissionsHelper';
 
 import {
+  isTabAllowed,
+  tabForRoute,
+  firstAllowedTabPath,
+} from './agentPermissions';
+
+import {
   ROLES,
   CONVERSATION_PERMISSIONS,
   CONTACT_PERMISSIONS,
@@ -47,6 +53,13 @@ const validateActiveAccountRoutes = (to, user) => {
   }
 
   const userPermissions = getUserPermissions(user, to.params.accountId);
+
+  // Permissões do atendente: aba desmarcada some do menu e a rota fica
+  // bloqueada, mandando para a primeira aba liberada.
+  const tab = tabForRoute(to);
+  if (tab && !isTabAllowed(user, to.params.accountId, tab)) {
+    return firstAllowedTabPath(user, to.params.accountId, userPermissions);
+  }
 
   const isAccessible = routeIsAccessibleFor(to, userPermissions);
   // If the route is not accessible for the user, return to dashboard screen

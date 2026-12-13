@@ -8,7 +8,10 @@ class ConversationPolicy < ApplicationPolicy
   end
 
   def show?
-    administrator? || agent_bot? || agent_can_view_conversation? || participant_access?
+    return true if administrator? || agent_bot?
+    return false unless agent_can_view_conversation? || participant_access?
+
+    conversation_visibility_allows?
   end
 
   private
@@ -33,6 +36,19 @@ class ConversationPolicy < ApplicationPolicy
     return false if record.team_id.blank?
 
     user.teams.where(account_id: account&.id).exists?(id: record.team_id)
+  end
+
+  # Permissões do atendente: abrir a conversa direto pelo link segue a
+  # mesma regra da lista (só as dele, ou as dele + não atribuídas).
+  def conversation_visibility_allows?
+    case account_user&.conversation_visibility
+    when 'mine'
+      assigned_to_user?
+    when 'mine_and_unassigned'
+      assigned_to_user? || record.assignee_id.nil?
+    else
+      true
+    end
   end
 
   def assigned_to_user?

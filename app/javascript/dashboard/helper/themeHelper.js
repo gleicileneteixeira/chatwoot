@@ -1,24 +1,68 @@
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 
-export const DEFAULT_THEME_SETTINGS = Object.freeze({
-  appearance_mode: 'auto',
-  brand_theme: 'viper',
-  custom_brand_color: '#6F3935',
-  custom_brand_color_dark: '#895D59',
-  custom_brand_color_dark_enabled: false,
-  brand_intensity: 'balanced',
-  recent_brand_colors: [],
-});
-
 export const BRAND_THEME_PRESETS = Object.freeze({
   viper: { light: '#6F3935', dark: '#895D59' },
-  original: { light: '#1F6FEB', dark: '#2F6FCE' },
+  chatwoot: { light: '#1F6FEB', dark: '#2F6FCE' },
   glow: { light: '#7C3AED', dark: '#6D28D9' },
 });
 
+// A mode is a color + logo package. Viper and Chatwoot carry their own
+// logos; Glow and Custom keep the installation logo (LOGO/LOGO_DARK/
+// LOGO_THUMBNAIL from the branding config).
+export const BRAND_THEME_LOGOS = Object.freeze({
+  viper: {
+    logo: '/brand-assets/logo.svg',
+    logoDark: '/brand-assets/logo_dark.svg',
+    logoThumbnail: '/brand-assets/logo_thumbnail.svg',
+  },
+  chatwoot: {
+    logo: '/brand-assets/logo_chatwoot.svg',
+    logoDark: '/brand-assets/logo_dark_chatwoot.svg',
+    logoThumbnail: '/brand-assets/logo_thumbnail_chatwoot.svg',
+  },
+});
+
+const installationConfig = () =>
+  typeof window !== 'undefined' ? window.globalConfig || {} : {};
+
+// Default mode for a user who never saved a preference: the installation
+// decides. Viper installations stay Viper; a configured BRAND_COLOR that
+// matches no preset becomes the custom color; anything else is Chatwoot.
+export const getDefaultThemeSettings = () => {
+  const { INSTALLATION_NAME: name, BRAND_COLOR: brandColor } =
+    installationConfig();
+  const configured =
+    typeof brandColor === 'string' && /^#[0-9a-f]{6}$/i.test(brandColor.trim())
+      ? brandColor.trim().toUpperCase()
+      : null;
+  const preset = Object.entries(BRAND_THEME_PRESETS).find(
+    ([, colors]) => colors.light === configured
+  )?.[0];
+  const brandTheme =
+    preset ||
+    (configured ? 'custom' : name === 'ViperChat' ? 'viper' : 'chatwoot');
+  const customColor =
+    configured || BRAND_THEME_PRESETS[brandTheme]?.light || '#1F6FEB';
+
+  return Object.freeze({
+    appearance_mode: 'auto',
+    brand_theme: brandTheme,
+    custom_brand_color: customColor,
+    custom_brand_color_dark:
+      BRAND_THEME_PRESETS[brandTheme]?.dark || customColor,
+    custom_brand_color_dark_enabled: false,
+    brand_intensity: 'balanced',
+    recent_brand_colors: [],
+  });
+};
+
+export const DEFAULT_THEME_SETTINGS = getDefaultThemeSettings();
+
 const APPEARANCE_MODES = new Set(['auto', 'light', 'dark']);
-const BRAND_THEMES = new Set(['viper', 'original', 'glow', 'custom']);
+const BRAND_THEMES = new Set(['viper', 'chatwoot', 'glow', 'custom']);
+// Saved preferences from before the rename used 'original' for Chatwoot.
+const LEGACY_BRAND_THEMES = { original: 'chatwoot' };
 const BRAND_INTENSITIES = new Set(['soft', 'balanced', 'vibrant']);
 const WOOT_STEPS = [25, 50, 75, 100, 200, 300, 400, 500, 600, 700, 800, 900];
 const THEME_COLOR_VARIABLES = [
@@ -170,26 +214,28 @@ export const normalizeThemeSettings = (uiSettings = {}) => {
   const cachedAppearance = LocalStorage.get(LOCAL_STORAGE_KEYS.COLOR_SCHEME);
   const fallbackAppearance = APPEARANCE_MODES.has(cachedAppearance)
     ? cachedAppearance
-    : DEFAULT_THEME_SETTINGS.appearance_mode;
+    : getDefaultThemeSettings().appearance_mode;
   const appearanceMode = APPEARANCE_MODES.has(uiSettings.appearance_mode)
     ? uiSettings.appearance_mode
     : fallbackAppearance;
-  const brandTheme = BRAND_THEMES.has(uiSettings.brand_theme)
-    ? uiSettings.brand_theme
-    : DEFAULT_THEME_SETTINGS.brand_theme;
+  const requestedTheme =
+    LEGACY_BRAND_THEMES[uiSettings.brand_theme] || uiSettings.brand_theme;
+  const brandTheme = BRAND_THEMES.has(requestedTheme)
+    ? requestedTheme
+    : getDefaultThemeSettings().brand_theme;
   const brandIntensity = BRAND_INTENSITIES.has(uiSettings.brand_intensity)
     ? uiSettings.brand_intensity
-    : DEFAULT_THEME_SETTINGS.brand_intensity;
+    : getDefaultThemeSettings().brand_intensity;
 
   return {
     appearance_mode: appearanceMode,
     brand_theme: brandTheme,
     custom_brand_color:
       normalizeHexColor(uiSettings.custom_brand_color) ||
-      DEFAULT_THEME_SETTINGS.custom_brand_color,
+      getDefaultThemeSettings().custom_brand_color,
     custom_brand_color_dark:
       normalizeHexColor(uiSettings.custom_brand_color_dark) ||
-      DEFAULT_THEME_SETTINGS.custom_brand_color_dark,
+      getDefaultThemeSettings().custom_brand_color_dark,
     custom_brand_color_dark_enabled:
       uiSettings.custom_brand_color_dark_enabled === true,
     brand_intensity: brandIntensity,
@@ -210,6 +256,17 @@ export const resolveBrandColor = (settings, isDark = false) => {
       : normalized.custom_brand_color;
   }
   return BRAND_THEME_PRESETS[normalized.brand_theme][isDark ? 'dark' : 'light'];
+};
+
+// Logo for the user's chosen mode; Glow/Custom (and any unknown mode)
+// fall back to the installation logo from the branding config.
+export const resolveBrandLogo = (settings, globalConfig = {}, variant = 'logoThumbnail') => {
+  const { brand_theme: brandTheme } = normalizeThemeSettings(settings);
+  return (
+    BRAND_THEME_LOGOS[brandTheme]?.[variant] ||
+    globalConfig[variant] ||
+    BRAND_THEME_LOGOS.chatwoot[variant]
+  );
 };
 
 export const applyBrandTheme = (settings = {}, isDark = false) => {

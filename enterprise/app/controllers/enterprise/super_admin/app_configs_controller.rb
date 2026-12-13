@@ -30,6 +30,8 @@ module Enterprise::SuperAdmin::AppConfigsController
       TERMS_URL
       PRIVACY_URL
       DISPLAY_MANIFEST
+      BRAND_COLOR
+      FAVICON
       CONVERSATION_STYLE_CSS
     ]
   end

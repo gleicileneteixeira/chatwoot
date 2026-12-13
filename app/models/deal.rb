@@ -41,6 +41,9 @@ class Deal < ApplicationRecord
   has_many :deal_products, dependent: :destroy
   has_many :products, through: :deal_products
 
+  # Restauração de backup cria o negócio sem disparar automação/mensagem.
+  attr_accessor :skip_automations
+
   enum status: { open: 0, won: 1, lost: 2 }
   enum priority_level: { none: 0, low: 1, medium: 2, high: 3 }, _prefix: true
 
@@ -114,8 +117,10 @@ class Deal < ApplicationRecord
 
   # LTV por contato: soma dos valores dos negócios ganhos. Os 20 maiores,
   # com quantos negócios ganhos cada um tem.
-  def self.lifetime_value_by_contact(account, limit: 20)
-    won.where(account: account)
+  def self.lifetime_value_by_contact(account, limit: 20, assignee_id: nil)
+    scope = won.where(account: account)
+    scope = scope.where(assignee_id: assignee_id) if assignee_id
+    scope
        .joins(:contact)
        .group('contacts.id', 'contacts.name')
        .order(Arel.sql('SUM(deals.amount_in_cents) DESC'))
@@ -188,6 +193,8 @@ class Deal < ApplicationRecord
   # A automação nunca pode quebrar a movimentação: o sender engole os erros
   # e retorna false, então aqui só disparamos.
   def trigger_stage_automation
+    return if skip_automations
+
     Kanban::StageAutomationSender.new(self).send_move_message
   end
 
@@ -196,7 +203,7 @@ class Deal < ApplicationRecord
   # status, estes callbacks disparam de novo, mas o runner não reavalia
   # as regras dentro da mesma execução.
   def trigger_pipeline_automations_on_create
-    return if Kanban::PipelineAutomationRunner.running?
+    return if skip_automations || Kanban::PipelineAutomationRunner.running?
 
     Kanban::PipelineAutomationRunner.new(deal: self, trigger: 'deal_created').perform
     Kanban::LeadScorer.new(self).recalculate!
@@ -205,7 +212,7 @@ class Deal < ApplicationRecord
   end
 
   def trigger_pipeline_automations_on_update
-    return if Kanban::PipelineAutomationRunner.running?
+    return if skip_automations || Kanban::PipelineAutomationRunner.running?
 
     if saved_change_to_stage_id?
       Kanban::PipelineAutomationRunner.new(
@@ -259,7 +266,11 @@ class Deal < ApplicationRecord
       account: account,
       contact: contact,
       kind: kind,
-      title: title
+      title: title,
+      # Ids das etapas em JSON para os relatórios contarem entradas por
+      # etapa com fidelidade daqui para frente; o título continua sendo
+      # o texto que a gaveta mostra. O histórico antigo só tem o título.
+      content: { from_stage_id: from_stage_id, to_stage_id: stage_id, status: status }.to_json
     )
   end
 end

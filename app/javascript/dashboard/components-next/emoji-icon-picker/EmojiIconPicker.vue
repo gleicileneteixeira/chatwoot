@@ -145,7 +145,7 @@ const selectEmoji = emoji => {
 <template>
   <div
     role="dialog"
-    class="absolute z-20 flex flex-col overflow-hidden shadow-xl w-[22rem] bg-n-surface-2 backdrop-blur-[100px] rounded-2xl outline outline-1 outline-n-weak dark:outline-n-strong/50"
+    class="absolute z-20 flex flex-col overflow-hidden shadow-xl w-[min(22rem,calc(100vw-4rem))] bg-n-surface-2 backdrop-blur-[100px] rounded-2xl outline outline-1 outline-n-weak dark:outline-n-strong/50"
   >
     <div v-if="showHeader" class="flex items-center justify-between gap-2 p-2">
       <div v-if="showTabs" class="flex gap-0.5 p-0.5 rounded-lg bg-n-alpha-1">
@@ -223,7 +223,7 @@ const selectEmoji = emoji => {
       </div>
       <div
         v-if="filteredIcons.length"
-        class="grid grid-cols-10 h-52 gap-0.5 overflow-y-auto no-scrollbar content-start px-2 pb-2"
+        class="grid grid-cols-8 sm:grid-cols-10 h-52 gap-0.5 overflow-y-auto no-scrollbar content-start px-2 pb-2"
       >
         <button
           v-for="icon in filteredIcons"
@@ -282,7 +282,7 @@ const selectEmoji = emoji => {
           >
             {{ section.name }}
           </h5>
-          <div class="grid grid-cols-10 gap-0.5">
+          <div class="grid grid-cols-8 sm:grid-cols-10 gap-0.5">
             <button
               v-for="emoji in section.emojis"
               :key="`${section.name}-${emoji.slug}`"

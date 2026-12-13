@@ -23,10 +23,16 @@ class UpdateLastSeenJob < ApplicationJob
   def agent_viewed(conversation, user)
     return unless conversation.open?
 
-    key = "conversation:last_seen:#{conversation.id}:#{user.id}"
-    return if ::Redis::Alfred.get(key)
+    # Só registra quando quem visualizou é diferente da última pessoa
+    # registrada: a mesma pessoa abrindo várias vezes seguidas gera um
+    # registro só; outra pessoa no meio faz o próximo registro valer.
+    last_viewed = conversation.messages
+                              .where(message_type: :activity)
+                              .where('content LIKE ?', 'Conversa visualizada por %')
+                              .order(created_at: :desc, id: :desc)
+                              .first
+    return if last_viewed&.sender_type == 'User' && last_viewed.sender_id == user.id
 
-    ::Redis::Alfred.setex(key, true, 1.hour)
     params = {
       message_type: :activity,
       content_type: :text,

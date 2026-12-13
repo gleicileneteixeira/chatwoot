@@ -91,3 +91,9 @@ check_uno_premium_features_job:
   cron: '0 2 * * *'
   class: 'Internal::CheckUnoPremiumFeaturesJob'
   queue: scheduled_jobs
+
+# executed hourly: gera o backup das contas com agendamento ligado
+account_backup_schedule_job:
+  cron: '15 * * * *'
+  class: 'AccountBackup::ScheduleJob'
+  queue: scheduled_jobs

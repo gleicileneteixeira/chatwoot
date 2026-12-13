@@ -6,6 +6,8 @@ class DashboardController < ActionController::Base
     LOGO
     LOGO_DARK
     LOGO_THUMBNAIL
+    BRAND_COLOR
+    FAVICON
     INSTALLATION_NAME
     WIDGET_BRAND_URL
     TERMS_URL
@@ -46,7 +48,7 @@ class DashboardController < ActionController::Base
 
   def set_global_config
     @global_config = GlobalConfig.get(
-      'LOGO', 'LOGO_DARK', 'LOGO_THUMBNAIL',
+      'LOGO', 'LOGO_DARK', 'LOGO_THUMBNAIL', 'BRAND_COLOR', 'FAVICON',
       'INSTALLATION_NAME',
       'WIDGET_BRAND_URL', 'TERMS_URL',
       'BRAND_URL', 'BRAND_NAME',

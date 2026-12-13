@@ -60,6 +60,31 @@ const stages = computed(() =>
 const dealsByStage = stageId =>
   store.getters['kanban/getDealsByStage'](stageId);
 
+// Totais do cabeçalho da coluna calculados dos negócios já carregados:
+// a resposta de cada ação já atualiza o negócio na tela, então não
+// precisa recarregar funis/quadro só para refrescar número.
+const stageTotals = computed(() => {
+  const totals = {};
+  stages.value.forEach(stage => {
+    const deals = dealsByStage(stage.id);
+    totals[stage.id] = {
+      total: deals.length,
+      amountInCents: deals.reduce(
+        (sum, deal) => sum + (deal.amount_in_cents || 0),
+        0
+      ),
+    };
+  });
+  return totals;
+});
+
+// Remontar o quadro ressincroniza os cards com a store depois de um
+// erro de arraste, sem pedir o quadro inteiro ao servidor.
+const boardKey = ref(0);
+const resyncBoard = () => {
+  boardKey.value += 1;
+};
+
 // Visão em lista: todos os negócios do funil, na ordem das etapas, com
 // filtro de status feito na tela (o quadro já carrega o funil inteiro).
 const view = ref('kanban');
@@ -435,16 +460,13 @@ const openDealAtTasks = deal => {
   showDealDrawer.value = true;
 };
 
-const onDealSaved = async () => {
+// Salvar já atualiza o negócio na tela pela resposta da ação; fechar
+// o modal/gaveta não recarrega nada.
+const onDealSaved = () => {
   showDealModal.value = false;
-  await store.dispatch('kanban/getPipelines');
-  await loadBoard(selectedPipelineId.value);
 };
 
-const onDrawerSaved = async () => {
-  await store.dispatch('kanban/getPipelines');
-  await loadBoard(selectedPipelineId.value);
-};
+const onDrawerSaved = () => {};
 
 const onDrawerClose = () => {
   showDealDrawer.value = false;
@@ -452,38 +474,38 @@ const onDrawerClose = () => {
   drawerInitialSection.value = null;
 };
 
-const onPipelineSaved = async pipeline => {
+const onPipelineSaved = pipeline => {
   showPipelineModal.value = false;
-  await store.dispatch('kanban/getPipelines');
-  await loadBoard(pipeline.id);
+  // Funil novo nasce vazio: seleciona ele e limpa os negócios na tela,
+  // sem buscar nada. (Antes o quadro do funil antigo esvaziava sem
+  // trocar a seleção.)
+  selectedPipelineId.value = pipeline.id;
+  store.commit('SET_KANBAN_DEALS', []);
 };
 
 const onPipelineDeleted = async () => {
   showSettingsModal.value = false;
-  const loaded = await store.dispatch('kanban/getPipelines');
-  const firstPipeline = loaded[0];
+  const firstPipeline = pipelines.value[0];
   selectedPipelineId.value = firstPipeline ? firstPipeline.id : null;
+  // Negócios do funil que sobrou não estão na tela: busca só o quadro.
   await loadBoard(selectedPipelineId.value);
 };
 
 const onMoveDeal = async ({ id, stageId, position }) => {
   try {
     await store.dispatch('kanban/moveDeal', { id, stageId, position });
-    await store.dispatch('kanban/getPipelines');
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
-    await loadBoard(selectedPipelineId.value);
+    resyncBoard();
   }
 };
 
 const onMarkAsWon = async dealId => {
   try {
     await store.dispatch('kanban/markDealAsWon', dealId);
-    await store.dispatch('kanban/getPipelines');
-    await loadBoard(selectedPipelineId.value);
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
-    await loadBoard(selectedPipelineId.value);
+    resyncBoard();
   }
 };
 
@@ -501,11 +523,9 @@ const onConfirmDialog = async () => {
   try {
     await action();
     confirmDialogRef.value?.close?.();
-    await store.dispatch('kanban/getPipelines');
-    await loadBoard(selectedPipelineId.value);
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
-    await loadBoard(selectedPipelineId.value);
+    resyncBoard();
   }
 };
 
@@ -548,7 +568,6 @@ const onToggleStageAutomation = async stage => {
         move_enabled: !stage.stage_automation?.move_enabled,
       },
     });
-    await store.dispatch('kanban/getPipelines');
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   }
@@ -559,10 +578,9 @@ const openStageAutomation = stage => {
   showStageAutomationModal.value = true;
 };
 
-const onStageAutomationSaved = async () => {
+const onStageAutomationSaved = () => {
   showStageAutomationModal.value = false;
   automationStage.value = null;
-  await store.dispatch('kanban/getPipelines');
 };
 
 const openStageBulkMessage = stage => {
@@ -600,9 +618,12 @@ const onExport = async () => {
   }
 };
 
-const onDealsImported = async () => {
-  await store.dispatch('kanban/getPipelines');
-  await loadBoard(selectedPipelineId.value);
+const onDealsImported = async importedPipelineId => {
+  // Entraram negócios novos desconhecidos: recarrega só o quadro, e
+  // só se a importação foi para o funil que está na tela.
+  if (Number(importedPipelineId) === selectedPipelineId.value) {
+    await loadBoard(selectedPipelineId.value);
+  }
 };
 </script>
 
@@ -611,11 +632,11 @@ const onDealsImported = async () => {
     <!-- Barra única e compacta, estilo Krayin/Concord: funil, visão,
       busca, um botão Filtro e Novo negócio. Todo o resto foi para dentro
       do painel do Filtro ou do menu "..." — nada foi removido. -->
-    <div class="flex shrink-0 items-center gap-2 overflow-x-auto">
+    <div class="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap sm:overflow-x-auto">
       <select
         v-if="pipelines.length > 0"
         v-model="selectedPipelineId"
-        class="w-44 shrink-0 rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        class="w-36 shrink-0 rounded-lg border border-slate-300 px-2 py-2 text-sm sm:w-44 bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
         @change="loadBoard(selectedPipelineId)"
       >
         <option
@@ -657,7 +678,7 @@ const onDealsImported = async () => {
       </div>
       <div
         v-if="view !== 'reports' && selectedPipelineId"
-        class="relative min-w-40 max-w-xs flex-1 shrink-0"
+        class="relative min-w-36 max-w-xs flex-1"
       >
         <span
           class="i-lucide-search pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
@@ -686,7 +707,7 @@ const onDealsImported = async () => {
           </button>
         </template>
         <template #content="{ hide }">
-          <div class="flex w-80 flex-col gap-3 p-4">
+          <div class="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3 p-4">
             <p class="text-sm font-semibold text-slate-900 dark:text-white">
               {{ t('KANBAN.FILTER') }}
             </p>
@@ -828,7 +849,7 @@ const onDealsImported = async () => {
           </button>
         </template>
         <template #content="{ hide }">
-          <div class="flex w-64 flex-col gap-0.5 p-2">
+          <div class="flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-0.5 p-2">
             <button
               v-if="selectedPipelineId"
               type="button"
@@ -905,8 +926,13 @@ const onDealsImported = async () => {
         {{ t('KANBAN.NEW_DEAL') }}
       </button>
     </div>
+    <!-- Spinner de tela cheia só na primeira carga; depois o quadro
+      continua visível enquanto os dados trocam (sem piscada). -->
     <div
-      v-if="uiFlags.isFetching || uiFlags.isFetchingBoard"
+      v-if="
+        (uiFlags.isFetching || uiFlags.isFetchingBoard) &&
+        pipelines.length === 0
+      "
       class="flex flex-1 items-center justify-center"
     >
       <Spinner />
@@ -940,10 +966,13 @@ const onDealsImported = async () => {
       v-else-if="view === 'reports'"
       :deals="allDeals"
       :stages="stages"
+      :pipeline-id="selectedPipelineId"
     />
     <KanbanBoard
       v-else
+      :key="boardKey"
       :stages="stages"
+      :stage-totals="stageTotals"
       :deals-by-stage="filteredDealsByStage"
       :card-display="cardDisplay"
       :custom-field-definitions="customFieldDefinitions"

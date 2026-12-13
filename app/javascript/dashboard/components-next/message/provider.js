@@ -1,4 +1,4 @@
-import { inject, provide, computed } from 'vue';
+import { inject, provide, computed, unref } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import { ATTACHMENT_TYPES } from './constants';
@@ -139,7 +139,11 @@ export function useMessageContext() {
   };
 
   const filteredCurrentChatAttachments = computed(() => {
-    const attachments = currentChatAttachments.value
+    // Fora da tela de conversas (Leads), quem monta a lista passa os
+    // anexos da conversa dela; sem isso, a galeria abriria os anexos
+    // da conversa selecionada na store, que pode ser de outro cliente.
+    const sourceAttachments = unref(context.galleryAttachments);
+    const attachments = (sourceAttachments ?? currentChatAttachments.value)
       .map(attachment => {
         if (!attachment) return null;
         const {

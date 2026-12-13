@@ -21,6 +21,7 @@ import ChannelLeaf from './ChannelLeaf.vue';
 import ChannelIcon from 'next/icon/ChannelIcon.vue';
 import SidebarAccountSwitcher from './SidebarAccountSwitcher.vue';
 import ComposeConversation from 'dashboard/components-next/NewConversation/ComposeConversation.vue';
+import { isTabAllowed } from 'dashboard/helper/agentPermissions';
 import {
   SIDEBAR_SORT_SECTIONS,
   getSidebarSortOptions,
@@ -366,6 +367,20 @@ const newReportRoutes = () => [
 ];
 
 const reportRoutes = computed(() => newReportRoutes());
+
+const currentUser = useMapGetter('getCurrentUser');
+const currentRole = useMapGetter('getCurrentRole');
+
+// Permissões do atendente: aba desmarcada some do menu lateral.
+const MENU_ITEM_TABS = {
+  Leads: 'leads',
+  Conversation: 'conversations',
+  Contacts: 'contacts',
+  Kanban: 'kanban',
+  Schedules: 'schedules',
+  Reports: 'reports',
+  Settings: 'settings',
+};
 
 const menuItems = computed(() => {
   return [
@@ -715,6 +730,16 @@ const menuItems = computed(() => {
           icon: 'i-lucide-square-user',
           to: accountScopedRoute('agent_list'),
         },
+        ...(currentRole.value === 'administrator'
+          ? [
+              {
+                name: 'Settings Agent Permissions',
+                label: t('SIDEBAR.AGENT_PERMISSIONS'),
+                icon: 'i-lucide-shield-check',
+                to: accountScopedRoute('agent_permissions_list'),
+              },
+            ]
+          : []),
         {
           name: 'Settings Teams',
           label: t('SIDEBAR.TEAMS'),
@@ -823,6 +848,12 @@ const menuItems = computed(() => {
             ]
           : []),
         {
+          name: 'Settings Backup',
+          label: t('SIDEBAR.BACKUP'),
+          icon: 'i-lucide-archive-restore',
+          to: accountScopedRoute('settings_account_backup'),
+        },
+        {
           name: 'Settings Audit Logs',
           label: t('SIDEBAR.AUDIT_LOGS'),
           icon: 'i-lucide-briefcase',
@@ -860,7 +891,9 @@ const menuItems = computed(() => {
         },
       ],
     },
-  ];
+  ].filter(item =>
+    isTabAllowed(currentUser.value, accountId.value, MENU_ITEM_TABS[item.name])
+  );
 });
 </script>
 

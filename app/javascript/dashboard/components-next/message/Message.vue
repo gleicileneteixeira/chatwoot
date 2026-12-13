@@ -145,6 +145,10 @@ const props = defineProps({
   sourceId: { type: String, default: '' }, // eslint-disable-line vue/no-unused-properties
   isForwardSelectionActive: { type: Boolean, default: false },
   isForwardSelected: { type: Boolean, default: false },
+  // Anexos da galeria quando a lista não é a da conversa selecionada
+  // (tela suspensa do Leads); null = anexos da conversa selecionada.
+  galleryAttachments: { type: Array, default: null },
+  enableForward: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['retry', 'toggle-forward-selection']);
@@ -503,6 +507,7 @@ const contextMenuEnabledOptions = computed(() => {
   return {
     copy: hasText,
     forward:
+      props.enableForward &&
       (hasText || hasAttachments) &&
       !isFailedOrProcessing &&
       !isMessageDeleted.value,

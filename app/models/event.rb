@@ -69,6 +69,12 @@ class Event < ApplicationRecord
       .where.not(scheduled_at: nil)
       .where('scheduled_at <= ?', Time.current)
   }
+  # Tarefas de lembrete vencidas e ainda não avisadas — o job de aviso marca
+  # reminded_at ao enviar. A janela de 24h é a trava anti-despejo do job.
+  scope :due_reminder_tasks, -> {
+    where(kind: 'activity', schedule_type: 'reminder', done_at: nil, reminded_at: nil)
+      .where(scheduled_at: 24.hours.ago..Time.current)
+  }
 
   def done?
     done_at.present?

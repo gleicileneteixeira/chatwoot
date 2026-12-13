@@ -13,6 +13,12 @@
       "CLOSE": "Fechar aviso de notificações",
       "BLOCKED": "As notificações estão bloqueadas no navegador. Libere a permissão nas configurações deste site."
     },
+    "INSTALL_APP": {
+      "TITLE": "Instale o aplicativo neste aparelho para receber as notificações de mensagens.",
+      "INSTALL": "Instalar aplicativo",
+      "IOS_INSTRUCTIONS": "No iPhone: toque em Compartilhar e depois em \"Adicionar à Tela de Início\".",
+      "CLOSE": "Fechar sugestão de instalação"
+    },
     "TAB_HEADING": "Conversas",
     "MENTION_HEADING": "Menções",
     "UNATTENDED_HEADING": "Não Respondidas",

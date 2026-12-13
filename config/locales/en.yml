@@ -591,6 +591,8 @@ en:
       Transcript:
       %{format_messages}
   deals:
+    task_reminder:
+      title: 'Task due'
     history:
       stage_change: 'Moved to %{stage}'
       stage_change_from_to: 'Moved from %{from} to %{to}'

@@ -123,5 +123,45 @@
         }
       }
     }
+  },
+  "AGENT_PERMISSIONS": {
+    "HEADER": "Agent permissions",
+    "DESCRIPTION": "For each agent, choose which tabs they see, which inboxes they can access, and which conversations and deals show up for them. If you change nothing, everything stays allowed as it is today. Administrators always have full access.",
+    "LOADING": "Loading agents",
+    "EMPTY": "No agents in this account",
+    "ADMIN_FULL_ACCESS": "Administrator — full access, no restriction",
+    "TABS_TITLE": "Tabs they see",
+    "TABS": {
+      "LEADS": "Leads",
+      "CONVERSATIONS": "Conversations",
+      "GROUPS": "Groups",
+      "CONTACTS": "Contacts",
+      "KANBAN": "Sales Kanban",
+      "SCHEDULES": "Schedules",
+      "REPORTS": "Reports",
+      "SETTINGS": "Settings"
+    },
+    "GROUPS_HINT": "Groups lives inside the Conversations screen: without the Conversations tab, the Groups tab does not show.",
+    "INBOXES_TITLE": "Inboxes they can access",
+    "INBOXES_HINT": "This is the same inbox membership access that already exists: unchecking here removes the agent from that inbox.",
+    "INBOXES_EMPTY": "No inboxes in this account",
+    "CONVERSATIONS_TITLE": "Conversations they see",
+    "CONVERSATION_VISIBILITY": {
+      "ALL": "All",
+      "MINE": "Only assigned to me",
+      "MINE_AND_UNASSIGNED": "Assigned to me + unassigned"
+    },
+    "DEALS_TITLE": "Deals they see",
+    "DEAL_VISIBILITY": {
+      "ALL": "All",
+      "MINE": "Only mine"
+    },
+    "CAN_DELETE_DEALS": "Can delete deals",
+    "SAVE": "Save permissions",
+    "API": {
+      "SUCCESS": "Permissions saved",
+      "ERROR": "Could not save permissions",
+      "NO_TAB": "Leave at least one tab checked"
+    }
   }
 }

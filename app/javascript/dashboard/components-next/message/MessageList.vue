@@ -47,6 +47,25 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  // Fora da tela de conversas (tela suspensa do Leads) a conversa
+  // selecionada na store pode ser outra; estas props dizem de qual
+  // conversa a lista é. Sem elas, comportamento atual intacto.
+  conversationId: {
+    type: Number,
+    default: null,
+  },
+  isGroupConversation: {
+    type: Boolean,
+    default: null,
+  },
+  galleryAttachments: {
+    type: Array,
+    default: null,
+  },
+  enableForward: {
+    type: Boolean,
+    default: true,
+  },
 });
 
 const emit = defineEmits(['retry', 'toggleForwardSelection']);
@@ -156,8 +175,13 @@ const getInReplyToMessage = parentMessage => {
     msg => String(msg.id) === replyMessageKey
   );
 
-  // Then try store messages
-  if (!replyMessage && currentChat.value?.messages) {
+  // Then try store messages (only if the selected chat is this list's
+  // conversation; outside the conversation screen it may be another one)
+  if (
+    !replyMessage &&
+    currentChat.value?.messages &&
+    (!props.conversationId || currentChat.value.id === props.conversationId)
+  ) {
     replyMessage = currentChat.value.messages.find(
       msg => String(msg.id) === replyMessageKey
     );
@@ -169,8 +193,9 @@ const getInReplyToMessage = parentMessage => {
   }
 
   // If still not found and we have conversation context, fetch it
-  if (!replyMessage && currentChat.value?.id) {
-    fetchReplyMessage(inReplyToMessageId, currentChat.value.id);
+  const fetchConversationId = props.conversationId || currentChat.value?.id;
+  if (!replyMessage && fetchConversationId) {
+    fetchReplyMessage(inReplyToMessageId, fetchConversationId);
     return null; // Let UI handle loading state
   }
 
@@ -193,7 +218,11 @@ const getInReplyToMessage = parentMessage => {
         :group-with-next="shouldGroupWithNext(index, allMessages)"
         :inbox-supports-reply-to="inboxSupportsReplyTo"
         :current-user-id="currentUserId"
-        :is-group-conversation="!!currentChat?.group"
+        :is-group-conversation="
+          isGroupConversation ?? !!currentChat?.group
+        "
+        :gallery-attachments="galleryAttachments"
+        :enable-forward="enableForward"
         :is-forward-selection-active="isForwardSelectionActive"
         :is-forward-selected="forwardSelectedMessageIds.includes(message.id)"
         data-clarity-mask="True"

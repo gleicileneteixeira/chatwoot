@@ -6,9 +6,10 @@ import { CONTENT_TYPES } from '../constants.js';
 import { useMessageContext } from '../provider.js';
 import { useInbox } from 'dashboard/composables/useInbox';
 
-const { content, contentAttributes, contentType } = useMessageContext();
+const { content, contentAttributes, contentType, inboxId } =
+  useMessageContext();
 const { t } = useI18n();
-const { isAWebWidgetInbox } = useInbox();
+const { isAWebWidgetInbox } = useInbox(inboxId.value);
 
 const formValues = computed(() => {
   if (contentType.value === CONTENT_TYPES.FORM) {

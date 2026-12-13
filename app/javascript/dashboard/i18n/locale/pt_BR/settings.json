@@ -266,8 +266,18 @@
     },
     "BRAND": {
       "LABEL": "Cor principal",
-      "ORIGINAL": "Azul original",
+      "CHATWOOT": "Chatwoot",
       "CUSTOM": "Personalizada"
+    },
+    "BRANDING": {
+      "LABEL": "Logo e favicon da instalação",
+      "HINT": "Vale para todo mundo: tela inicial, login e aba do navegador. Só administradores veem e salvam isto.",
+      "LOGO_LIGHT": "Logo (tema claro)",
+      "LOGO_DARK": "Logo (tema escuro)",
+      "FAVICON": "Favicon (ícone da aba)",
+      "LINK_PLACEHOLDER": "Cole o link da imagem ou suba um arquivo",
+      "UPLOAD": "Subir imagem",
+      "INSTALLATION_COLOR": "Cor padrão da instalação (login e tela inicial)"
     },
     "CUSTOM_COLOR": "Sua cor",
     "LIGHT_COLOR": "Cor no tema claro",
@@ -385,6 +395,7 @@
     "CAPTAIN_SETTINGS": "Configurações",
     "HOME": "Principal",
     "AGENTS": "Agentes",
+    "AGENT_PERMISSIONS": "Permissões do atendente",
     "AGENT_BOTS": "Robôs",
     "AUDIT_LOGS": "Auditoria",
     "INBOXES": "Caixas de Entrada",
@@ -392,6 +403,7 @@
     "CANNED_RESPONSES": "Respostas Prontas",
     "INTEGRATIONS": "Integrações",
     "DATA": "Dados",
+    "BACKUP": "Backup e planilhas",
     "PROFILE_SETTINGS": "Configurações do Perfil",
     "ACCOUNT_SETTINGS": "Conta",
     "APPLICATIONS": "Aplicações",

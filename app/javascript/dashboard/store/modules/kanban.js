@@ -28,6 +28,7 @@ export const state = {
   stages: [],
   deals: [],
   contactDeals: [],
+  contactDealsContactId: null,
   dealEvents: [],
   dealNotes: [],
   customFieldDefinitions: [],
@@ -156,10 +157,10 @@ export const actions = {
     try {
       const response = await DealsAPI.getByContact(contactId);
       const deals = response.data.payload || [];
-      commit(types.SET_KANBAN_CONTACT_DEALS, deals);
+      commit(types.SET_KANBAN_CONTACT_DEALS, { deals, contactId });
       return deals;
     } catch (error) {
-      commit(types.SET_KANBAN_CONTACT_DEALS, []);
+      commit(types.SET_KANBAN_CONTACT_DEALS, { deals: [], contactId });
       return [];
     }
   },
@@ -326,7 +327,10 @@ export const actions = {
     }
   },
 
-  getProducts: async function getProducts({ commit }) {
+  getProducts: async function getProducts({ commit, state: _state }) {
+    // Já carregado nesta sessão: as mutações mantêm a lista atualizada,
+    // buscar de novo a cada tela/modal é pedido à toa no servidor.
+    if (_state.products.length > 0) return _state.products;
     try {
       const response = await ProductsAPI.get();
       commit(types.SET_KANBAN_PRODUCTS, response.data || []);
@@ -691,12 +695,24 @@ export const actions = {
   },
 
   cancelScheduledMessage: async function cancelScheduledMessage(
-    { dispatch },
+    { commit, state: _state },
     { id, params = {} }
   ) {
     try {
       await ScheduledMessagesAPI.cancel(id);
-      await dispatch('getSchedules', params);
+      // Atualiza só o item cancelado, sem recarregar a lista inteira.
+      const messages = _state.schedules.conversation_messages || [];
+      commit(types.SET_KANBAN_SCHEDULES, {
+        ..._state.schedules,
+        conversation_messages:
+          params.status === 'pending'
+            ? messages.filter(message => message.id !== id)
+            : messages.map(message =>
+                message.id === id
+                  ? { ...message, status: 'cancelled' }
+                  : message
+              ),
+      });
     } catch (error) {
       throw new Error(error?.response?.data?.message);
     }
@@ -737,17 +753,43 @@ export const mutations = {
   [types.SET_KANBAN_DEALS](_state, deals) {
     _state.deals = deals;
   },
-  [types.SET_KANBAN_CONTACT_DEALS](_state, deals) {
-    _state.contactDeals = deals;
+  [types.SET_KANBAN_CONTACT_DEALS](_state, payload) {
+    const deals = Array.isArray(payload) ? payload : payload.deals;
+    _state.contactDeals = deals || [];
+    _state.contactDealsContactId = Array.isArray(payload)
+      ? null
+      : Number(payload.contactId) || null;
   },
+  // As mutações atualizam o quadro E o painel Negócios da conversa,
+  // para nenhuma ação precisar recarregar lista inteira depois.
   [types.ADD_KANBAN_DEAL](_state, deal) {
     _state.deals.push(deal);
+    if (
+      _state.contactDealsContactId &&
+      deal.contact_id === _state.contactDealsContactId &&
+      !_state.contactDeals.some(item => item.id === deal.id)
+    ) {
+      _state.contactDeals.push(deal);
+    }
   },
   [types.EDIT_KANBAN_DEAL](_state, deal) {
-    updateRecord(_state.deals, deal);
+    if (_state.deals.some(item => item.id === deal.id)) {
+      updateRecord(_state.deals, deal);
+    } else {
+      _state.deals.push(deal);
+    }
+    if (_state.contactDeals.some(item => item.id === deal.id)) {
+      updateRecord(_state.contactDeals, deal);
+    } else if (
+      _state.contactDealsContactId &&
+      deal.contact_id === _state.contactDealsContactId
+    ) {
+      _state.contactDeals.push(deal);
+    }
   },
   [types.DELETE_KANBAN_DEAL](_state, dealId) {
     _state.deals = removeRecord(_state.deals, dealId);
+    _state.contactDeals = removeRecord(_state.contactDeals, dealId);
   },
   [types.SET_KANBAN_DEAL_EVENTS](_state, events) {
     _state.dealEvents = events;
@@ -757,9 +799,21 @@ export const mutations = {
   },
   [types.EDIT_KANBAN_DEAL_EVENT](_state, event) {
     updateRecord(_state.dealEvents, event);
+    _state.schedules = {
+      ..._state.schedules,
+      deal_tasks: (_state.schedules.deal_tasks || []).map(task =>
+        task.id === event.id ? { ...task, ...event, deal: task.deal } : task
+      ),
+    };
   },
   [types.DELETE_KANBAN_DEAL_EVENT](_state, eventId) {
     _state.dealEvents = removeRecord(_state.dealEvents, eventId);
+    _state.schedules = {
+      ..._state.schedules,
+      deal_tasks: (_state.schedules.deal_tasks || []).filter(
+        task => task.id !== eventId
+      ),
+    };
   },
   [types.SET_KANBAN_DEAL_NOTES](_state, notes) {
     _state.dealNotes = notes;

@@ -9,6 +9,7 @@ import { useMessageContext } from './provider.js';
 
 import { MESSAGE_STATUS, MESSAGE_TYPES } from './constants';
 
+const { inboxId } = useMessageContext();
 const {
   isAFacebookInbox,
   isALineChannel,
@@ -22,7 +23,7 @@ const {
   isAnInstagramChannel,
   isAnInternalChannel,
   isATiktokChannel,
-} = useInbox();
+} = useInbox(inboxId.value);
 
 const {
   status,

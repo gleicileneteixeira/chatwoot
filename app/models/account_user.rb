@@ -3,6 +3,7 @@
 # Table name: account_users
 #
 #  id                       :bigint           not null, primary key
+#  agent_permissions        :jsonb            default({}), not null
 #  active_at                :datetime
 #  auto_offline             :boolean          default(TRUE), not null
 #  availability             :integer          default("online"), not null
@@ -57,6 +58,61 @@ class AccountUser < ApplicationRecord
 
   def permissions
     administrator? ? ['administrator'] : ['agent']
+  end
+
+  # Permissões do atendente (Configurações > Permissões do atendente).
+  # Guardadas em agent_permissions (jsonb). Sem nada salvo, vale o
+  # comportamento de hoje: todas as abas, todas as conversas e todos os
+  # negócios. Administradora nunca é restringida, para ela não se
+  # trancar fora da própria conta.
+  AGENT_PERMISSION_TABS = %w[leads conversations groups contacts kanban schedules reports settings].freeze
+  CONVERSATION_VISIBILITIES = %w[all mine mine_and_unassigned].freeze
+  DEAL_VISIBILITIES = %w[all mine].freeze
+
+  def allowed_tabs
+    return AGENT_PERMISSION_TABS if administrator?
+
+    tabs = agent_permissions&.dig('tabs')
+    return AGENT_PERMISSION_TABS unless tabs.is_a?(Array) && tabs.any?
+
+    AGENT_PERMISSION_TABS & tabs.map(&:to_s)
+  end
+
+  def tab_allowed?(tab)
+    allowed_tabs.include?(tab.to_s)
+  end
+
+  # all = todas; mine = só atribuídas a ele;
+  # mine_and_unassigned = atribuídas a ele + não atribuídas.
+  def conversation_visibility
+    return 'all' if administrator?
+
+    value = agent_permissions&.dig('conversation_visibility').to_s
+    CONVERSATION_VISIBILITIES.include?(value) ? value : 'all'
+  end
+
+  # all = todos os negócios; mine = só os dele (responsável = ele).
+  def deal_visibility
+    return 'all' if administrator?
+
+    value = agent_permissions&.dig('deal_visibility').to_s
+    DEAL_VISIBILITIES.include?(value) ? value : 'all'
+  end
+
+  # Excluir negócio é só de administradora, salvo se ela liberar para
+  # este atendente na tela de permissões.
+  def can_delete_deals?
+    administrator? || agent_permissions&.dig('can_delete_deals') == true
+  end
+
+  # O que o front recebe no payload do usuário atual, já normalizado.
+  def agent_permission_settings
+    {
+      tabs: allowed_tabs,
+      conversation_visibility: conversation_visibility,
+      deal_visibility: deal_visibility,
+      can_delete_deals: can_delete_deals?
+    }
   end
 
   def push_event_data

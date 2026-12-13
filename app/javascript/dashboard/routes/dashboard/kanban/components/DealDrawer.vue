@@ -5,6 +5,7 @@ import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import { getInboxIconByType } from 'dashboard/helper/inbox';
+import { canDeleteDeals } from 'dashboard/helper/agentPermissions';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import DealCustomFieldInputs from './DealCustomFieldInputs.vue';
@@ -41,6 +42,13 @@ const store = useStore();
 
 const deal = computed(() => store.getters['kanban/getDealById'](props.dealId));
 const agents = useMapGetter('agents/getAgents');
+// Excluir negócio: só administradora ou liberação por atendente.
+const showDeleteDeal = computed(() =>
+  canDeleteDeals(
+    store.getters.getCurrentUser,
+    store.getters.getCurrentAccountId
+  )
+);
 
 // O atalho da conversa mostra o ícone do canal (WhatsApp, e-mail,
 // Instagram, TikTok...), igual à lista de conversas.
@@ -703,6 +711,7 @@ const deleteTask = async event => {
           <span class="i-lucide-x text-base" />
         </button>
         <button
+          v-if="showDeleteDeal"
           type="button"
           class="flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
           :title="t('KANBAN.DELETE')"
@@ -808,7 +817,7 @@ const deleteTask = async event => {
             </div>
           </dl>
         </div>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
           <label
             class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
           >
@@ -847,7 +856,7 @@ const deleteTask = async event => {
             </div>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
           <Input
             v-model="form.amount"
             type="number"
@@ -960,7 +969,7 @@ const deleteTask = async event => {
             </div>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
           <label
             class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
           >
@@ -1006,7 +1015,7 @@ const deleteTask = async event => {
             @change="onCustomFieldChange"
           />
         </div>
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
           <label
             class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200"
           >
@@ -1164,18 +1173,18 @@ const deleteTask = async event => {
             {{ t('KANBAN.TASKS') }}
           </h3>
           <div class="mt-2 flex flex-col gap-2">
-            <div class="flex gap-2">
+            <div class="flex flex-col gap-2 min-[480px]:flex-row">
               <Input
                 ref="taskTitleRef"
                 v-model="newTask.title"
-                class="flex-1"
+                class="min-w-0 flex-1"
                 :placeholder="t('KANBAN.TASK_TITLE_PLACEHOLDER')"
                 @keyup.enter="saveTask"
               />
               <input
                 v-model="newTask.scheduled_at"
                 type="datetime-local"
-                class="rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                class="w-full min-w-0 rounded-lg border border-slate-300 px-2 py-2 text-sm bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 min-[480px]:w-auto"
               />
             </div>
             <div class="flex items-center gap-2">

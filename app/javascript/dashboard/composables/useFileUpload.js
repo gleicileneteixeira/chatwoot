@@ -1,12 +1,17 @@
+import { unref } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { DirectUpload } from 'activestorage';
+import { getMaxUploadSizeByChannel } from '@chatwoot/utils';
 import {
   getDirectUploadUrl,
   setDirectUploadAuthHeaders,
 } from 'dashboard/helper/directUploadsHelper';
-import { checkFileSizeLimit } from 'shared/helpers/FileHelper';
+import {
+  checkFileSizeLimit,
+  resolveMaximumFileUploadSize,
+} from 'shared/helpers/FileHelper';
 import { MAXIMUM_FILE_UPLOAD_SIZE } from 'shared/constants/messages';
 
 /**
@@ -15,24 +20,53 @@ import { MAXIMUM_FILE_UPLOAD_SIZE } from 'shared/constants/messages';
  * @param {Object} options.inbox - Current inbox object (has channel_type, medium, etc.)
  * @param {Function} options.attachFile - Callback to handle file attachment
  * @param {boolean} options.isPrivateNote - Whether the upload is for a private note
+ * @param {number} options.conversationId - Conversation to upload to when it
+ *   is not the selected chat (e.g. Leads quick view)
+ * @param {boolean} options.isUnoapiChannel - Unoapi uses the global limit
  */
-export const useFileUpload = ({ attachFile }) => {
+export const useFileUpload = ({
+  attachFile,
+  inbox = null,
+  isPrivateNote = false,
+  conversationId = null,
+  isUnoapiChannel = false,
+}) => {
   const { t } = useI18n();
 
   const accountId = useMapGetter('getCurrentAccountId');
   const currentChat = useMapGetter('getSelectedChat');
   const globalConfig = useMapGetter('globalConfig/get');
 
-  // helper: compute max upload size
-  const maxSizeFor = () => {
-    const configured =
+  // Same size rules as the conversation screen (fileUploadMixin):
+  // private notes use the installation limit, Unoapi the global one,
+  // other channels the smaller of global and channel limits.
+  const maxSizeFor = mime => {
+    if (unref(isPrivateNote)) {
+      return resolveMaximumFileUploadSize(
+        globalConfig.value.maximumFileUploadSize
+      );
+    }
+
+    const globalLimit =
       Number(globalConfig.value.maxFileUploadSizeInMb) ||
       MAXIMUM_FILE_UPLOAD_SIZE;
 
-    // Por enquanto usamos um limite global, independente do canal.
-    // O valor é definido via env MAXIMUM_FILE_UPLOAD_SIZE (em MB),
-    // com fallback para o constante padrão.
-    return configured;
+    const inboxValue = unref(inbox);
+    if (unref(isUnoapiChannel) || !inboxValue?.channel_type) {
+      return globalLimit;
+    }
+
+    const channelLimit = getMaxUploadSizeByChannel({
+      channelType: inboxValue.channel_type,
+      medium: inboxValue.medium,
+      mime,
+    });
+
+    if (!channelLimit) {
+      return globalLimit;
+    }
+
+    return Math.min(globalLimit, channelLimit);
   };
 
   const alertOverLimit = maxSizeMB =>
@@ -43,19 +77,20 @@ export const useFileUpload = ({ attachFile }) => {
     );
 
   const handleDirectFileUpload = file => {
-    if (!file) return;
+    if (!file) return Promise.resolve(false);
 
-    const maxSizeMB = maxSizeFor();
+    const mime = file.file?.type || file.type;
+    const maxSizeMB = maxSizeFor(mime);
 
     if (!checkFileSizeLimit(file, maxSizeMB)) {
       alertOverLimit(maxSizeMB);
-      return;
+      return Promise.resolve(false);
     }
 
     const upload = new DirectUpload(
       file.file,
       getDirectUploadUrl(
-        `/api/v1/accounts/${accountId.value}/conversations/${currentChat.value.id}/direct_uploads`
+        `/api/v1/accounts/${accountId.value}/conversations/${conversationId || currentChat.value.id}/direct_uploads`
       ),
       {
         directUploadWillCreateBlobWithXHR: xhr => {
@@ -64,35 +99,37 @@ export const useFileUpload = ({ attachFile }) => {
       }
     );
 
-    upload.create((error, blob) => {
-      if (error) {
-        useAlert(error);
-      } else {
-        attachFile({ file, blob });
-      }
+    return new Promise(resolve => {
+      upload.create((error, blob) => {
+        if (error) {
+          useAlert(error);
+          resolve(false);
+          return;
+        }
+        resolve(attachFile({ file, blob }) !== false);
+      });
     });
   };
 
   const handleIndirectFileUpload = file => {
-    if (!file) return;
+    if (!file) return false;
 
     const mime = file.file?.type || file.type;
     const maxSizeMB = maxSizeFor(mime);
 
     if (!checkFileSizeLimit(file, maxSizeMB)) {
       alertOverLimit(maxSizeMB);
-      return;
+      return false;
     }
 
-    attachFile({ file });
+    return attachFile({ file }) !== false;
   };
 
   const onFileUpload = file => {
     if (globalConfig.value.directUploadsEnabled) {
-      handleDirectFileUpload(file);
-    } else {
-      handleIndirectFileUpload(file);
+      return handleDirectFileUpload(file);
     }
+    return handleIndirectFileUpload(file);
   };
 
   return { onFileUpload };

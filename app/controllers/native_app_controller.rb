@@ -7,7 +7,7 @@ class NativeAppController < ApplicationController
       schema: 1,
       product: 'viper-chat',
       installationId: ChatwootHub.installation_identifier,
-      instanceName: GlobalConfigService.load('INSTALLATION_NAME', 'ViperChat'),
+      instanceName: GlobalConfigService.load('INSTALLATION_NAME', 'Chatwoot'),
       version: Chatwoot.config[:version],
       apiVersion: NATIVE_API_VERSION,
       features: features,
@@ -48,9 +48,9 @@ class NativeAppController < ApplicationController
       mfaEnabled: Chatwoot.mfa_enabled?,
       allowedLoginMethods: ['email'],
       selectedLocale: ENV.fetch('DEFAULT_LOCALE', 'pt_BR'),
-      logo: GlobalConfigService.load('LOGO', '/brand-assets/logo.svg'),
-      logoDark: GlobalConfigService.load('LOGO_DARK', '/brand-assets/logo_dark.svg'),
-      logoThumbnail: GlobalConfigService.load('LOGO_THUMBNAIL', '/brand-assets/logo_thumbnail.svg')
+      logo: GlobalConfigService.load('LOGO', '/brand-assets/logo_chatwoot.svg'),
+      logoDark: GlobalConfigService.load('LOGO_DARK', '/brand-assets/logo_dark_chatwoot.svg'),
+      logoThumbnail: GlobalConfigService.load('LOGO_THUMBNAIL', '/brand-assets/logo_thumbnail_chatwoot.svg')
     }
   end
 

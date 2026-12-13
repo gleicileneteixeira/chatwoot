@@ -31,13 +31,36 @@ class Notification::PushNotificationService
     @conversation ||= notification.conversation
   end
 
+  # Estilo WhatsApp: título = contato, corpo = prévia, ícone da instalação e
+  # tag por conversa — mensagens novas da mesma conversa substituem/agrupam
+  # na mesma notificação em vez de empilhar uma por mensagem. O unread_count
+  # alimenta a bolinha no ícone do app (navigator.setAppBadge no sw.js).
   def push_message
     {
       title: notification.browser_push_title,
       body: notification.browser_push_body,
-      tag: "#{notification.notification_type}_#{conversation.display_id}_#{notification.id}",
+      icon: push_icon,
+      badge: '/favicon-96x96.png',
+      tag: "conversation_#{conversation.account_id}_#{conversation.display_id}",
+      renotify: true,
+      unread_count: unread_count,
       url: push_url
     }
+  end
+
+  # Logo da instalação quando é imagem raster (PNG/JPG); SVG não renderiza
+  # como ícone de notificação em vários navegadores, então cai no ícone
+  # padrão da instalação.
+  def push_icon
+    logo = GlobalConfigService.load('LOGO_THUMBNAIL', nil)
+    return logo if logo.present? && logo.match?(/\.(png|jpe?g|webp)(\?.*)?\z/i)
+
+    '/favicon-512x512.png'
+  end
+
+  # Mesma contagem do sino: notificações de conversas aguardando resposta.
+  def unread_count
+    @unread_count ||= NotificationFinder.new(user, notification.account).unread_count
   end
 
   def push_url
@@ -173,7 +196,10 @@ class Notification::PushNotificationService
 
   def fcm_android_options
     {
-      priority: 'high'
+      priority: 'high',
+      notification: {
+        notification_count: unread_count
+      }
     }
   end
 
@@ -182,6 +208,7 @@ class Notification::PushNotificationService
       payload: {
         aps: {
           sound: 'default',
+          badge: unread_count,
           category: Time.zone.now.to_i.to_s
         }
       }

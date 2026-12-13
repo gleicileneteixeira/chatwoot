@@ -23,6 +23,14 @@ class DealPolicy < ApplicationPolicy
     @account_user.administrator? || @account_user.agent?
   end
 
+  def ltv?
+    @account_user.administrator? || @account_user.agent?
+  end
+
+  def metrics?
+    @account_user.administrator? || @account_user.agent?
+  end
+
   def export?
     @account_user.administrator? || @account_user.agent?
   end
@@ -35,7 +43,9 @@ class DealPolicy < ApplicationPolicy
     @account_user.administrator? || @account_user.agent?
   end
 
+  # Excluir negócio: só administradora, salvo liberação por atendente
+  # em Configurações > Permissões do atendente.
   def destroy?
-    @account_user.administrator? || @account_user.agent?
+    @account_user.can_delete_deals?
   end
 end

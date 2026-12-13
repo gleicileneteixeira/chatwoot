@@ -6,6 +6,7 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import { useRoute, useRouter } from 'vue-router';
 
 import PrimarySidebar from './sidebarComponents/Primary.vue';
+import { resolveBrandLogo } from 'dashboard/helper/themeHelper';
 import SecondarySidebar from './sidebarComponents/Secondary.vue';
 import { routesWithPermissions } from '../../routes';
 import {
@@ -94,7 +95,15 @@ export default {
       labels: 'labels/getLabelsOnSidebar',
       teams: 'teams/getMyTeams',
       currentRole: 'getCurrentRole',
+      uiSettings: 'getUISettings',
     }),
+    logoSource() {
+      return resolveBrandLogo(
+        this.uiSettings,
+        this.globalConfig,
+        'logoThumbnail'
+      );
+    },
     activeCustomView() {
       if (this.activePrimaryMenu.key === 'contacts') {
         return 'contact';
@@ -230,7 +239,7 @@ export default {
 <template>
   <aside class="flex h-full">
     <PrimarySidebar
-      :logo-source="globalConfig.logoThumbnail"
+      :logo-source="logoSource"
       :installation-name="globalConfig.installationName"
       :is-a-custom-branded-instance="isACustomBrandedInstance"
       :account-id="accountId"

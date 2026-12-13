@@ -1,6 +1,6 @@
 class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   before_action :current_account
-  before_action :fetch_deal, except: [:index, :create, :export, :import_template, :import]
+  before_action :fetch_deal, except: [:index, :create, :export, :import_template, :import, :ltv, :metrics]
   before_action :check_authorization
   before_action :resolve_conversation_id, only: [:create, :update]
 
@@ -11,7 +11,19 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   # LTV: os clientes com maior valor ganho (soma dos negócios com status
   # ganho por contato). Relatório simples, sem filtro de funil.
   def ltv
-    @customer_ltv = Deal.lifetime_value_by_contact(Current.account, limit: 20)
+    @customer_ltv = Deal.lifetime_value_by_contact(Current.account, limit: 20, assignee_id: deal_visibility_assignee_id)
+  end
+
+  # Métricas de conversão do funil (Relatórios): conversão por etapa,
+  # ganhos x perdidos e valor no período, tempo de primeira resposta e
+  # ranking de atendente, com comparação com o período anterior.
+  # Agregado no servidor; ver Kanban::DealMetrics.
+  def metrics
+    render json: Kanban::DealMetrics.new(
+      account: Current.account,
+      pipeline_id: params[:pipeline_id],
+      days: params[:days]
+    ).perform
   end
 
   # Exporta todos os negócios do funil (não só os carregados na tela), com
@@ -76,6 +88,9 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   # todos os negócios do funil, não só os carregados na tela.
   def deals_scope
     deals = Current.account.deals.includes(:contact, :stage, :pipeline, :creator, :assignee, :events, deal_products: :product, conversation: { inbox: :channel })
+    # Permissões do atendente: "só os meus" recorta no servidor, e a
+    # exportação usa este mesmo escopo.
+    deals = deals.where(assignee_id: Current.user.id) if Current.account_user&.deal_visibility == 'mine'
     deals = deals.where(pipeline_id: params[:pipeline_id]) if params[:pipeline_id].present?
     deals = deals.where(stage_id: params[:stage_id]) if params[:stage_id].present?
     deals = deals.where(status: params[:status]) if params[:status].present?
@@ -100,6 +115,16 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
 
   def fetch_deal
     @deal = Current.account.deals.find(params[:id])
+    # Quem só vê os próprios negócios não abre nem mexe no negócio de
+    # outro atendente nem pelo link direto.
+    return unless Current.account_user&.deal_visibility == 'mine'
+    return if @deal.assignee_id == Current.user.id
+
+    raise ActiveRecord::RecordNotFound
+  end
+
+  def deal_visibility_assignee_id
+    Current.user.id if Current.account_user&.deal_visibility == 'mine'
   end
 
   # A tela manda o número da conversa que aparece na URL (display_id), e não

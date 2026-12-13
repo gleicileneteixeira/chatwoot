@@ -157,7 +157,7 @@ const handleDismiss = () => {
         :menu-items="labelMenuItems"
         show-search
         :search-placeholder="t('BULK_ACTION.SEARCH_INPUT_PLACEHOLDER')"
-        class="w-60 max-h-80"
+        class="w-60 max-w-[calc(100vw-2rem)] max-h-80"
         :class="{
           'ltr:-right-[6.5rem] rtl:-left-[6.5rem] ltr:2xl:right-0 rtl:2xl:left-0 bottom-8':
             !isTypeContact,

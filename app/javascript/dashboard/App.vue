@@ -19,6 +19,7 @@ import {
   verifyServiceWorkerExistence,
 } from './helper/pushHelper';
 import ReconnectService from 'dashboard/helper/ReconnectService';
+import { updateNotificationBadges } from './helper/AudioAlerts/faviconHelper';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import NativeShareInbox from '../native/components/NativeShareInbox.vue';
 import NativePushPrompt from '../native/components/NativePushPrompt.vue';
@@ -66,6 +67,7 @@ export default {
       isRTL: 'accounts/isRTL',
       currentUser: 'getCurrentUser',
       authUIFlags: 'getAuthUIFlags',
+      notificationUnreadCount: 'notifications/getUnreadCount',
     }),
     hideOnOnboardingView() {
       return !isOnOnboardingView(this.$route);
@@ -76,6 +78,14 @@ export default {
   },
 
   watch: {
+    // Bolinha com número no favicon e no ícone do app instalado, seguindo
+    // a mesma contagem do sino (conversas aguardando resposta).
+    notificationUnreadCount: {
+      immediate: true,
+      handler(count) {
+        updateNotificationBadges(count);
+      },
+    },
     uiSettings: {
       deep: true,
       immediate: true,

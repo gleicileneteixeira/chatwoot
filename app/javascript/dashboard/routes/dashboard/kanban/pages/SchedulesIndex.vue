@@ -26,6 +26,7 @@ const confirmTitle = ref('');
 const confirmDescription = ref('');
 const confirmButtonLabel = ref('');
 const showDealDrawer = ref(false);
+const hasLoadedOnce = ref(false);
 const drawerDealId = ref(null);
 const drawerPipelineId = ref(null);
 
@@ -44,10 +45,11 @@ const drawerCustomFieldDefinitions = computed(() =>
 
 let searchTimer = null;
 
-const loadSchedules = () => {
+const loadSchedules = async () => {
   const params = { status: statusFilter.value };
   if (search.value.trim()) params.q = search.value.trim();
-  store.dispatch('kanban/getSchedules', params);
+  await store.dispatch('kanban/getSchedules', params);
+  hasLoadedOnce.value = true;
 };
 
 const onSearchInput = () => {
@@ -87,7 +89,8 @@ const messageStatusClass = message => {
 
 const openDeal = async task => {
   drawerPipelineId.value = task.deal.pipeline_id;
-  await store.dispatch('kanban/getBoard', task.deal.pipeline_id);
+  // Só o negócio clicado, não o funil inteiro.
+  await store.dispatch('kanban/refreshDeal', task.deal.id);
   drawerDealId.value = task.deal.id;
   showDealDrawer.value = true;
 };
@@ -98,8 +101,9 @@ const onDrawerClose = () => {
   drawerPipelineId.value = null;
 };
 
-const onDrawerSaved = async () => {
-  await store.dispatch('kanban/getPipelines');
+const onDrawerSaved = () => {
+  // A gaveta já atualizou o negócio; a lista de agendamentos pode ter
+  // tarefa nova/alterada, então recarrega só ela (sem os funis).
   loadSchedules();
 };
 
@@ -127,7 +131,14 @@ const markTaskDone = async task => {
       id: task.id,
       done: true,
     });
-    loadSchedules();
+    // A mutação já marcou a tarefa; no filtro de pendentes ela sai da
+    // lista na tela, sem recarregar tudo.
+    if (statusFilter.value === 'pending') {
+      store.commit('SET_KANBAN_SCHEDULES', {
+        ...schedules.value,
+        deal_tasks: dealTasks.value.filter(item => item.id !== task.id),
+      });
+    }
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   }
@@ -141,7 +152,6 @@ const requestDeleteTask = task => {
           dealId: task.deal_id,
           id: task.id,
         });
-        loadSchedules();
       } catch (error) {
         useAlert(t('KANBAN.API.ERROR'));
       }
@@ -174,7 +184,9 @@ const requestCancelMessage = message => {
 };
 
 onMounted(async () => {
-  await store.dispatch('kanban/getPipelines');
+  if (store.getters['kanban/getPipelines'].length === 0) {
+    await store.dispatch('kanban/getPipelines');
+  }
   loadSchedules();
 });
 </script>
@@ -190,11 +202,11 @@ onMounted(async () => {
       <div class="flex flex-wrap items-center gap-2">
         <Input
           v-model="search"
-          class="w-64"
+          class="w-64 max-w-full"
           :placeholder="t('KANBAN.SCHEDULES_SEARCH_PLACEHOLDER')"
           @input="onSearchInput"
         />
-        <div class="flex overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600">
+        <div class="flex max-w-full overflow-x-auto rounded-lg border border-slate-300 dark:border-slate-600">
           <button
             type="button"
             :class="filterButtonClass('pending')"
@@ -221,7 +233,7 @@ onMounted(async () => {
     </div>
 
     <div
-      v-if="uiFlags.isFetching"
+      v-if="uiFlags.isFetching && !hasLoadedOnce"
       class="flex flex-1 items-center justify-center"
     >
       <Spinner />

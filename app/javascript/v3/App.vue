@@ -1,5 +1,9 @@
 <script>
 import SnackbarContainer from './components/SnackBar/Container.vue';
+import {
+  applyBrandTheme,
+  getDefaultThemeSettings,
+} from 'dashboard/helper/themeHelper';
 
 export default {
   components: { SnackbarContainer },
@@ -13,7 +17,12 @@ export default {
   },
   methods: {
     setColorTheme() {
-      if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      const isDark = window.matchMedia(
+        '(prefers-color-scheme: dark)'
+      ).matches;
+      // Login follows the installation brand color, not a user preference.
+      applyBrandTheme(getDefaultThemeSettings(), isDark);
+      if (isDark) {
         this.theme = 'dark';
         document.documentElement.classList.add('dark');
       } else {
@@ -25,6 +34,7 @@ export default {
       const mql = window.matchMedia('(prefers-color-scheme: dark)');
 
       mql.onchange = e => {
+        applyBrandTheme(getDefaultThemeSettings(), e.matches);
         if (e.matches) {
           this.theme = 'dark';
           document.documentElement.classList.add('dark');

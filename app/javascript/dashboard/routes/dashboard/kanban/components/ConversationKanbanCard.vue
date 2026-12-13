@@ -34,9 +34,18 @@ const { t } = useI18n();
 
 const sender = computed(() => props.conversation.meta?.sender || {});
 const contactName = computed(() => sender.value.name || '');
-const lastMessage = computed(
-  () => props.conversation.messages?.[0]?.content || ''
-);
+// Prévia é a última mensagem de verdade (recebida ou enviada),
+// nunca registro de atividade ("visualizada por", "marcada como
+// pendente/resolvida"). O payload traz last_non_activity_message;
+// messages[0] só serve se não for atividade (message_type 2).
+const lastMessage = computed(() => {
+  const conversation = props.conversation;
+  if (conversation.last_non_activity_message?.content) {
+    return conversation.last_non_activity_message.content;
+  }
+  const last = conversation.messages?.[0];
+  return last && last.message_type !== 2 ? last.content || '' : '';
+});
 const assigneeName = computed(
   () =>
     props.conversation.meta?.assignee?.name ||
@@ -59,6 +68,17 @@ const channelInbox = computed(
 // "de: WhatsApp" / "de: TikTok": o nome da caixa é o que a usuária
 // reconhece, igual ao "from: Instagram" do Kommo.
 const inboxLabel = computed(() => props.inbox?.name || '');
+// Etiquetas da conversa (as do Chatwoot, já vêm no payload): chips
+// compactos, no máximo 3 no card e o resto em "+N" com a lista no
+// hover, para não poluir. Não existe etiqueta de contato nem de
+// negócio hoje — só a da conversa.
+const MAX_VISIBLE_LABELS = 3;
+const visibleLabels = computed(() =>
+  (props.conversation.labels || []).slice(0, MAX_VISIBLE_LABELS)
+);
+const hiddenLabels = computed(() =>
+  (props.conversation.labels || []).slice(MAX_VISIBLE_LABELS)
+);
 const labelColor = title => {
   const found = (props.accountLabels || []).find(
     label => label.title === title
@@ -168,8 +188,15 @@ const openIfClick = () => {
         </div>
       </div>
     </div>
+    <!-- Parar o mouse mostra a última mensagem inteira (só ela, não o
+      histórico) para ler sem abrir o card. No toque não aparece e não
+      atrapalha o clique nem o toque longo de seleção. -->
     <p
       v-if="lastMessage"
+      v-tooltip.top="{
+        content: lastMessage,
+        delay: { show: 500, hide: 0 },
+      }"
       class="mt-2.5 line-clamp-2 rounded-lg bg-slate-100 px-2.5 py-1.5 text-sm text-slate-600 dark:bg-slate-700/60 dark:text-slate-300"
     >
       {{ lastMessage }}
@@ -180,12 +207,22 @@ const openIfClick = () => {
     >
       <!-- Cor da etiqueta vem do dado (cada etiqueta tem sua cor): não dá para ser classe Tailwind. -->
       <span
-        v-for="label in conversation.labels || []"
+        v-for="label in visibleLabels"
         :key="label"
-        class="rounded-full px-2 py-0.5 text-xs font-medium text-white"
+        class="max-w-28 truncate rounded-full px-2 py-0.5 text-xs font-medium text-white"
         :style="{ backgroundColor: labelColor(label) }"
       >
         {{ label }}
+      </span>
+      <span
+        v-if="hiddenLabels.length > 0"
+        v-tooltip.top="{
+          content: hiddenLabels.join(', '),
+          delay: { show: 500, hide: 0 },
+        }"
+        class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+      >
+        +{{ hiddenLabels.length }}
       </span>
       <span
         class="ml-auto text-xs text-slate-400 dark:text-slate-500"

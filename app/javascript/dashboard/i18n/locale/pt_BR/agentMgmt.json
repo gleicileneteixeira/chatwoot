@@ -123,5 +123,45 @@
         }
       }
     }
+  },
+  "AGENT_PERMISSIONS": {
+    "HEADER": "Permissões do atendente",
+    "DESCRIPTION": "Escolha, para cada atendente, quais abas ele vê, quais caixas ele acessa e quais conversas e negócios aparecem para ele. Sem mexer em nada, continua tudo liberado como hoje. Administradora sempre tem acesso total.",
+    "LOADING": "Buscando atendentes",
+    "EMPTY": "Nenhum atendente nesta conta",
+    "ADMIN_FULL_ACCESS": "Administradora — acesso total, sem restrição",
+    "TABS_TITLE": "Abas que ele vê",
+    "TABS": {
+      "LEADS": "Leads",
+      "CONVERSATIONS": "Conversas",
+      "GROUPS": "Grupos",
+      "CONTACTS": "Contatos",
+      "KANBAN": "Kanban de vendas",
+      "SCHEDULES": "Agendamentos",
+      "REPORTS": "Relatórios",
+      "SETTINGS": "Configurações"
+    },
+    "GROUPS_HINT": "Grupos fica dentro da tela de Conversas: sem a aba Conversas, a guia Grupos não aparece.",
+    "INBOXES_TITLE": "Caixas de entrada que ele acessa",
+    "INBOXES_HINT": "É o mesmo acesso de membros da caixa que já existe: desmarcar aqui tira o atendente daquela caixa.",
+    "INBOXES_EMPTY": "Nenhuma caixa de entrada nesta conta",
+    "CONVERSATIONS_TITLE": "Conversas que ele vê",
+    "CONVERSATION_VISIBILITY": {
+      "ALL": "Todas",
+      "MINE": "Só as atribuídas a mim",
+      "MINE_AND_UNASSIGNED": "Atribuídas a mim + não atribuídas"
+    },
+    "DEALS_TITLE": "Negócios que ele vê",
+    "DEAL_VISIBILITY": {
+      "ALL": "Todos",
+      "MINE": "Só os meus"
+    },
+    "CAN_DELETE_DEALS": "Pode excluir negócio",
+    "SAVE": "Salvar permissões",
+    "API": {
+      "SUCCESS": "Permissões salvas",
+      "ERROR": "Não foi possível salvar as permissões",
+      "NO_TAB": "Deixe pelo menos uma aba marcada"
+    }
   }
 }

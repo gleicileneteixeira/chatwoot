@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Draggable from 'vuedraggable';
 import DealCard from './DealCard.vue';
+import { useStore } from 'vuex';
+import { canDeleteDeals } from 'dashboard/helper/agentPermissions';
 
 const props = defineProps({
   stages: {
@@ -21,6 +23,13 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  // Totais por etapa calculados dos negócios já carregados (sem
+  // filtro): dispensa recarregar os funis só para refrescar o
+  // cabeçalho da coluna depois de cada ação.
+  stageTotals: {
+    type: Object,
+    default: null,
+  },
 });
 
 const emit = defineEmits([
@@ -38,6 +47,14 @@ const emit = defineEmits([
 ]);
 
 const { t } = useI18n();
+const store = useStore();
+// Excluir negócio: só administradora ou liberação por atendente.
+const showDeleteZone = computed(() =>
+  canDeleteDeals(
+    store.getters.getCurrentUser,
+    store.getters.getCurrentAccountId
+  )
+);
 
 const localDeals = ref({});
 const wonZone = ref([]);
@@ -91,18 +108,20 @@ const formattedTotal = amountInCents => {
 // quadro que está nesta etapa. A largura vem do dado, então é :style
 // (mesma exceção documentada das cores de etiqueta, que também vêm do
 // dado e não existem como classe Tailwind).
+const stageTotalDeals = stage =>
+  props.stageTotals?.[stage.id]?.total ?? stage.total_deals ?? 0;
+const stageTotalAmount = stage =>
+  props.stageTotals?.[stage.id]?.amountInCents ??
+  stage.total_amount_in_cents ??
+  0;
+
 const boardTotalAmount = computed(() =>
-  props.stages.reduce(
-    (sum, stage) => sum + (stage.total_amount_in_cents || 0),
-    0
-  )
+  props.stages.reduce((sum, stage) => sum + stageTotalAmount(stage), 0)
 );
 
 const stageProgress = stage => {
   if (!boardTotalAmount.value) return 0;
-  return Math.round(
-    ((stage.total_amount_in_cents || 0) / boardTotalAmount.value) * 100
-  );
+  return Math.round((stageTotalAmount(stage) / boardTotalAmount.value) * 100);
 };
 
 const positionForMove = (stageId, movedDealId) => {
@@ -186,7 +205,7 @@ const confirmRenameStage = stage => {
             class="truncate text-left text-sm font-semibold text-slate-800 hover:underline dark:text-slate-100"
             @click="startRenameStage(stage)"
           >
-            {{ stage.name }} ({{ stage.total_deals }})
+            {{ stage.name }} ({{ stageTotalDeals(stage) }})
           </button>
           <div class="flex shrink-0 items-center gap-1">
             <button
@@ -230,7 +249,7 @@ const confirmRenameStage = stage => {
           </div>
         </div>
         <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {{ formattedTotal(stage.total_amount_in_cents) }}
+          {{ formattedTotal(stageTotalAmount(stage)) }}
         </p>
         <div
           class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
@@ -303,6 +322,7 @@ const confirmRenameStage = stage => {
       </template>
     </Draggable>
     <Draggable
+      v-if="showDeleteZone"
       v-model="deleteZone"
       group="kanban"
       item-key="id"

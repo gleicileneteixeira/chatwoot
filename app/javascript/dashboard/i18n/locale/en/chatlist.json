@@ -13,6 +13,12 @@
       "CLOSE": "Dismiss notification warning",
       "BLOCKED": "Notifications are blocked in your browser. Allow them in this site's settings."
     },
+    "INSTALL_APP": {
+      "TITLE": "Install the app on this device to get message notifications.",
+      "INSTALL": "Install app",
+      "IOS_INSTRUCTIONS": "On iPhone: tap Share, then \"Add to Home Screen\".",
+      "CLOSE": "Dismiss install suggestion"
+    },
     "TAB_HEADING": "Conversations",
     "MENTION_HEADING": "Mentions",
     "UNATTENDED_HEADING": "Unanswered",

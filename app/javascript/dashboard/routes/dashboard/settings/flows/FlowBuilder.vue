@@ -372,10 +372,12 @@ const saveFlow = async () => {
 const goBack = () => router.push({ name: 'flows_list' });
 
 onMounted(async () => {
-  store.dispatch('inboxes/get').catch(() => {});
-  store.dispatch('agents/get').catch(() => {});
-  store.dispatch('teams/get').catch(() => {});
-  store.dispatch('labels/get').catch(() => {});
+  // A barra lateral já carrega caixas/agentes/equipes/etiquetas ao abrir
+  // o app; só buscar de novo se a store estiver vazia.
+  if (!inboxes.value.length) store.dispatch('inboxes/get').catch(() => {});
+  if (!agents.value.length) store.dispatch('agents/get').catch(() => {});
+  if (!teams.value.length) store.dispatch('teams/get').catch(() => {});
+  if (!labels.value.length) store.dispatch('labels/get').catch(() => {});
   loadFlow();
 });
 </script>

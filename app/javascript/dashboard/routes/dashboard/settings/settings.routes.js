@@ -6,6 +6,7 @@ import {
 
 import account from './account/account.routes';
 import agent from './agents/agent.routes';
+import agentPermissions from './agentPermissions/agentPermissions.routes';
 import assignmentPolicy from './assignmentPolicy/assignmentPolicy.routes';
 import agentBot from './agentBots/agentBot.routes';
 import attributes from './attributes/attributes.routes';
@@ -28,6 +29,7 @@ import security from './security/security.routes';
 import conversationWorkflow from './conversationWorkflow/conversationWorkflow.routes';
 import captain from './captain/captain.routes';
 import data from './data/data.routes';
+import backup from './backup/backup.routes';
 
 export default {
   routes: [
@@ -50,6 +52,7 @@ export default {
     },
     ...account.routes,
     ...agent.routes,
+    ...agentPermissions.routes,
     ...assignmentPolicy.routes,
     ...agentBot.routes,
     ...attributes.routes,
@@ -61,6 +64,7 @@ export default {
     ...inbox.routes,
     ...integrations.routes,
     ...data.routes,
+    ...backup.routes,
     ...labels.routes,
     ...macros.routes,
     ...reports.routes,

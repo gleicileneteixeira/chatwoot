@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<% brand_palette_class = ENV['BRAND_PALETTE'] == 'default' ? nil : 'brand-viper' %>
+<% brand_palette_class = InstallationBranding.palette_class %>
 <html lang="<%= html_lang_attribute(I18n.locale) %>" class="<%= brand_palette_class %>">
   <head>
     <%= render 'layouts/portal_head' %>

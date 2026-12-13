@@ -17,6 +17,10 @@ class Api::V1::Accounts::SchedulesController < Api::V1::Accounts::BaseController
                          .where(kind: 'activity')
                          .where.not(scheduled_at: nil)
                          .includes(deal: [:stage, :pipeline, :conversation], contact: {})
+    # Permissões do atendente: tarefa de negócio segue "só os meus".
+    if Current.account_user&.deal_visibility == 'mine'
+      tasks = tasks.joins(:deal).where(deals: { assignee_id: Current.user.id })
+    end
     tasks = filter_deal_tasks_by_status(tasks)
     tasks = filter_deal_tasks_by_query(tasks) if params[:q].present?
     tasks.order(scheduled_at: :asc)
@@ -42,6 +46,14 @@ class Api::V1::Accounts::SchedulesController < Api::V1::Accounts::BaseController
   def conversation_messages_scope
     messages = Current.account.scheduled_messages
                               .includes(:conversation, :contact, :sender, items: {})
+    # Permissões do atendente: mensagem agendada segue quais conversas
+    # ele vê.
+    case Current.account_user&.conversation_visibility
+    when 'mine'
+      messages = messages.joins(:conversation).where(conversations: { assignee_id: Current.user.id })
+    when 'mine_and_unassigned'
+      messages = messages.joins(:conversation).where(conversations: { assignee_id: [nil, Current.user.id] })
+    end
     messages = filter_conversation_messages_by_status(messages)
     messages = filter_conversation_messages_by_query(messages) if params[:q].present?
     messages.order(scheduled_at: :desc).map do |message|

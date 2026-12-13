@@ -48,7 +48,7 @@ const deleteFlow = async flow => {
   try {
     await ConversationFlowsAPI.delete(flow.id);
     useAlert(t('CONVERSATION_FLOW.LIST.DELETE_SUCCESS'));
-    loadFlows();
+    flows.value = flows.value.filter(f => f.id !== flow.id);
   } catch {
     useAlert(t('CONVERSATION_FLOW.LIST.DELETE_ERROR'));
   }
@@ -73,7 +73,10 @@ onMounted(loadFlows);
       </template>
     </BaseSettingsHeader>
 
-    <div v-if="loading" class="py-8 text-center text-sm text-n-slate-11">
+    <div
+      v-if="loading && !flows.length"
+      class="py-8 text-center text-sm text-n-slate-11"
+    >
       {{ t('CONVERSATION_FLOW.LIST.LOADING') }}
     </div>
     <div

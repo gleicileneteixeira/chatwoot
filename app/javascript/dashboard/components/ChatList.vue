@@ -10,6 +10,7 @@ import {
 import ChatListHeader from './ChatListHeader.vue';
 import ConversationList from './ConversationList.vue';
 import PushNotificationBanner from './PushNotificationBanner.vue';
+import InstallAppBanner from './InstallAppBanner.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import ConversationFilter from 'next/filter/ConversationFilter.vue';
 import SaveCustomView from 'next/filter/SaveCustomView.vue';
@@ -58,6 +59,7 @@ import {
 } from '../store/modules/conversations/helpers';
 import { CONVERSATION_EVENTS } from '../helper/AnalyticsHelper/events';
 import { ASSIGNEE_TYPE_TAB_PERMISSIONS } from 'dashboard/constants/permissions.js';
+import { isTabAllowed } from 'dashboard/helper/agentPermissions';
 
 const props = defineProps({
   conversationInbox: { type: [String, Number], default: 0 },
@@ -235,6 +237,13 @@ const assigneeTabItems = computed(() => {
         return false;
       }
       if (hideUnassignedForAgents.value && key === 'unassigned') {
+        return false;
+      }
+      // Permissões do atendente: sem a aba Grupos, a guia some.
+      if (
+        key === 'groups' &&
+        !isTabAllowed(currentUser.value, currentAccountId.value, 'groups')
+      ) {
         return false;
       }
       return true;
@@ -1068,6 +1077,7 @@ watch(conversationFilters, (newVal, oldVal) => {
     />
 
     <PushNotificationBanner :account-id="currentAccountId" />
+    <InstallAppBanner :account-id="currentAccountId" />
 
     <p
       v-if="!chatListLoading && !conversationList.length"

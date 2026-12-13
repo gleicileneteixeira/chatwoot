@@ -89,7 +89,7 @@ const doImport = async () => {
     formData.append('stage_id', selectedStageId.value);
     const response = await DealsAPI.importCsv(formData);
     result.value = response.data;
-    if (response.data.imported > 0) emit('imported');
+    if (response.data.imported > 0) emit('imported', selectedPipelineId.value);
   } catch (error) {
     useAlert(error?.response?.data?.message || t('KANBAN.API.ERROR'));
   } finally {

@@ -16,6 +16,7 @@ describe Notification::PushNotificationService do
         allow(fcm_double).to receive(:send_v1).and_return({ body: { 'results': [] }.to_json })
         allow(GlobalConfigService).to receive(:load).with('FIREBASE_PROJECT_ID', nil).and_return('test_project_id')
         allow(GlobalConfigService).to receive(:load).with('FIREBASE_CREDENTIALS', nil).and_return('test_credentials')
+        allow(GlobalConfigService).to receive(:load).with('LOGO_THUMBNAIL', nil).and_return('/brand-assets/logo_thumbnail.svg')
       end
 
       it 'sends webpush notifications for webpush subscription' do
@@ -27,6 +28,10 @@ describe Notification::PushNotificationService do
             message = JSON.parse(payload[:message])
             expect(message['title']).to eq(notification.browser_push_title)
             expect(message['body']).to eq(notification.browser_push_body)
+            # Agrupa por conversa, com ícone da instalação e a contagem da bolinha.
+            expect(message['tag']).to eq("conversation_#{notification.account.id}_#{notification.conversation.display_id}")
+            expect(message['icon']).to eq('/favicon-512x512.png')
+            expect(message).to have_key('unread_count')
           end
           expect(Notification::FcmService).not_to have_received(:new)
           expect(Rails.logger).to have_received(:info).with("Browser push sent to #{user.email} with title #{notification.browser_push_title}")

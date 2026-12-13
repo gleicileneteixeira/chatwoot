@@ -380,7 +380,6 @@ const moveStage = async (stage, direction) => {
       id: other.id,
       position: stage.position,
     });
-    await store.dispatch('kanban/getPipelines');
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   }
@@ -417,7 +416,6 @@ const onAddStage = async () => {
       name,
     });
     newStageName.value = '';
-    await store.dispatch('kanban/getPipelines');
   } catch (error) {
     useAlert(t('KANBAN.API.ERROR'));
   } finally {

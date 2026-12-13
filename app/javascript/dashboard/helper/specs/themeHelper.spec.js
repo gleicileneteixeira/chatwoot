@@ -58,12 +58,24 @@ describe('themeHelper', () => {
   });
 
   describe('normalizeThemeSettings', () => {
-    it('uses Viper as the default brand', () => {
+    it('uses Chatwoot as the default brand on a fresh installation', () => {
+      window.globalConfig = {};
       expect(normalizeThemeSettings({})).toMatchObject({
         appearance_mode: 'auto',
-        brand_theme: 'viper',
+        brand_theme: 'chatwoot',
         brand_intensity: 'balanced',
       });
+    });
+
+    it('keeps Viper as the default brand on a Viper installation', () => {
+      window.globalConfig = { INSTALLATION_NAME: 'ViperChat' };
+      expect(normalizeThemeSettings({}).brand_theme).toBe('viper');
+    });
+
+    it('maps the legacy original theme to Chatwoot', () => {
+      expect(
+        normalizeThemeSettings({ brand_theme: 'original' }).brand_theme
+      ).toBe('chatwoot');
     });
 
     it('normalizes colors and limits recent colors', () => {

@@ -49,7 +49,22 @@ class Conversations::PermissionFilterService
     allowed_ids = (internal_access_ids + internal_participant_ids + inbox_access_ids + team_access_ids).uniq
     return base_scope.none if allowed_ids.empty?
 
-    base_scope.where(id: allowed_ids)
+    apply_conversation_visibility(base_scope.where(id: allowed_ids))
+  end
+
+  # Permissões do atendente: quais conversas ele vê. Vale aqui, no
+  # servidor, para lista, kanban de conversas (Leads), busca e
+  # contadores de não lidas enxergarem o mesmo recorte. Sem
+  # configuração salva (ou administradora), nada muda.
+  def apply_conversation_visibility(scope)
+    case account_user&.conversation_visibility
+    when 'mine'
+      scope.where(assignee_id: user.id)
+    when 'mine_and_unassigned'
+      scope.where(assignee_id: [nil, user.id])
+    else
+      scope
+    end
   end
 
   def account_user

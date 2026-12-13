@@ -8,6 +8,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { useBulkActions } from 'dashboard/composables/chatlist/useBulkActions';
+import { useConversationRequiredAttributes } from 'dashboard/composables/useConversationRequiredAttributes';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import Draggable from 'vuedraggable';
 import { vOnClickOutside } from '@vueuse/components';
@@ -22,6 +23,7 @@ import BulkAgentActions from 'dashboard/components/widgets/conversation/conversa
 import BulkTeamActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkTeamActions.vue';
 
 const { t } = useI18n();
+const { checkMissingAttributes } = useConversationRequiredAttributes();
 const store = useStore();
 const router = useRouter();
 const { accountId } = useAccount();
@@ -72,6 +74,10 @@ const columnStyle = {
 
 const columns = ref({ open: [], pending: [], resolved: [] });
 const isLoading = ref(false);
+// O spinner de tela cheia só aparece na primeira carga. Nas seguintes
+// (filtro, caixa, Atualizar, reconexão) o quadro continua visível e os
+// dados trocam quando chegam — sem a piscada preta ao recarregar.
+const hasLoadedOnce = ref(false);
 const inboxFilter = ref('');
 const searchQuery = ref('');
 const lastUpdatedAt = ref(null);
@@ -91,6 +97,9 @@ const searchInput = ref(null);
 const showInboxMenu = ref(false);
 const attentionFilter = ref('');
 const showAttentionMenu = ref(false);
+// Filtro por etiqueta da conversa (ex.: follow-up): '' é todas.
+const labelFilter = ref('');
+const showLabelMenu = ref(false);
 // Sem quadradinho no card até segurar: o modo de seleção só entra
 // com o toque longo no card.
 const selectionMode = ref(false);
@@ -130,11 +139,13 @@ const lastUpdatedLabel = computed(() =>
 
 const inboxById = id => (inboxes.value || []).find(inbox => inbox.id === id);
 
+// Topo sem "Todas e Todas": todas as caixas mostra só "Caixa";
+// caixa específica mostra o nome dela no lugar da palavra.
 const inboxFilterLabel = computed(() => {
-  if (!inboxFilter.value) return t('KANBAN.CONVERSATION_KANBAN_ALL');
+  if (!inboxFilter.value) return t('KANBAN.CONVERSATION_KANBAN_INBOX');
   return (
     inboxById(Number(inboxFilter.value))?.name ||
-    t('KANBAN.CONVERSATION_KANBAN_ALL')
+    t('KANBAN.CONVERSATION_KANBAN_INBOX')
   );
 });
 
@@ -151,11 +162,35 @@ const attentionFilterLabel = computed(() => {
   return t(option?.labelKey || 'KANBAN.CONVERSATION_KANBAN_ALL');
 });
 
+const attentionFilterTitle = computed(
+  () =>
+    `${t('KANBAN.CONVERSATION_KANBAN_ATTENTION_FILTER')}: ${attentionFilterLabel.value}`
+);
+
 const onSelectAttention = value => {
   attentionFilter.value = value;
   showAttentionMenu.value = false;
   loadBoard();
 };
+
+const labelFilterTitle = computed(
+  () =>
+    `${t('KANBAN.CONVERSATION_KANBAN_LABEL_FILTER')}: ${
+      labelFilter.value || t('KANBAN.CONVERSATION_KANBAN_ALL_LABELS')
+    }`
+);
+
+const onSelectLabel = title => {
+  labelFilter.value = title;
+  showLabelMenu.value = false;
+  loadBoard();
+};
+
+// Mesmo critério do servidor (labels no ConversationFinder), para os
+// eventos ao vivo entrarem/saírem do quadro com o filtro ativo.
+const matchesLabelFilter = conversation =>
+  !labelFilter.value ||
+  (conversation.labels || []).includes(labelFilter.value);
 
 // Mesmo critério do servidor (attention_filter), para os eventos ao
 // vivo não colocarem no quadro um card fora do filtro. Os campos vêm
@@ -175,11 +210,24 @@ const matchesAttentionFilter = conversation => {
   }
 };
 
+// Prévia do card: última mensagem de verdade, nunca atividade
+// ("visualizada por", "marcada como pendente/resolvida"). O payload
+// da lista já traz last_non_activity_message; messages[0] pode ser
+// atividade no carregamento e mensagem real nos eventos ao vivo.
+const previewContent = conversation => {
+  if (conversation.last_non_activity_message?.content) {
+    return conversation.last_non_activity_message.content;
+  }
+  const last = conversation.messages?.[0];
+  // message_type 2 = atividade
+  return last && last.message_type !== 2 ? last.content || '' : '';
+};
+
 const matchesSearch = conversation => {
   const query = searchQuery.value.trim().toLowerCase();
   if (!query) return true;
   const name = (conversation.meta?.sender?.name || '').toLowerCase();
-  const preview = (conversation.messages?.[0]?.content || '').toLowerCase();
+  const preview = previewContent(conversation).toLowerCase();
   return name.includes(query) || preview.includes(query);
 };
 
@@ -210,6 +258,7 @@ const loadColumn = async (status, page = 1) => {
     inboxId: inboxFilter.value ? Number(inboxFilter.value) : undefined,
     assigneeType: 'all',
     attentionFilter: attentionFilter.value || undefined,
+    labels: labelFilter.value ? [labelFilter.value] : undefined,
     page,
     perPage: PAGE_SIZE,
   });
@@ -236,6 +285,7 @@ const loadBoard = async () => {
     // O quadro aparece quando a primeira coluna chegar; as outras
     // continuam carregando e aparecem sozinhas, sem travar a tela.
     await Promise.race(loads.map(promise => promise.catch(() => null)));
+    hasLoadedOnce.value = true;
     lastUpdatedAt.value = new Date();
   } finally {
     isLoading.value = false;
@@ -250,6 +300,7 @@ const loadMore = async status => {
   if (
     !hasMoreByStatus.value[status] ||
     loadingMoreByStatus.value[status] ||
+    isLoading.value ||
     isSearching.value
   ) {
     return;
@@ -300,13 +351,16 @@ const loadOpenColumn = async () => {
 // ADD_CONVERSATION; 'conversation.status_changed' e 'conversation.updated'
 // chegam como UPDATE_CONVERSATION. A inscrição na store reage a esses dois.
 const onConversationCreatedLive = conversation => {
-  if (!conversation || conversation.status !== 'open') return;
+  if (!conversation || !STATUSES.includes(conversation.status)) return;
   if (inboxFilter.value && Number(inboxFilter.value) !== conversation.inbox_id)
     return;
   if (!matchesAttentionFilter(conversation)) return;
-  const open = columns.value.open;
-  if (open.some(item => item.id === conversation.id)) return;
-  open.unshift(conversation);
+  if (!matchesLabelFilter(conversation)) return;
+  const alreadyOnBoard = STATUSES.some(status =>
+    columns.value[status].some(item => item.id === conversation.id)
+  );
+  if (alreadyOnBoard) return;
+  columns.value[conversation.status].unshift(conversation);
   lastUpdatedAt.value = new Date();
 };
 
@@ -330,9 +384,14 @@ const onConversationUpdatedLive = conversation => {
         ...columns.value[fromStatus][index],
         ...conversation,
       };
+      // O evento ao vivo traz messages[0] como última mensagem real
+      // (sem atividade); espelha na prévia para não ficar a antiga.
+      if (conversation.messages?.[0]) {
+        merged.last_non_activity_message = conversation.messages[0];
+      }
       // Com filtro ativo, quem deixou de casar com ele sai do quadro
       // (ex.: respondemos e o card some de Não respondidas).
-      if (matchesAttentionFilter(merged)) {
+      if (matchesAttentionFilter(merged) && matchesLabelFilter(merged)) {
         columns.value[fromStatus][index] = merged;
       } else {
         columns.value[fromStatus] = columns.value[fromStatus].filter(
@@ -347,7 +406,8 @@ const onConversationUpdatedLive = conversation => {
   );
   if (
     STATUSES.includes(conversation.status) &&
-    matchesAttentionFilter(conversation)
+    matchesAttentionFilter(conversation) &&
+    matchesLabelFilter(conversation)
   ) {
     columns.value[conversation.status].unshift({
       ...conversation,
@@ -446,11 +506,39 @@ const onCardLongPress = conversation => {
 };
 
 const onCloseQuickView = () => {
+  // Fechar não recarrega o quadro: a tela suspensa avisa cada
+  // alteração (lida, resposta, status, prioridade) e só o card
+  // afetado é atualizado, sem piscada e sem pedidos ao servidor.
   quickViewConversation.value = null;
-  // Recarrega para a bolinha de não lidas sumir (a conversa foi
-  // marcada como lida ao abrir a tela suspensa) e para o quadro
-  // refletir respostas e mudanças de status.
-  loadBoard();
+};
+
+// Atualiza só o card alterado na tela suspensa: mistura os campos,
+// move de coluna se o status mudou e tira do quadro se deixou de
+// casar com o filtro ativo.
+const applyConversationUpdate = changes => {
+  if (!changes?.id) return;
+  const fromStatus = STATUSES.find(status =>
+    (columns.value[status] || []).some(item => item.id === changes.id)
+  );
+  if (!fromStatus) return;
+  const index = columns.value[fromStatus].findIndex(
+    item => item.id === changes.id
+  );
+  const merged = { ...columns.value[fromStatus][index], ...changes };
+  columns.value[fromStatus] = columns.value[fromStatus].filter(
+    item => item.id !== changes.id
+  );
+  const toStatus = STATUSES.includes(merged.status)
+    ? merged.status
+    : fromStatus;
+  if (matchesAttentionFilter(merged) && matchesLabelFilter(merged)) {
+    if (toStatus === fromStatus) {
+      columns.value[toStatus].splice(index, 0, merged);
+    } else {
+      columns.value[toStatus].unshift(merged);
+    }
+  }
+  lastUpdatedAt.value = new Date();
 };
 
 const onQuickViewOpenFull = conversation => {
@@ -484,7 +572,7 @@ const onListChange = async (status, event) => {
       // Com filtro ativo, quem não casa mais com ele sai do quadro:
       // é o que o filtro significa (ex.: arrastar para Resolvido uma
       // conversa já respondida tira ela de Não respondidas).
-      if (!matchesAttentionFilter(moved)) {
+      if (!matchesAttentionFilter(moved) || !matchesLabelFilter(moved)) {
         columns.value[status] = columns.value[status].filter(
           item => item.id !== conversationId
         );
@@ -497,20 +585,90 @@ const onListChange = async (status, event) => {
   }
 };
 
-const afterBulk = async action => {
+// Ações em massa atualizam só os cards selecionados, sem recarregar
+// o quadro inteiro. A seleção é capturada antes porque a ação limpa
+// a seleção ao terminar; se a seleção continuar, a ação falhou (ou
+// nada pôde ser feito) e os cards ficam como estavam — o aviso de
+// erro já foi mostrado pela própria ação.
+const bulkLocal = async (action, applyToCard, onlyIds = null) => {
+  const ids = [...selectedConversations.value];
   await action();
-  await loadBoard();
+  const stillSelected = ids.some(id =>
+    selectedConversations.value.includes(id)
+  );
+  if (stillSelected) return;
+  (onlyIds || ids).forEach(id => {
+    const changes = applyToCard(id);
+    if (changes) applyConversationUpdate({ id, ...changes });
+  });
+  selectionMode.value = false;
 };
 
-const onBulkUpdate = status => afterBulk(() => onUpdateConversations(status));
+const findCard = id =>
+  STATUSES.flatMap(status => columns.value[status]).find(
+    item => item.id === id
+  );
+
+const onBulkUpdate = status => {
+  // Resolver pode pular conversas sem atributo obrigatório; só as
+  // que realmente mudaram são atualizadas no quadro.
+  let validIds = null;
+  if (status === 'resolved') {
+    validIds = selectedConversations.value.filter(id => {
+      const card = findCard(id);
+      const { hasMissing } = checkMissingAttributes(
+        card?.custom_attributes || {},
+        card
+      );
+      return !hasMissing;
+    });
+  }
+  return bulkLocal(
+    () => onUpdateConversations(status),
+    () => ({
+      status,
+      ...(status === 'resolved' ? { waiting_since: 0 } : {}),
+    }),
+    validIds
+  );
+};
 const onBulkAssignAgent = agent =>
-  afterBulk(() => onAssignAgent(agent));
+  bulkLocal(
+    () => onAssignAgent(agent),
+    id => ({
+      meta: {
+        ...findCard(id)?.meta,
+        assignee: { id: agent.id, name: agent.name },
+        assignee_type: 'User',
+      },
+    })
+  );
 const onBulkAssignLabels = labels =>
-  afterBulk(() => onAssignLabels(labels));
+  bulkLocal(
+    () => onAssignLabels(labels),
+    id => ({
+      labels: [...new Set([...(findCard(id)?.labels || []), ...labels])],
+    })
+  );
 const onBulkRemoveLabels = labels =>
-  afterBulk(() => onRemoveLabels(labels));
+  bulkLocal(
+    () => onRemoveLabels(labels),
+    id => ({
+      labels: (findCard(id)?.labels || []).filter(
+        label => !labels.includes(label)
+      ),
+    })
+  );
 const onBulkAssignTeam = team =>
-  afterBulk(() => onAssignTeamsForBulk(team));
+  bulkLocal(
+    () => onAssignTeamsForBulk(team),
+    id => ({
+      meta: {
+        ...findCard(id)?.meta,
+        team: { id: team.id, name: team.name },
+      },
+    })
+  );
 </script>
 
 <template>
@@ -543,7 +701,7 @@ const onBulkAssignTeam = team =>
         </button>
         <ul
           v-if="showInboxMenu"
-          class="absolute left-0 z-20 mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+          class="absolute left-0 z-20 mt-1 max-h-72 w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
         >
           <li>
             <button
@@ -580,7 +738,7 @@ const onBulkAssignTeam = team =>
       >
         <button
           type="button"
-          :title="t('KANBAN.CONVERSATION_KANBAN_ATTENTION_FILTER')"
+          :title="attentionFilterTitle"
           class="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
           :class="
             attentionFilter
@@ -590,7 +748,11 @@ const onBulkAssignTeam = team =>
           @click="showAttentionMenu = !showAttentionMenu"
         >
           <span class="i-lucide-filter size-4 shrink-0" />
-          <span class="max-w-40 truncate">{{ attentionFilterLabel }}</span>
+          <!-- "Todas" não mostra palavra: só ícone + setinha. Nome
+               aparece quando um filtro específico está ativo. -->
+          <span v-if="attentionFilter" class="max-w-40 truncate">
+            {{ attentionFilterLabel }}
+          </span>
           <span
             class="i-lucide-chevron-down size-4 shrink-0 transition-transform"
             :class="showAttentionMenu ? 'rotate-180' : ''"
@@ -598,7 +760,7 @@ const onBulkAssignTeam = team =>
         </button>
         <ul
           v-if="showAttentionMenu"
-          class="absolute left-0 z-20 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+          class="absolute right-0 z-20 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
         >
           <li v-for="option in ATTENTION_FILTERS" :key="option.value">
             <button
@@ -609,6 +771,72 @@ const onBulkAssignTeam = team =>
               <span class="truncate">{{ t(option.labelKey) }}</span>
               <span
                 v-if="attentionFilter === option.value"
+                class="i-lucide-check size-4 shrink-0 text-violet-500"
+              />
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div
+        class="relative"
+        v-on-click-outside="() => (showLabelMenu = false)"
+        @keydown.esc="showLabelMenu = false"
+      >
+        <button
+          type="button"
+          :title="labelFilterTitle"
+          class="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          :class="
+            labelFilter
+              ? 'border-violet-400 text-violet-700 dark:border-violet-500 dark:text-violet-300'
+              : ''
+          "
+          @click="showLabelMenu = !showLabelMenu"
+        >
+          <span class="i-lucide-tag size-4 shrink-0" />
+          <!-- Sem etiqueta, só ícone + setinha; com etiqueta, o nome
+               dela junto, igual ao filtro de atenção. -->
+          <span v-if="labelFilter" class="max-w-32 truncate">
+            {{ labelFilter }}
+          </span>
+          <span
+            class="i-lucide-chevron-down size-4 shrink-0 transition-transform"
+            :class="showLabelMenu ? 'rotate-180' : ''"
+          />
+        </button>
+        <ul
+          v-if="showLabelMenu"
+          class="absolute right-0 z-20 mt-1 max-h-72 w-56 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+        >
+          <li>
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="onSelectLabel('')"
+            >
+              {{ t('KANBAN.CONVERSATION_KANBAN_ALL_LABELS') }}
+              <span
+                v-if="!labelFilter"
+                class="i-lucide-check size-4 shrink-0 text-violet-500"
+              />
+            </button>
+          </li>
+          <li v-for="label in accountLabels" :key="label.id">
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="onSelectLabel(label.title)"
+            >
+              <span class="flex min-w-0 items-center gap-2">
+                <!-- Cor da etiqueta vem do dado. -->
+                <span
+                  class="size-2.5 shrink-0 rounded-full"
+                  :style="{ backgroundColor: label.color }"
+                />
+                <span class="truncate">{{ label.title }}</span>
+              </span>
+              <span
+                v-if="labelFilter === label.title"
                 class="i-lucide-check size-4 shrink-0 text-violet-500"
               />
             </button>
@@ -704,7 +932,7 @@ const onBulkAssignTeam = team =>
     </div>
 
     <div
-      v-if="isLoading"
+      v-if="isLoading && !hasLoadedOnce"
       class="flex flex-1 items-center justify-center"
     >
       <Spinner />
@@ -713,7 +941,7 @@ const onBulkAssignTeam = team =>
       <section
         v-for="status in STATUSES"
         :key="status"
-        class="flex w-80 shrink-0 flex-col rounded-xl border"
+        class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-xl border"
         :class="columnStyle[status].column"
       >
         <header
@@ -776,7 +1004,7 @@ const onBulkAssignTeam = team =>
       :conversation="quickViewConversation"
       :inbox="inboxById(quickViewConversation.inbox_id)"
       @close="onCloseQuickView"
-      @board-updated="loadBoard"
+      @conversation-updated="applyConversationUpdate"
       @open-full="onQuickViewOpenFull"
     />
   </div>

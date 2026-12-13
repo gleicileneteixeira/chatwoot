@@ -421,7 +421,7 @@ const save = async () => {
           </div>
         </dl>
       </div>
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
         <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
           {{ t('KANBAN.STAGES') }}
           <select
@@ -453,7 +453,7 @@ const save = async () => {
           </select>
         </label>
       </div>
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
         <label class="flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">
           {{ t('KANBAN.DEAL_SOURCE') }}
           <select
@@ -491,7 +491,7 @@ const save = async () => {
         :label="t('KANBAN.COMPANY_NAME')"
         :placeholder="t('KANBAN.COMPANY_NAME_PLACEHOLDER')"
       />
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2">
         <Input
           v-model="form.amount"
           type="number"

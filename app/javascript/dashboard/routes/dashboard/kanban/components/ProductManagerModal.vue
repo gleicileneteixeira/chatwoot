@@ -110,7 +110,7 @@ const onConfirmDialog = async () => {
 
 onMounted(async () => {
   dialogRef.value?.open?.();
-  isLoading.value = true;
+  isLoading.value = products.value.length === 0;
   try {
     await store.dispatch('kanban/getProducts');
   } catch (error) {

@@ -301,8 +301,8 @@ const filterParams = () => ({
   status: filters.status || undefined,
 });
 
-const fetchDay = async () => {
-  isLoadingDay.value = true;
+const fetchDay = async ({ silent = false } = {}) => {
+  if (!silent) isLoadingDay.value = true;
   const startAt = startOfLocalDay(selectedDate.value);
   const endAt = new Date(startAt);
   endAt.setDate(endAt.getDate() + 1);
@@ -322,8 +322,8 @@ const fetchDay = async () => {
   }
 };
 
-const fetchWeek = async () => {
-  isLoadingWeek.value = true;
+const fetchWeek = async ({ silent = false } = {}) => {
+  if (!silent) isLoadingWeek.value = true;
   const startAt = selectedWeekStart.value;
   const endAt = new Date(startAt);
   endAt.setDate(endAt.getDate() + 7);
@@ -343,8 +343,8 @@ const fetchWeek = async () => {
   }
 };
 
-const fetchMonth = async () => {
-  isLoadingMonth.value = true;
+const fetchMonth = async ({ silent = false } = {}) => {
+  if (!silent) isLoadingMonth.value = true;
   const startAt = new Date(
     visibleMonth.value.getFullYear(),
     visibleMonth.value.getMonth(),
@@ -367,7 +367,26 @@ const fetchMonth = async () => {
   }
 };
 
-const refresh = () => Promise.all([fetchDay(), fetchWeek(), fetchMonth()]);
+// Sem sobrepor pedidos: se um refresh ainda está voltando, o próximo
+// (polling de 15s) é pulado em vez de empilhar 3 pedidos novos.
+let refreshPromise = null;
+const refresh = ({ silent = false } = {}) => {
+  if (refreshPromise) {
+    // Polling pula; ação da pessoa espera o atual e busca de novo,
+    // para não mostrar dado de antes da ação.
+    return silent
+      ? refreshPromise
+      : refreshPromise.then(() => refresh({ silent }));
+  }
+  refreshPromise = Promise.all([
+    fetchDay({ silent }),
+    fetchWeek({ silent }),
+    fetchMonth({ silent }),
+  ]).finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+};
 const applyFilters = async () => {
   isFiltersVisible.value = false;
   await refresh();
@@ -672,7 +691,11 @@ onMounted(async () => {
     store.dispatch('labels/get'),
   ]);
   await refresh();
-  pollingTimer = window.setInterval(refresh, 15000);
+  // Polling silencioso: não liga spinner sobre o calendário e não
+  // busca com a aba escondida.
+  pollingTimer = window.setInterval(() => {
+    if (!document.hidden) refresh({ silent: true });
+  }, 15000);
 });
 onBeforeUnmount(() => {
   isFiltersVisible.value = false;
@@ -703,7 +726,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <Button
           label="Filtros"
           icon="i-lucide-list-filter"
@@ -833,7 +856,7 @@ onBeforeUnmount(() => {
               </span>
             </button>
             <div
-              v-if="isLoadingMonth"
+              v-if="isLoadingMonth && !monthItems.length"
               class="absolute inset-0 flex items-center justify-center rounded-lg bg-n-alpha-3/70"
             >
               <Spinner :size="24" />
@@ -1167,7 +1190,7 @@ onBeforeUnmount(() => {
             disable-local-filtering
             :is-loading="isSearchingConversation"
             search-placeholder="Pesquise por nome, telefone ou número da conversa"
-            class="top-full start-0 z-[100] mt-1 w-full min-w-96"
+            class="top-full start-0 z-[100] mt-1 w-full max-w-[calc(100vw-4rem)] sm:min-w-96"
             @search="searchConversations"
             @action="selectConversation"
           />

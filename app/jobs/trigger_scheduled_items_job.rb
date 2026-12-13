@@ -17,6 +17,9 @@ class TriggerScheduledItemsJob < ApplicationJob
     # Job to send deal task messages whose scheduled time has arrived
     Kanban::DealTaskMessageJob.perform_later
 
+    # Job to push-notify the assignee when a reminder task comes due
+    Kanban::TaskReminderJob.perform_later
+
     # Job to auto-resolve conversations
     Account::ConversationsResolutionSchedulerJob.perform_later
 

@@ -37,6 +37,39 @@ RSpec.describe AccountUser do
     end
   end
 
+  describe 'agent_permissions' do
+    it 'defaults to everything allowed' do
+      expect(account_user.allowed_tabs).to eq(AccountUser::AGENT_PERMISSION_TABS)
+      expect(account_user.conversation_visibility).to eq('all')
+      expect(account_user.deal_visibility).to eq('all')
+      expect(account_user.can_delete_deals?).to be(false)
+    end
+
+    it 'applies the saved restriction for agents' do
+      account_user.update!(agent_permissions: {
+                             'tabs' => %w[conversations leads],
+                             'conversation_visibility' => 'mine_and_unassigned',
+                             'deal_visibility' => 'mine',
+                             'can_delete_deals' => true
+                           })
+
+      expect(account_user.allowed_tabs).to eq(%w[leads conversations])
+      expect(account_user.tab_allowed?('kanban')).to be(false)
+      expect(account_user.conversation_visibility).to eq('mine_and_unassigned')
+      expect(account_user.deal_visibility).to eq('mine')
+      expect(account_user.can_delete_deals?).to be(true)
+    end
+
+    it 'never restricts administrators' do
+      account_user.update!(agent_permissions: { 'tabs' => %w[leads], 'conversation_visibility' => 'mine' })
+      account_user.administrator!
+
+      expect(account_user.allowed_tabs).to eq(AccountUser::AGENT_PERMISSION_TABS)
+      expect(account_user.conversation_visibility).to eq('all')
+      expect(account_user.can_delete_deals?).to be(true)
+    end
+  end
+
   describe 'destroy call agent::destroy service' do
     it 'gets created with the right default settings' do
       create(:conversation, account: account_user.account, assignee: account_user.user, inbox: inbox)

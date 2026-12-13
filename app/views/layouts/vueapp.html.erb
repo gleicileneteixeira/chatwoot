@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<% brand_palette_class = ENV['BRAND_PALETTE'] == 'default' ? nil : 'brand-viper' %>
+<% brand_palette_class = InstallationBranding.palette_class %>
 <html class="<%= brand_palette_class %>">
   <head>
     <title>
@@ -7,13 +7,21 @@
     </title>
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, user-scalable=0"/>
     <% if @global_config['DISPLAY_MANIFEST'] %>
-      <meta name="msapplication-TileColor" content="#6F3935">
-      <meta name="msapplication-TileImage" content="/ms-icon-144x144.png">
-      <meta name="theme-color" content="#6F3935">
+      <meta name="msapplication-TileColor" content="<%= InstallationBranding.color %>">
+      <meta name="msapplication-TileImage" content="<%= InstallationBranding.favicon %>">
+      <meta name="theme-color" content="<%= InstallationBranding.color %>">
+      <meta name="mobile-web-app-capable" content="yes">
+      <meta name="apple-mobile-web-app-capable" content="yes">
+      <meta name="apple-mobile-web-app-status-bar-style" content="default">
+      <meta name="apple-mobile-web-app-title" content="<%= @global_config['INSTALLATION_NAME'] %>">
       <meta name="description" content="<%= @global_config['INSTALLATION_NAME'] %> is a customer support solution that helps companies engage customers over Messenger, Twitter, Telegram, WeChat, Whatsapp. Simply connect your channels and converse with your customers from a single place. Easily add new agents to your system and have them own and resolve conversations with customers. <%= @global_config['INSTALLATION_NAME'] %> also gives you real-time reports to measure your team's performance, canned responses to easily respond to frequently asked questions and private notes for agents to collaborate among themselves.">
       <% if ENV['IOS_APP_IDENTIFIER'].present? %>
         <meta name="apple-itunes-app" content='app-id=<%= ENV['IOS_APP_IDENTIFIER'] %>'>
       <% end %>
+<% if InstallationBranding.stock_viper_icons? %>
+      <%# apple-touch-icon.png está vazio (0 bytes) no repositório; o link
+          aponta para o ícone 180 válido que já existe, sem binário novo. %>
+      <link rel="apple-touch-icon" href="/apple-icon-180x180.png">
       <link rel="apple-touch-icon" sizes="57x57" href="/apple-icon-57x57.png">
       <link rel="apple-touch-icon" sizes="60x60" href="/apple-icon-60x60.png">
       <link rel="apple-touch-icon" sizes="72x72" href="/apple-icon-72x72.png">
@@ -27,9 +35,14 @@
       <link class="favicon" rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
       <link class="favicon" rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
       <link class="favicon" rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<% else %>
+      <link rel="apple-touch-icon" sizes="180x180" href="<%= InstallationBranding.favicon %>">
+      <link class="favicon" rel="icon" sizes="32x32" href="<%= InstallationBranding.favicon %>">
+      <link class="favicon" rel="icon" sizes="16x16" href="<%= InstallationBranding.favicon %>">
+<% end %>
       <link rel="manifest" href="/manifest.json">
     <% end %>
-    <link rel="icon" type="image/png" sizes="512x512" href="<%= @global_config['LOGO_THUMBNAIL'] %>">
+    <link rel="icon" sizes="512x512" href="<%= InstallationBranding.favicon %>">
     <%= csrf_meta_tags %>
     <script>
       window.chatwootConfig = {

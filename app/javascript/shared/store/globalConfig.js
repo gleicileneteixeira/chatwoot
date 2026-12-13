@@ -18,6 +18,8 @@ const {
   LOGO_THUMBNAIL: logoThumbnail,
   LOGO: logo,
   LOGO_DARK: logoDark,
+  BRAND_COLOR: brandColor,
+  FAVICON: favicon,
   PRIVACY_URL: privacyURL,
   IS_ENTERPRISE: isEnterprise,
   TERMS_URL: termsURL,
@@ -50,6 +52,8 @@ const state = {
   logo,
   logoDark,
   logoThumbnail,
+  brandColor,
+  favicon,
   privacyURL,
   termsURL,
   unoapiApiUrl: unoapiApiUrl || '',
@@ -64,8 +68,10 @@ const state = {
 export const getters = {
   get: $state => $state,
   isOnChatwootCloud: $state => $state.deploymentEnv === 'cloud',
-  isACustomBrandedInstance: $state => $state.installationName !== 'ViperChat',
-  isAChatwootInstance: $state => $state.installationName === 'ViperChat',
+  isACustomBrandedInstance: $state =>
+    !['ViperChat', 'Chatwoot'].includes($state.installationName),
+  isAChatwootInstance: $state =>
+    ['ViperChat', 'Chatwoot'].includes($state.installationName),
 };
 
 export const actions = {};

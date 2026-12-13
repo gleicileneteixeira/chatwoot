@@ -23,6 +23,9 @@ const isRequestingQr = ref(false);
 const isLoggingOut = ref(false);
 
 let pollTimer = null;
+let isFetchingState = false;
+let pollFailures = 0;
+let nextPollAt = 0;
 
 const state = computed(() => loginState.value?.state || '');
 const phone = computed(() => loginState.value?.phone || '');
@@ -45,24 +48,38 @@ const stopPolling = () => {
 };
 
 const fetchState = async () => {
+  // Sem sobrepor pedidos se a ponte/WAHA demorar mais que o intervalo.
+  if (isFetchingState) return;
+  isFetchingState = true;
   try {
     const data = await store.dispatch(
       'inboxes/getWhatsappLiteLoginState',
       props.inboxId
     );
     wahaError.value = Boolean(data.error);
+    pollFailures = data.error ? pollFailures + 1 : 0;
     loginState.value = data.error ? null : data;
     if (data.state === 'open') {
       stopPolling();
     }
   } catch (error) {
     wahaError.value = true;
+    pollFailures += 1;
+  } finally {
+    isFetchingState = false;
+    // Com a ponte/WAHA fora do ar, espaça as tentativas (3s -> até 30s)
+    // em vez de bater 20x/minuto para sempre.
+    const backoff = Math.min(pollFailures, 10) * POLL_INTERVAL_MS;
+    nextPollAt = Date.now() + backoff;
   }
 };
 
 const startPolling = () => {
   stopPolling();
-  pollTimer = setInterval(fetchState, POLL_INTERVAL_MS);
+  pollTimer = setInterval(() => {
+    if (document.hidden || Date.now() < nextPollAt) return;
+    fetchState();
+  }, POLL_INTERVAL_MS);
 };
 
 const requestQr = async () => {
