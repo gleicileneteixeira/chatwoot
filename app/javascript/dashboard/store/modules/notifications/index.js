@@ -6,7 +6,10 @@ const state = {
   meta: {
     count: 0,
     currentPage: 1,
-    unreadCount: 0,
+    // null = ainda não carregou do servidor. Nascer em 0 fazia a bolinha
+    // do ícone do app (celular) ser limpa ao abrir, antes da contagem
+    // real chegar — sumia mesmo sem abrir conversa nenhuma.
+    unreadCount: null,
   },
   records: {},
   uiFlags: {

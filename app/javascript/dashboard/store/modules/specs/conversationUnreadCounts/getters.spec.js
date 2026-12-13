@@ -55,6 +55,15 @@ describe('#getters', () => {
     expect(getters.getAllUnreadCount(state)).toBe(7);
   });
 
+  it('returns null badge count until the real count loads', () => {
+    expect(
+      getters.getBadgeUnreadCount({ allCount: 0, loaded: false })
+    ).toBeNull();
+    expect(getters.getBadgeUnreadCount({ allCount: 3, loaded: true })).toBe(
+      3
+    );
+  });
+
   it('returns filtered unread counts', () => {
     const state = {
       allCount: 0,

@@ -3,6 +3,10 @@ import types from '../mutation-types';
 
 export const state = {
   allCount: 0,
+  // false até a primeira contagem real chegar do servidor. A bolinha do
+  // ícone (celular/PWA) usa isso para não limpar ao abrir o atalho:
+  // contagem desconhecida não mexe na bolinha, só o número real atualiza.
+  loaded: false,
   inboxes: {},
   labels: {},
   teams: {},
@@ -31,6 +35,11 @@ const normalizeCounts = counts => {
 export const getters = {
   getAllUnreadCount($state) {
     return $state.allCount;
+  },
+  // Para a bolinha do favicon/ícone: null enquanto a contagem real não
+  // chegou, para abrir o atalho não limpar a bolinha.
+  getBadgeUnreadCount($state) {
+    return $state.loaded ? $state.allCount : null;
   },
   getInboxUnreadCount: $state => inboxId => {
     return $state.inboxes[String(inboxId)] || 0;
@@ -77,12 +86,13 @@ export const actions = {
     }
   },
   clear({ commit }) {
-    commit(types.SET_CONVERSATION_UNREAD_COUNTS, {});
+    commit(types.SET_CONVERSATION_UNREAD_COUNTS, { loaded: false });
   },
 };
 
 export const mutations = {
   [types.SET_CONVERSATION_UNREAD_COUNTS]($state, payload = {}) {
+    $state.loaded = payload.loaded !== false;
     $state.allCount = normalizeCount(payload.all_count);
     $state.inboxes = normalizeCounts(payload.inboxes);
     $state.labels = normalizeCounts(payload.labels);

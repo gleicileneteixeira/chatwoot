@@ -65,9 +65,14 @@ class Notification::PushNotificationService
     '/favicon-512x512.png'
   end
 
-  # Mesma contagem do sino: notificações de conversas aguardando resposta.
+  # Bolinha do ícone: conversas abertas não lidas, mesma contagem da barra
+  # lateral do site (não o sino de notificações). Abrir a conversa baixa;
+  # só abrir o atalho não zera.
   def unread_count
-    @unread_count ||= NotificationFinder.new(user, notification.account).unread_count
+    @unread_count ||= ::Conversations::UnreadCounts::Counter.new(account: notification.account, user: user).perform[:all_count]
+  rescue StandardError => e
+    Rails.logger.warn("Push badge count failed: #{e.message}")
+    @unread_count = NotificationFinder.new(user, notification.account).unread_count
   end
 
   def push_url

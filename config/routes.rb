@@ -186,6 +186,10 @@ Rails.application.routes.draw do
               get :logs
             end
           end
+          resource :google_workspace, only: [:show, :update, :destroy], controller: 'google_workspace' do
+            post :authorize
+            post :sync_now
+          end
           resources :ai_hub_credentials, only: [:index, :show, :create, :update, :destroy] do
             member do
               post :test_connection
@@ -818,6 +822,7 @@ Rails.application.routes.draw do
 
   get 'microsoft/callback', to: 'microsoft/callbacks#show'
   get 'google/callback', to: 'google/callbacks#show'
+  get 'google/workspace/callback', to: 'google/workspace_callbacks#show'
   get 'instagram/callback', to: 'instagram/callbacks#show'
   get 'tiktok/callback', to: 'tiktok/callbacks#show'
   get 'notion/callback', to: 'notion/callbacks#show'

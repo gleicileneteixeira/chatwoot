@@ -1,6 +1,6 @@
 // Bolinha com número sobre o favicon (estilo WhatsApp Web) e bolinha no
-// ícone do app instalado. A contagem é a mesma do sino: notificações de
-// conversas aguardando resposta (notifications/getUnreadCount).
+// ícone do atalho/PWA. A contagem é a de conversas abertas não lidas da
+// barra lateral (conversationUnreadCounts), não a do sino de notificações.
 //
 // O desenho é feito sobre o favicon atual da página (href lido na hora),
 // sem fixar caminho: assim acompanha logo/favicon personalizado da
@@ -140,6 +140,10 @@ const updateTabTitle = count => {
 };
 
 export const updateNotificationBadges = count => {
+  // Contagem ainda desconhecida (app acabou de abrir): não mexe na
+  // bolinha. Só o número real do servidor atualiza — abrir o app não
+  // zera; abrir a conversa é que baixa a contagem daquela.
+  if (count === null || count === undefined) return;
   setFaviconBadge(count);
   setAppBadgeCount(count);
   updateTabTitle(Math.max(0, Number(count) || 0));

@@ -71,7 +71,7 @@ export default {
       isRTL: 'accounts/isRTL',
       currentUser: 'getCurrentUser',
       authUIFlags: 'getAuthUIFlags',
-      notificationUnreadCount: 'notifications/getUnreadCount',
+      badgeUnreadCount: 'conversationUnreadCounts/getBadgeUnreadCount',
     }),
     hideOnOnboardingView() {
       return !isOnOnboardingView(this.$route);
@@ -82,9 +82,11 @@ export default {
   },
 
   watch: {
-    // Bolinha com número no favicon e no ícone do app instalado, seguindo
-    // a mesma contagem do sino (conversas aguardando resposta).
-    notificationUnreadCount: {
+    // Bolinha com número no favicon e no ícone do atalho/PWA, seguindo a
+    // contagem de conversas abertas não lidas da barra lateral (não o
+    // sino de notificações). Null = ainda não carregou: não mexe na
+    // bolinha, abrir o atalho não zera; abrir a conversa é que baixa.
+    badgeUnreadCount: {
       immediate: true,
       handler(count) {
         updateNotificationBadges(count);
@@ -180,7 +182,7 @@ export default {
   <div
     v-if="!authUIFlags.isFetching"
     id="app"
-    class="flex flex-col w-full h-screen min-h-0 bg-n-background"
+    class="flex flex-col w-full h-dvh min-h-0 bg-n-background"
     :class="{ 'native-safe-area': isNativeApp }"
     :dir="isRTL ? 'rtl' : 'ltr'"
   >

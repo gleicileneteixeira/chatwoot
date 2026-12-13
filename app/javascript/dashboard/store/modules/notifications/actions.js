@@ -58,7 +58,9 @@ export const actions = {
     commit(types.SET_NOTIFICATIONS_UI_FLAG, { isUpdating: true });
     try {
       await NotificationsAPI.read(primaryActorType, primaryActorId);
-      commit(types.SET_NOTIFICATIONS_UNREAD_COUNT, unreadCount - 1);
+      if (typeof unreadCount === 'number') {
+        commit(types.SET_NOTIFICATIONS_UNREAD_COUNT, unreadCount - 1);
+      }
       commit(types.READ_NOTIFICATION, { id, read_at: new Date() });
       commit(types.SET_NOTIFICATIONS_UI_FLAG, { isUpdating: false });
     } catch (error) {
@@ -92,7 +94,9 @@ export const actions = {
     commit(types.SET_NOTIFICATIONS_UI_FLAG, { isDeleting: true });
     try {
       await NotificationsAPI.delete(notification.id);
-      commit(types.SET_NOTIFICATIONS_UNREAD_COUNT, unreadCount - 1);
+      if (typeof unreadCount === 'number') {
+        commit(types.SET_NOTIFICATIONS_UNREAD_COUNT, unreadCount - 1);
+      }
       commit(types.DELETE_NOTIFICATION, { notification, count, unreadCount });
       commit(types.SET_NOTIFICATIONS_UI_FLAG, { isDeleting: false });
     } catch (error) {

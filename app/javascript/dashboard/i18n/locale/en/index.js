@@ -25,6 +25,7 @@ import inboxMgmt from './inboxMgmt.json';
 import integrationApps from './integrationApps.json';
 import integrations from './integrations.json';
 import aiHub from './aiHub.json';
+import googleWorkspace from './googleWorkspace.json';
 import kanban from './kanban.json';
 import accountBackup from './accountBackup.json';
 import conversationFlow from './conversationFlow.json';
@@ -76,6 +77,7 @@ export default {
   ...integrationApps,
   ...integrations,
   ...aiHub,
+  ...googleWorkspace,
   ...kanban,
   ...accountBackup,
   ...conversationFlow,

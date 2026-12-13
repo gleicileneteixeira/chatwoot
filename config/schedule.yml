@@ -103,3 +103,9 @@ ai_hub_rescue_job:
   cron: '*/1 * * * *'
   class: 'AiHub::RescueJob'
   queue: scheduled_jobs
+
+# Google Agenda + Contatos: sincroniza dos dois lados a cada 15 minutos
+google_sync_job:
+  cron: '*/15 * * * *'
+  class: 'Google::SyncJob'
+  queue: scheduled_jobs

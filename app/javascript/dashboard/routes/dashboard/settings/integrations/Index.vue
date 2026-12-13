@@ -47,6 +47,17 @@ onMounted(() => {
       />
     </template>
     <template #body>
+      <RouterLink
+        :to="{ name: 'settings_integrations_google_workspace' }"
+        class="mb-4 flex flex-col gap-1 rounded-lg border border-n-weak p-4"
+      >
+        <span class="text-sm font-semibold text-n-slate-12">
+          {{ $t('GOOGLE_WORKSPACE.TITLE') }}
+        </span>
+        <span class="text-sm text-n-slate-11">
+          {{ $t('GOOGLE_WORKSPACE.DESCRIPTION') }}
+        </span>
+      </RouterLink>
       <div class="flex-grow flex-shrink overflow-auto">
         <span
           v-if="!filteredIntegrationList.length && searchQuery"
