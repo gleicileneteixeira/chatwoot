@@ -272,5 +272,3 @@ const sortedInboxes = computed(() =>
     </template>
   </SettingsLayout>
 </template>
-</atem:invoke>
-</atem:function_calls>
