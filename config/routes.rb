@@ -157,8 +157,12 @@ Rails.application.routes.draw do
           # Construtor de fluxos (Typebot dentro do Chatwoot), parte 1:
           # construtor + blocos básicos + gatilho na conversa.
           resources :conversation_flows, only: [:index, :show, :create, :update, :destroy] do
+            collection do
+              get :available
+            end
             member do
               get :runs
+              post :execute
             end
           end
           resources :flow_media, only: [:index, :create, :destroy]

@@ -23,6 +23,7 @@ import CustomAttributes from './customAttributes/CustomAttributes.vue';
 import SharedFiles from './SharedFiles.vue';
 import Draggable from 'vuedraggable';
 import MacrosList from './Macros/List.vue';
+import FlowLauncher from './Flows/FlowLauncher.vue';
 import ShopifyOrdersList from 'dashboard/components/widgets/conversation/ShopifyOrdersList.vue';
 import SidebarActionsHeader from 'dashboard/components-next/SidebarActionsHeader.vue';
 import LinearIssuesList from 'dashboard/components/widgets/conversation/linear/IssuesList.vue';
@@ -109,6 +110,7 @@ const shouldShowSidebarItem = element => {
     'conversation_participants',
     'conversation_info',
     'macros',
+    'automation_flows',
     'linear_issues',
   ].includes(element.name);
 };
@@ -317,6 +319,24 @@ onMounted(() => {
               <MacrosList :conversation-id="conversationId" />
             </AccordionItem>
           </woot-feature-toggle>
+          <div
+            v-else-if="
+              shouldShowSidebarItem(element) &&
+              element.name === 'automation_flows'
+            "
+          >
+            <AccordionItem
+              :title="$t('CONVERSATION_FLOW.LAUNCHER.TITLE')"
+              :is-open="isContactSidebarItemOpen('is_automation_flows_open')"
+              compact
+              @toggle="
+                value =>
+                  toggleSidebarUIState('is_automation_flows_open', value)
+              "
+            >
+              <FlowLauncher :conversation-id="conversationId" />
+            </AccordionItem>
+          </div>
           <div
             v-else-if="
               shouldShowSidebarItem(element) &&

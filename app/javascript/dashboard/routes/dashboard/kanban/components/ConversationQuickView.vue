@@ -63,6 +63,7 @@ import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/cons
 import AttachmentsPreview from 'dashboard/components/widgets/AttachmentsPreview.vue';
 import ReplyToMessage from 'dashboard/components/widgets/conversation/ReplyToMessage.vue';
 import ScrollToBottomButton from 'dashboard/components/widgets/conversation/ScrollToBottomButton.vue';
+import FlowLauncher from 'dashboard/routes/dashboard/conversation/Flows/FlowLauncher.vue';
 import StickerPickerDialog from 'dashboard/components-next/whatsapp/StickerPickerDialog.vue';
 
 const EmojiIconPicker = defineAsyncComponent(
@@ -270,6 +271,7 @@ const currentPriorityOption = computed(
     priorityOptions[0]
 );
 const showPriorityMenu = ref(false);
+const showFlowMenu = ref(false);
 
 const setPriority = async option => {
   showPriorityMenu.value = false;
@@ -1408,6 +1410,34 @@ onUnmounted(() => {
               </button>
           </div>
           <div class="flex items-center gap-1.5">
+              <!-- Chamar fluxo de automação nesta conversa (igual macro) -->
+              <div
+                class="relative"
+                v-on-click-outside="() => (showFlowMenu = false)"
+                @keydown.esc="showFlowMenu = false"
+              >
+                <button
+                  type="button"
+                  :title="t('CONVERSATION_FLOW.LAUNCHER.TITLE')"
+                  class="flex items-center gap-0.5 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                  @click="showFlowMenu = !showFlowMenu"
+                >
+                  <span class="i-lucide-workflow size-4" />
+                  <span
+                    class="i-lucide-chevron-down size-3.5 shrink-0 text-slate-400 transition-transform"
+                    :class="showFlowMenu ? 'rotate-180' : ''"
+                  />
+                </button>
+                <div
+                  v-if="showFlowMenu"
+                  class="absolute right-0 z-30 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <p class="px-3 pt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                    {{ t('CONVERSATION_FLOW.LAUNCHER.TITLE') }}
+                  </p>
+                  <FlowLauncher :conversation-id="props.conversation.id" />
+                </div>
+              </div>
               <!-- Prioridade: mesmo ícone de barrinhas e cores da tela de
                 conversas, controle compacto com setinha. -->
               <div

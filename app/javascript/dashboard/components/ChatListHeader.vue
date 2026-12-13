@@ -1,6 +1,10 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { useAccount } from 'dashboard/composables/useAccount';
+import { useMapGetter } from 'dashboard/composables/store.js';
+import SidebarNotificationBell from 'dashboard/components-next/sidebar/SidebarNotificationBell.vue';
 import { formatNumber } from '@chatwoot/utils';
 import wootConstants from 'dashboard/constants/globals';
 
@@ -28,6 +32,32 @@ const emit = defineEmits([
 ]);
 
 const { uiSettings, updateUISettings } = useUISettings();
+const { accountScopedRoute } = useAccount();
+const router = useRouter();
+const notificationUnreadCount = useMapGetter('notifications/getUnreadCount');
+
+const showQuickSearch = ref(false);
+const quickSearchTerm = ref('');
+const quickSearchInput = ref(null);
+
+const closeQuickSearch = () => {
+  showQuickSearch.value = false;
+};
+
+const toggleQuickSearch = async () => {
+  showQuickSearch.value = !showQuickSearch.value;
+  if (showQuickSearch.value) {
+    await nextTick();
+    quickSearchInput.value?.focus();
+    quickSearchInput.value?.select();
+  }
+};
+
+const submitQuickSearch = () => {
+  const term = quickSearchTerm.value.trim();
+  closeQuickSearch();
+  router.push(accountScopedRoute('search', {}, term ? { q: term } : {}));
+};
 
 const onBasicFilterChange = (value, type) => {
   emit('basicFilterChange', value, type);
@@ -86,7 +116,50 @@ const toggleConversationLayout = () => {
         {{ $t(`CHAT_LIST.CHAT_STATUS_FILTER_ITEMS.${activeStatus}.TEXT`) }}
       </span>
     </div>
-    <div v-if="!hasHideFiltersForAgents" class="flex items-center gap-1">
+    <div class="flex items-center gap-1">
+      <div v-on-clickaway="closeQuickSearch" class="relative shrink-0">
+        <button
+          type="button"
+          v-tooltip.top-end="$t('COMBOBOX.SEARCH_PLACEHOLDER')"
+          :aria-label="$t('COMBOBOX.SEARCH_PLACEHOLDER')"
+          :aria-expanded="showQuickSearch"
+          class="grid size-8 place-content-center rounded-lg text-n-slate-11 hover:bg-n-alpha-1 hover:text-n-slate-12"
+          @click="toggleQuickSearch"
+        >
+          <span class="i-lucide-search size-4" />
+        </button>
+        <div
+          v-if="showQuickSearch"
+          class="absolute top-full z-50 mt-2 flex w-[min(18rem,calc(100vw-2rem))] items-center gap-1 rounded-xl border border-n-weak bg-n-solid-1 p-1.5 shadow-lg ltr:right-0 rtl:left-0"
+        >
+          <input
+            ref="quickSearchInput"
+            v-model="quickSearchTerm"
+            type="search"
+            :placeholder="$t('CHAT_LIST.SEARCH.QUICK_PLACEHOLDER')"
+            :aria-label="$t('CHAT_LIST.SEARCH.QUICK_PLACEHOLDER')"
+            class="min-w-0 flex-1 rounded-lg border border-n-weak bg-n-alpha-1 px-2.5 py-1.5 text-sm text-n-slate-12 outline-none placeholder:text-n-slate-10 focus:border-n-brand"
+            @keydown.enter.prevent="submitQuickSearch"
+            @keydown.esc.prevent="closeQuickSearch"
+          />
+          <button
+            type="button"
+            :aria-label="$t('COMBOBOX.SEARCH_PLACEHOLDER')"
+            class="grid size-8 shrink-0 place-content-center rounded-lg bg-n-brand text-white hover:brightness-110"
+            @click="submitQuickSearch"
+          >
+            <span class="i-lucide-search size-4" />
+          </button>
+        </div>
+      </div>
+      <SidebarNotificationBell
+        is-collapsed
+        class="shrink-0"
+        :label="$t('SIDEBAR.NOTIFICATIONS')"
+        :to="accountScopedRoute('inbox_view')"
+        :unread-count="notificationUnreadCount"
+      />
+      <template v-if="!hasHideFiltersForAgents">
       <template v-if="hasAppliedFilters && !hasActiveFolders">
         <div class="relative">
           <NextButton
@@ -164,6 +237,7 @@ const toggleConversationLayout = () => {
         :is-on-expanded-layout="isOnExpandedLayout"
         @toggle="toggleConversationLayout"
       />
+      </template>
     </div>
   </div>
 </template>

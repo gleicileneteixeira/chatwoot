@@ -26,7 +26,8 @@
     "MENTION_HEADING": "Mentions",
     "UNATTENDED_HEADING": "Unanswered",
     "SEARCH": {
-      "INPUT": "Search for People, Chats, Saved Replies .."
+      "INPUT": "Search for People, Chats, Saved Replies ..",
+      "QUICK_PLACEHOLDER": "Name or end of phone number..."
     },
     "FILTER_ALL": "All",
     "ASSIGNEE_TYPE_TABS": {

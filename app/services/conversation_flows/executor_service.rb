@@ -14,26 +14,30 @@ module ConversationFlows
     MAX_DEPTH = 3
     MAX_RUNS_PER_HOUR = 20
 
-    def initialize(flow, conversation, run: nil, deal: nil, variables: {})
+    # Por que o start não disparou (already_running, rate_limited,
+    # depth, no_conversation) — quem chama na mão mostra o erro.
+    attr_reader :blocked_reason
+
+    def initialize(flow, conversation, run: nil, deal: nil, variables: {}, trigger_label: nil)
       @flow = flow
       @conversation = conversation || deal&.conversation
       @run = run
       @deal = deal || run&.deal
       @variables = variables || {}
+      @trigger_label = trigger_label
     end
 
     def start
-      return if @flow.blank?
-      return if @conversation.blank? && @deal.blank?
-      return if depth >= MAX_DEPTH
+      return block('no_conversation') if @flow.blank? || (@conversation.blank? && @deal.blank?)
+      return block('depth') if depth >= MAX_DEPTH
       if @conversation.present? && ConversationFlowRun.active.exists?(conversation_flow: @flow, conversation: @conversation)
-        return
+        return block('already_running')
       end
       if @conversation.present? &&
          ConversationFlowRun.where(conversation_flow: @flow, conversation: @conversation)
                             .where('created_at > ?', 1.hour.ago).count >= MAX_RUNS_PER_HOUR
         Rails.logger.warn("ConversationFlow #{@flow.id}: limite de execuções por hora atingido.")
-        return
+        return block('rate_limited')
       end
 
       @run = ConversationFlowRun.create!(
@@ -43,9 +47,15 @@ module ConversationFlows
         deal: @deal,
         status: 'active',
         data: @variables.merge('log' => [{ 'at' => Time.current.iso8601,
-                                            'entry' => "Disparado: #{@flow.trigger_type}" }])
+                                            'entry' => "Disparado: #{@trigger_label.presence || @flow.trigger_type}" }])
       )
       with_depth { walk(@flow.first_step) }
+      @run.reload
+    end
+
+    def block(reason)
+      @blocked_reason = reason
+      nil
     end
 
     def depth

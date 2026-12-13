@@ -30,7 +30,7 @@ class ConversationFlow < ApplicationRecord
     conversation_status_changed label_added
     deal_created deal_moved_to_stage deal_won deal_lost
     lead_column_changed deal_task_overdue
-    webhook
+    webhook manual
   ].freeze
 
   validates :name, presence: true, uniqueness: { scope: :account_id }

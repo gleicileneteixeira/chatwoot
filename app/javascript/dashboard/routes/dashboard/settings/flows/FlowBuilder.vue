@@ -79,7 +79,7 @@ const TRIGGER_TYPES = [
   'conversation_status_changed', 'label_added',
   'deal_created', 'deal_moved_to_stage', 'deal_won', 'deal_lost',
   'lead_column_changed', 'deal_task_overdue',
-  'webhook',
+  'webhook', 'manual',
 ];
 
 const blockDef = type => BLOCK_DEFS.find(def => def.type === type) || BLOCK_DEFS[0];
