@@ -407,24 +407,14 @@ export default {
       <div class="compact-composer__audio-wave">
         <slot name="audio" />
       </div>
-      <!-- Pausar, continuar gravando e ouvir agrupados, um seguido
-        do outro, do lado do enviar. -->
+      <!-- Pausa que vira play no mesmo lugar e microfone vermelho
+        de continuar gravando, do lado do enviar. -->
       <AudioRecorderControls
         :recording-audio-state="recordingAudioState"
         @pause-recording="$emit('toggleAudioRecorderPlayPause', 'pause')"
         @resume-recording="$emit('toggleAudioRecorderPlayPause', 'resume')"
         @listen-preview="$emit('toggleAudioRecorderPlayPause', 'listen')"
-      />
-      <NextButton
-        v-if="
-          ['stopped', 'paused', 'playing'].includes(recordingAudioState)
-        "
-        v-tooltip.top="$t('CONVERSATION.REPLYBOX.COMPACT.RECORD_AGAIN')"
-        icon="i-ph-microphone"
-        color="ruby"
-        variant="ghost"
-        sm
-        @click="$emit('restartAudioRecorder')"
+        @restart-recording="$emit('restartAudioRecorder')"
       />
       <NextButton
         v-tooltip.top="sendButtonText"

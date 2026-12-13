@@ -18,6 +18,7 @@ import Banner from 'dashboard/components/ui/Banner.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ResizableEditorWrapper from './ResizableEditorWrapper.vue';
+import ScrollToBottomButton from './ScrollToBottomButton.vue';
 
 // stores and apis
 import { mapGetters } from 'vuex';
@@ -54,6 +55,7 @@ export default {
     MessageList,
     ReplyBox,
     ResizableEditorWrapper,
+    ScrollToBottomButton,
     Spinner,
   },
   mixins: [inboxMixin],
@@ -104,6 +106,7 @@ export default {
       conversationPanel: null,
       hasUserScrolled: false,
       isProgrammaticScroll: false,
+      showScrollDown: false,
       messageSentSinceOpened: false,
       labelSuggestions: [],
       forwardSelection: {
@@ -310,6 +313,11 @@ export default {
   },
 
   watch: {
+    // Mensagem nova com a pessoa lendo lá em cima: a distância até o
+    // fim cresce sem evento de rolagem, então a setinha é reavaliada.
+    'getMessages.length'() {
+      this.$nextTick(() => this.updateScrollDownButton());
+    },
     currentChat(newChat, oldChat) {
       if (newChat.id === oldChat.id) {
         return;
@@ -564,6 +572,24 @@ export default {
       }
     },
 
+    // Setinha estilo WhatsApp: só aparece depois de subir uma certa
+    // quantidade; perto do fim, some.
+    updateScrollDownButton() {
+      const panel = this.conversationPanel;
+      if (!panel) {
+        this.showScrollDown = false;
+        return;
+      }
+      const distanceToBottom =
+        panel.scrollHeight - panel.scrollTop - panel.clientHeight;
+      this.showScrollDown = distanceToBottom > 300;
+    },
+    goToLastMessage() {
+      const panel = this.conversationPanel;
+      if (!panel) return;
+      this.isProgrammaticScroll = true;
+      panel.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' });
+    },
     handleScroll(e) {
       if (this.isProgrammaticScroll) {
         // Reset the flag
@@ -571,6 +597,16 @@ export default {
         this.hasUserScrolled = false;
       } else {
         this.hasUserScrolled = true;
+      }
+      this.updateScrollDownButton();
+      // Voltou para o fim (inclusive pela setinha): não está mais
+      // lendo lá em cima.
+      const panel = this.conversationPanel;
+      if (
+        panel &&
+        panel.scrollHeight - panel.scrollTop - panel.clientHeight <= 8
+      ) {
+        this.hasUserScrolled = false;
       }
       emitter.emit(BUS_EVENTS.ON_MESSAGE_LIST_SCROLL);
       this.fetchPreviousMessages(e.target.scrollTop);
@@ -683,9 +719,10 @@ export default {
         />
       </div>
     </div>
+    <div class="relative flex min-h-0 flex-1 flex-col">
     <MessageList
       ref="conversationPanelRef"
-      class="conversation-panel flex-shrink flex-grow basis-px flex flex-col overflow-y-auto relative h-full m-0 pb-4"
+      class="conversation-panel flex-shrink flex-grow basis-px flex flex-col overflow-y-auto m-0 pb-4"
       :current-user-id="currentUserId"
       :first-unread-id="unReadMessages[0]?.id"
       :is-an-email-channel="isAnEmailChannel"
@@ -728,6 +765,12 @@ export default {
         />
       </template>
     </MessageList>
+    <ScrollToBottomButton
+      :show="showScrollDown"
+      class="right-4 bottom-4"
+      @click="goToLastMessage"
+    />
+    </div>
     <div
       class="flex relative flex-col"
       :class="{

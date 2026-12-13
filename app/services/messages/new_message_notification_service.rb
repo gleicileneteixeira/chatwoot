@@ -2,7 +2,9 @@ class Messages::NewMessageNotificationService
   pattr_initialize [:message!]
 
   def perform
-    return unless message.notifiable?
+    # Notificação é só de mensagem recebida: saída (chat, celular ou
+    # automação) nunca avisa, igual ao sino de notificações.
+    return unless message.incoming? && !message.private?
 
     notify_conversation_assignee
     notify_participating_users

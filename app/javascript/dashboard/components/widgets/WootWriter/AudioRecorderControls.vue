@@ -2,11 +2,12 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-// Controles da gravação agrupados, um seguido do outro, ao lado do
-// enviar — nada de botão longe ou escondido sobre a onda. Os três
-// ficam sempre visíveis; cada um acende só no estado em que funciona:
-// pausar gravando, continuar gravando quando pausado e ouvir na
-// prévia (ouvir com a gravação pausada encerra a gravação e toca).
+// Dois botões só, ao lado do enviar: o primeiro é pausa enquanto
+// grava e vira play no mesmo lugar quando pausa (ouvir a prévia);
+// tocando a prévia, ele volta a ser pausa. O microfone vermelho
+// continua a gravação pausada e, depois que a prévia encerrou a
+// gravação, grava de novo. Nada de dois botões de pausa/play nem
+// dois microfones.
 const props = defineProps({
   recordingAudioState: {
     type: String,
@@ -18,29 +19,56 @@ const emit = defineEmits([
   'pauseRecording',
   'resumeRecording',
   'listenPreview',
+  'restartRecording',
 ]);
 
 const { t } = useI18n();
 
-const canPause = computed(() => !props.recordingAudioState);
-const canResume = computed(
+const isRecording = computed(() => !props.recordingAudioState);
+const isRecordingPaused = computed(
   () => props.recordingAudioState === 'recording-paused'
 );
-const canListen = computed(() =>
-  ['recording-paused', 'stopped', 'paused', 'playing'].includes(
-    props.recordingAudioState
-  )
+const isPreview = computed(() =>
+  ['stopped', 'paused', 'playing'].includes(props.recordingAudioState)
 );
-const listenIcon = computed(() =>
-  props.recordingAudioState === 'playing'
+
+const primaryIcon = computed(() =>
+  isRecording.value || props.recordingAudioState === 'playing'
     ? 'i-ph-pause-fill'
     : 'i-ph-play-fill'
 );
-const listenLabel = computed(() =>
-  props.recordingAudioState === 'playing'
-    ? t('CONVERSATION.REPLYBOX.TIP_PAUSE_RECORDED_AUDIO')
-    : t('CONVERSATION.REPLYBOX.TIP_PLAY_RECORDED_AUDIO')
+const primaryLabel = computed(() => {
+  if (isRecording.value) {
+    return t('CONVERSATION.REPLYBOX.TIP_PAUSE_AUDIO_RECORDING');
+  }
+  if (props.recordingAudioState === 'playing') {
+    return t('CONVERSATION.REPLYBOX.TIP_PAUSE_RECORDED_AUDIO');
+  }
+  return t('CONVERSATION.REPLYBOX.TIP_PLAY_RECORDED_AUDIO');
+});
+const onPrimaryClick = () => {
+  if (isRecording.value) {
+    emit('pauseRecording');
+  } else {
+    emit('listenPreview');
+  }
+};
+
+const canUseMicrophone = computed(
+  () => isRecordingPaused.value || isPreview.value
 );
+const microphoneLabel = computed(() =>
+  isPreview.value
+    ? t('CONVERSATION.REPLYBOX.COMPACT.RECORD_AGAIN')
+    : t('CONVERSATION.REPLYBOX.TIP_RESUME_AUDIO_RECORDING')
+);
+const onMicrophoneClick = () => {
+  if (isPreview.value) {
+    emit('restartRecording');
+  } else {
+    emit('resumeRecording');
+  }
+};
 </script>
 
 <template>
@@ -49,33 +77,22 @@ const listenLabel = computed(() =>
   >
     <button
       type="button"
-      v-tooltip.top="t('CONVERSATION.REPLYBOX.TIP_PAUSE_AUDIO_RECORDING')"
-      :aria-label="t('CONVERSATION.REPLYBOX.TIP_PAUSE_AUDIO_RECORDING')"
-      :disabled="!canPause"
-      class="flex size-9 items-center justify-center rounded-full text-n-slate-12 transition enabled:hover:bg-n-alpha-2 disabled:opacity-30"
-      @click="emit('pauseRecording')"
+      v-tooltip.top="primaryLabel"
+      :aria-label="primaryLabel"
+      class="flex size-9 items-center justify-center rounded-full text-n-slate-12 transition hover:bg-n-alpha-2"
+      @click="onPrimaryClick"
     >
-      <span class="i-ph-pause-fill size-4" />
+      <span class="size-4" :class="primaryIcon" />
     </button>
     <button
       type="button"
-      v-tooltip.top="t('CONVERSATION.REPLYBOX.TIP_RESUME_AUDIO_RECORDING')"
-      :aria-label="t('CONVERSATION.REPLYBOX.TIP_RESUME_AUDIO_RECORDING')"
-      :disabled="!canResume"
+      v-tooltip.top="microphoneLabel"
+      :aria-label="microphoneLabel"
+      :disabled="!canUseMicrophone"
       class="flex size-9 items-center justify-center rounded-full text-n-ruby-11 transition enabled:hover:bg-n-alpha-2 disabled:opacity-30"
-      @click="emit('resumeRecording')"
+      @click="onMicrophoneClick"
     >
       <span class="i-ph-microphone size-4" />
-    </button>
-    <button
-      type="button"
-      v-tooltip.top="listenLabel"
-      :aria-label="listenLabel"
-      :disabled="!canListen"
-      class="flex size-9 items-center justify-center rounded-full text-n-slate-12 transition enabled:hover:bg-n-alpha-2 disabled:opacity-30"
-      @click="emit('listenPreview')"
-    >
-      <span class="size-4" :class="listenIcon" />
     </button>
   </div>
 </template>

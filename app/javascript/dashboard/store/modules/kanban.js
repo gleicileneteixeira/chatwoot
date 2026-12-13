@@ -175,7 +175,10 @@ export const actions = {
         stageTotals: response.data.meta?.stage_totals || {},
       });
     } catch (error) {
-      // Ignore error
+      // Falha de carga não pode virar quadro zerado em silêncio:
+      // quem chamou mostra o erro e os cards que já estavam na
+      // tela ficam onde estão.
+      throw error;
     } finally {
       commit(types.SET_KANBAN_UI_FLAG, { isFetchingBoard: false });
     }

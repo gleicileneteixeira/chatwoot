@@ -327,10 +327,16 @@ const boardParams = () => {
 
 const loadBoard = async pipelineId => {
   if (!pipelineId) return;
-  await store.dispatch('kanban/getBoard', {
-    pipelineId,
-    params: boardParams(),
-  });
+  try {
+    await store.dispatch('kanban/getBoard', {
+      pipelineId,
+      params: boardParams(),
+    });
+  } catch (error) {
+    // Erro visível: quadro vazio por falha de carga não é o mesmo
+    // que funil sem negócios.
+    useAlert(t('KANBAN.API.ERROR'));
+  }
 };
 
 // Busca/filtro mudou: recarrega a primeira página paginada (com uma

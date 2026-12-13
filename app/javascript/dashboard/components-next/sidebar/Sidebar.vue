@@ -485,6 +485,19 @@ const menuItems = computed(() => {
       ],
     },
     {
+      name: 'Kanban',
+      label: t('SIDEBAR.KANBAN'),
+      icon: 'i-lucide-kanban-square',
+      children: [
+        ...pipelines.value.map(pipeline => ({
+          name: `Kanban pipeline ${pipeline.id}`,
+          label: pipeline.name,
+          to: accountScopedRoute('kanban_dashboard', {}, { pipeline_id: pipeline.id }),
+          activeOn: ['kanban_dashboard'],
+        })),
+      ],
+    },
+    {
       name: 'Inboxes',
       label: t('SIDEBAR.INBOXES'),
       icon: 'i-lucide-mailbox',
@@ -619,19 +632,6 @@ const menuItems = computed(() => {
             ],
           })),
         },
-      ],
-    },
-    {
-      name: 'Kanban',
-      label: t('SIDEBAR.KANBAN'),
-      icon: 'i-lucide-kanban-square',
-      children: [
-        ...pipelines.value.map(pipeline => ({
-          name: `Kanban pipeline ${pipeline.id}`,
-          label: pipeline.name,
-          to: accountScopedRoute('kanban_dashboard', {}, { pipeline_id: pipeline.id }),
-          activeOn: ['kanban_dashboard'],
-        })),
       ],
     },
     {

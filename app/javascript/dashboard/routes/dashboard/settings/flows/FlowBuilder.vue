@@ -26,48 +26,52 @@ const { t } = useI18n();
 
 // Cores por tipo de bloco, como no print da usuária: Início verde,
 // Enviar Texto azul, Capturar Input rosa, Switch roxo, e assim por diante.
+// Pastel em hex direto (dado por bloco, estilo inline): a paleta do tema
+// substitui a padrão do Tailwind, então classes como bg-blue-100 e
+// bg-amber-100 não existem e o bloco ficava preto no tema escuro. Pastel
+// com letra escura nos dois temas.
 const BLOCK_DEFS = [
-  { type: 'start', group: 'start_end', card: 'border-emerald-400 bg-emerald-100', icon: 'i-lucide-play', chip: 'bg-emerald-100 text-emerald-700', strip: 'bg-emerald-500' },
-  { type: 'send_text', group: 'messages', card: 'border-blue-400 bg-blue-100', icon: 'i-lucide-message-square-text', chip: 'bg-blue-100 text-blue-700', strip: 'bg-blue-500' },
-  { type: 'send_file', group: 'messages', card: 'border-sky-400 bg-sky-100', icon: 'i-lucide-paperclip', chip: 'bg-sky-100 text-sky-700', strip: 'bg-sky-500' },
-  { type: 'condition', group: 'actions', card: 'border-amber-400 bg-amber-100', icon: 'i-lucide-git-branch', chip: 'bg-amber-100 text-amber-700', strip: 'bg-amber-500' },
-  { type: 'switch', group: 'actions', card: 'border-purple-400 bg-purple-100', icon: 'i-lucide-split', chip: 'bg-purple-100 text-purple-700', strip: 'bg-purple-500' },
-  { type: 'delay', group: 'actions', card: 'border-indigo-400 bg-indigo-100', icon: 'i-lucide-clock', chip: 'bg-indigo-100 text-indigo-700', strip: 'bg-indigo-500' },
-  { type: 'change_status', group: 'actions', card: 'border-teal-400 bg-teal-100', icon: 'i-lucide-refresh-cw', chip: 'bg-teal-100 text-teal-700', strip: 'bg-teal-500' },
-  { type: 'add_labels', group: 'actions', card: 'border-fuchsia-400 bg-fuchsia-100', icon: 'i-lucide-tag', chip: 'bg-fuchsia-100 text-fuchsia-700', strip: 'bg-fuchsia-500' },
-  { type: 'remove_labels', group: 'actions', card: 'border-pink-400 bg-pink-100', icon: 'i-lucide-tag-x', chip: 'bg-pink-100 text-pink-700', strip: 'bg-pink-500' },
-  { type: 'assign_agent', group: 'actions', card: 'border-teal-400 bg-teal-100', icon: 'i-lucide-user-plus', chip: 'bg-indigo-100 text-indigo-700', strip: 'bg-indigo-500' },
-  { type: 'unassign_agent', group: 'actions', card: 'border-teal-300 bg-teal-100', icon: 'i-lucide-user-x', chip: 'bg-indigo-100 text-indigo-400', strip: 'bg-indigo-300' },
-  { type: 'assign_team', group: 'actions', card: 'border-cyan-400 bg-cyan-100', icon: 'i-lucide-users', chip: 'bg-cyan-100 text-cyan-700', strip: 'bg-cyan-500' },
-  { type: 'unassign_team', group: 'actions', card: 'border-cyan-300 bg-cyan-100', icon: 'i-lucide-users', chip: 'bg-cyan-100 text-cyan-400', strip: 'bg-cyan-300' },
-  { type: 'resolve_conversation', group: 'actions', card: 'border-green-400 bg-green-100', icon: 'i-lucide-check-circle-2', chip: 'bg-green-100 text-green-700', strip: 'bg-green-600' },
-  { type: 'reopen_conversation', group: 'actions', card: 'border-lime-400 bg-lime-100', icon: 'i-lucide-rotate-ccw', chip: 'bg-lime-100 text-lime-700', strip: 'bg-lime-500' },
-  { type: 'snooze_conversation', group: 'actions', card: 'border-orange-400 bg-orange-100', icon: 'i-lucide-alarm-clock', chip: 'bg-orange-100 text-orange-700', strip: 'bg-orange-500' },
-  { type: 'send_private_note', group: 'messages', card: 'border-amber-400 bg-amber-100', icon: 'i-lucide-sticky-note', chip: 'bg-amber-100 text-amber-800', strip: 'bg-amber-500' },
-  { type: 'send_webhook', group: 'integrations', card: 'border-rose-400 bg-rose-100', icon: 'i-lucide-webhook', chip: 'bg-rose-100 text-rose-700', strip: 'bg-rose-500' },
-  { type: 'ai_agent', group: 'integrations', card: 'border-violet-400 bg-violet-100', icon: 'i-lucide-bot', chip: 'bg-violet-100 text-violet-700', strip: 'bg-violet-500' },
-  { type: 'wait_reply', group: 'actions', card: 'border-yellow-400 bg-yellow-100', icon: 'i-lucide-hourglass', chip: 'bg-yellow-100 text-yellow-700', strip: 'bg-yellow-500' },
-  { type: 'capture_input', group: 'actions', card: 'border-violet-400 bg-violet-100', icon: 'i-lucide-keyboard', chip: 'bg-pink-100 text-pink-700', strip: 'bg-pink-500' },
-  { type: 'move_deal_stage', group: 'deals', card: 'border-orange-400 bg-orange-100', icon: 'i-lucide-kanban-square', chip: 'bg-orange-100 text-orange-700', strip: 'bg-orange-500' },
-  { type: 'create_deal', group: 'deals', card: 'border-emerald-400 bg-emerald-100', icon: 'i-lucide-handshake', chip: 'bg-emerald-100 text-emerald-700', strip: 'bg-emerald-600' },
-  { type: 'add_contact_labels', group: 'deals', card: 'border-fuchsia-400 bg-fuchsia-100', icon: 'i-lucide-user-tag', chip: 'bg-fuchsia-100 text-fuchsia-700', strip: 'bg-fuchsia-600' },
-  { type: 'remove_contact_labels', group: 'deals', card: 'border-pink-400 bg-pink-100', icon: 'i-lucide-user-x', chip: 'bg-pink-100 text-pink-700', strip: 'bg-pink-600' },
-  { type: 'notify_agent', group: 'deals', card: 'border-red-400 bg-red-100', icon: 'i-lucide-bell-ring', chip: 'bg-red-100 text-red-700', strip: 'bg-red-500' },
-  { type: 'send_audio', group: 'messages', card: 'border-cyan-400 bg-cyan-100', icon: 'i-lucide-audio-lines', chip: 'bg-sky-100 text-sky-700', strip: 'bg-sky-600' },
-  { type: 'send_buttons', group: 'messages', card: 'border-green-400 bg-green-100', icon: 'i-lucide-mouse-pointer-click', chip: 'bg-green-100 text-green-700', strip: 'bg-green-500' },
-  { type: 'send_list', group: 'messages', card: 'border-emerald-400 bg-emerald-100', icon: 'i-lucide-list-checks', chip: 'bg-emerald-100 text-emerald-700', strip: 'bg-emerald-500' },
-  { type: 'set_variable', group: 'deals', card: 'border-violet-400 bg-violet-100', icon: 'i-lucide-variable', chip: 'bg-violet-100 text-violet-700', strip: 'bg-violet-600' },
-  { type: 'move_lead_column', group: 'leads', card: 'border-violet-400 bg-violet-100', icon: 'i-lucide-columns-3', chip: 'bg-violet-100 text-violet-700', strip: 'bg-violet-500' },
-  { type: 'remove_lead_column', group: 'leads', card: 'border-purple-300 bg-purple-50', icon: 'i-lucide-column-remove', chip: 'bg-purple-100 text-purple-700', strip: 'bg-purple-400' },
-  { type: 'win_deal', group: 'deals', card: 'border-green-400 bg-green-100', icon: 'i-lucide-trophy', chip: 'bg-green-100 text-green-700', strip: 'bg-green-600' },
-  { type: 'lose_deal', group: 'deals', card: 'border-red-400 bg-red-100', icon: 'i-lucide-circle-x', chip: 'bg-red-100 text-red-700', strip: 'bg-red-500' },
-  { type: 'create_deal_task', group: 'deals', card: 'border-amber-400 bg-amber-100', icon: 'i-lucide-calendar-plus', chip: 'bg-amber-100 text-amber-700', strip: 'bg-amber-500' },
-  { type: 'add_deal_participant', group: 'deals', card: 'border-cyan-400 bg-cyan-100', icon: 'i-lucide-user-plus', chip: 'bg-cyan-100 text-cyan-700', strip: 'bg-cyan-500' },
-  { type: 'assign_deal_agent', group: 'deals', card: 'border-teal-400 bg-teal-100', icon: 'i-lucide-user-check', chip: 'bg-teal-100 text-teal-700', strip: 'bg-teal-500' },
-  { type: 'set_deal_priority', group: 'deals', card: 'border-rose-400 bg-rose-100', icon: 'i-lucide-flag', chip: 'bg-rose-100 text-rose-700', strip: 'bg-rose-500' },
-  { type: 'apply_sla', group: 'actions', card: 'border-blue-400 bg-blue-100', icon: 'i-lucide-timer', chip: 'bg-blue-100 text-blue-700', strip: 'bg-blue-500' },
-  { type: 'run_macro', group: 'actions', card: 'border-indigo-400 bg-indigo-100', icon: 'i-lucide-zap', chip: 'bg-indigo-100 text-indigo-700', strip: 'bg-indigo-500' },
-  { type: 'set_conversation_priority', group: 'actions', card: 'border-orange-400 bg-orange-100', icon: 'i-lucide-flag', chip: 'bg-orange-100 text-orange-700', strip: 'bg-orange-500' },
+  { type: 'start', group: 'start_end', bg: '#d1fae5', border: '#34d399', icon: 'i-lucide-play', chipText: '#047857' },
+  { type: 'send_text', group: 'messages', bg: '#dbeafe', border: '#60a5fa', icon: 'i-lucide-message-square-text', chipText: '#1d4ed8' },
+  { type: 'send_file', group: 'messages', bg: '#e0f2fe', border: '#38bdf8', icon: 'i-lucide-paperclip', chipText: '#0369a1' },
+  { type: 'condition', group: 'actions', bg: '#fef3c7', border: '#fbbf24', icon: 'i-lucide-git-branch', chipText: '#b45309' },
+  { type: 'switch', group: 'actions', bg: '#f3e8ff', border: '#c084fc', icon: 'i-lucide-split', chipText: '#7e22ce' },
+  { type: 'delay', group: 'actions', bg: '#e0e7ff', border: '#818cf8', icon: 'i-lucide-clock', chipText: '#4338ca' },
+  { type: 'change_status', group: 'actions', bg: '#ccfbf1', border: '#2dd4bf', icon: 'i-lucide-refresh-cw', chipText: '#0f766e' },
+  { type: 'add_labels', group: 'actions', bg: '#fae8ff', border: '#e879f9', icon: 'i-lucide-tag', chipText: '#a21caf' },
+  { type: 'remove_labels', group: 'actions', bg: '#fce7f3', border: '#f472b6', icon: 'i-lucide-tag-x', chipText: '#be185d' },
+  { type: 'assign_agent', group: 'actions', bg: '#ccfbf1', border: '#2dd4bf', icon: 'i-lucide-user-plus', chipText: '#4338ca' },
+  { type: 'unassign_agent', group: 'actions', bg: '#ccfbf1', border: '#2dd4bf', icon: 'i-lucide-user-x', chipText: '#4338ca' },
+  { type: 'assign_team', group: 'actions', bg: '#cffafe', border: '#22d3ee', icon: 'i-lucide-users', chipText: '#0e7490' },
+  { type: 'unassign_team', group: 'actions', bg: '#cffafe', border: '#22d3ee', icon: 'i-lucide-users', chipText: '#0e7490' },
+  { type: 'resolve_conversation', group: 'actions', bg: '#dcfce7', border: '#4ade80', icon: 'i-lucide-check-circle-2', chipText: '#15803d' },
+  { type: 'reopen_conversation', group: 'actions', bg: '#ecfccb', border: '#a3e635', icon: 'i-lucide-rotate-ccw', chipText: '#4d7c0f' },
+  { type: 'snooze_conversation', group: 'actions', bg: '#ffedd5', border: '#fb923c', icon: 'i-lucide-alarm-clock', chipText: '#c2410c' },
+  { type: 'send_private_note', group: 'messages', bg: '#fef3c7', border: '#fbbf24', icon: 'i-lucide-sticky-note', chipText: '#b45309' },
+  { type: 'send_webhook', group: 'integrations', bg: '#ffe4e6', border: '#fb7185', icon: 'i-lucide-webhook', chipText: '#be123c' },
+  { type: 'ai_agent', group: 'integrations', bg: '#ede9fe', border: '#a78bfa', icon: 'i-lucide-bot', chipText: '#6d28d9' },
+  { type: 'wait_reply', group: 'actions', bg: '#fef9c3', border: '#facc15', icon: 'i-lucide-hourglass', chipText: '#a16207' },
+  { type: 'capture_input', group: 'actions', bg: '#ede9fe', border: '#a78bfa', icon: 'i-lucide-keyboard', chipText: '#be185d' },
+  { type: 'move_deal_stage', group: 'deals', bg: '#ffedd5', border: '#fb923c', icon: 'i-lucide-kanban-square', chipText: '#c2410c' },
+  { type: 'create_deal', group: 'deals', bg: '#d1fae5', border: '#34d399', icon: 'i-lucide-handshake', chipText: '#047857' },
+  { type: 'add_contact_labels', group: 'deals', bg: '#fae8ff', border: '#e879f9', icon: 'i-lucide-user-tag', chipText: '#a21caf' },
+  { type: 'remove_contact_labels', group: 'deals', bg: '#fce7f3', border: '#f472b6', icon: 'i-lucide-user-x', chipText: '#be185d' },
+  { type: 'notify_agent', group: 'deals', bg: '#fee2e2', border: '#f87171', icon: 'i-lucide-bell-ring', chipText: '#b91c1c' },
+  { type: 'send_audio', group: 'messages', bg: '#cffafe', border: '#22d3ee', icon: 'i-lucide-audio-lines', chipText: '#0369a1' },
+  { type: 'send_buttons', group: 'messages', bg: '#dcfce7', border: '#4ade80', icon: 'i-lucide-mouse-pointer-click', chipText: '#15803d' },
+  { type: 'send_list', group: 'messages', bg: '#d1fae5', border: '#34d399', icon: 'i-lucide-list-checks', chipText: '#047857' },
+  { type: 'set_variable', group: 'deals', bg: '#ede9fe', border: '#a78bfa', icon: 'i-lucide-variable', chipText: '#6d28d9' },
+  { type: 'move_lead_column', group: 'leads', bg: '#ede9fe', border: '#a78bfa', icon: 'i-lucide-columns-3', chipText: '#6d28d9' },
+  { type: 'remove_lead_column', group: 'leads', bg: '#f3e8ff', border: '#c084fc', icon: 'i-lucide-column-remove', chipText: '#7e22ce' },
+  { type: 'win_deal', group: 'deals', bg: '#dcfce7', border: '#4ade80', icon: 'i-lucide-trophy', chipText: '#15803d' },
+  { type: 'lose_deal', group: 'deals', bg: '#fee2e2', border: '#f87171', icon: 'i-lucide-circle-x', chipText: '#b91c1c' },
+  { type: 'create_deal_task', group: 'deals', bg: '#fef3c7', border: '#fbbf24', icon: 'i-lucide-calendar-plus', chipText: '#b45309' },
+  { type: 'add_deal_participant', group: 'deals', bg: '#cffafe', border: '#22d3ee', icon: 'i-lucide-user-plus', chipText: '#0e7490' },
+  { type: 'assign_deal_agent', group: 'deals', bg: '#ccfbf1', border: '#2dd4bf', icon: 'i-lucide-user-check', chipText: '#0f766e' },
+  { type: 'set_deal_priority', group: 'deals', bg: '#ffe4e6', border: '#fb7185', icon: 'i-lucide-flag', chipText: '#be123c' },
+  { type: 'apply_sla', group: 'actions', bg: '#dbeafe', border: '#60a5fa', icon: 'i-lucide-timer', chipText: '#1d4ed8' },
+  { type: 'run_macro', group: 'actions', bg: '#e0e7ff', border: '#818cf8', icon: 'i-lucide-zap', chipText: '#4338ca' },
+  { type: 'set_conversation_priority', group: 'actions', bg: '#ffedd5', border: '#fb923c', icon: 'i-lucide-flag', chipText: '#c2410c' },
 ];
 
 const TRIGGER_TYPES = [
@@ -824,26 +828,26 @@ onMounted(async () => {
       <button
         type="button"
         class="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition"
-        :class="flow.active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-n-alpha-2 text-n-slate-11'"
+        :class="flow.active ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-n-alpha-2 text-n-slate-11'"
         @click="flow.active = !flow.active"
       >
-        <span class="h-2 w-2 rounded-full" :class="flow.active ? 'bg-emerald-500' : 'bg-n-slate-10'" />
+        <span class="h-2 w-2 rounded-full" :class="flow.active ? 'bg-green-500' : 'bg-n-slate-10'" />
         {{ flow.active ? t('CONVERSATION_FLOW.BUILDER.ACTIVE') : t('CONVERSATION_FLOW.BUILDER.INACTIVE') }}
       </button>
       <button
         type="button"
         :disabled="saving"
-        class="shrink-0 rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-50"
+        class="shrink-0 rounded-lg bg-n-blue-9 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-n-blue-10 disabled:opacity-50"
         @click="saveFlow"
       >
         {{ saving ? t('CONVERSATION_FLOW.BUILDER.SAVING') : t('CONVERSATION_FLOW.BUILDER.SAVE') }}
       </button>
     </div>
 
-    <div class="flex flex-col gap-2 lg:h-[calc(100dvh-8rem)] lg:flex-row">
+    <div class="flex flex-col gap-1.5 lg:h-[calc(100dvh-8rem)] lg:flex-row">
       <!-- Paleta de blocos agrupada por seção, cartões pastel -->
       <div v-show="paletteOpen" class="w-full shrink-0 lg:w-44 lg:overflow-y-auto lg:pr-1 xl:w-48">
-        <div v-for="section in paletteGroups" :key="section.group" class="mb-3">
+        <div v-for="section in paletteGroups" :key="section.group" class="mb-2">
           <button
             type="button"
             class="mb-1.5 flex w-full items-center gap-1.5 px-1 text-xs font-semibold text-n-slate-12"
@@ -860,7 +864,8 @@ onMounted(async () => {
               type="button"
               draggable="true"
               :disabled="def.type === 'start' && steps.some(step => step.block_type === 'start')"
-              :class="['flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-left shadow-sm transition hover:shadow disabled:opacity-40', def.card]"
+              class="flex items-start gap-1.5 rounded-lg border px-2 py-1.5 text-left shadow-sm transition hover:shadow disabled:opacity-40"
+              :style="{ backgroundColor: def.bg, borderColor: def.border }"
               @click="addBlock(def.type)"
               @dragstart="onPaletteDragStart(def.type, $event)"
             >
@@ -872,7 +877,7 @@ onMounted(async () => {
             </button>
           </div>
         </div>
-        <p class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-snug text-sky-800 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200">
+        <p class="rounded-xl border border-n-blue-6 bg-n-blue-2 px-3 py-2 text-[11px] leading-snug text-n-blue-11">
           {{ t('CONVERSATION_FLOW.BUILDER.PALETTE_TIP') }}
         </p>
       </div>
@@ -936,11 +941,10 @@ onMounted(async () => {
             tabindex="0"
             :class="[
               'absolute cursor-grab select-none rounded-xl border-2 px-3 py-2.5 shadow-sm transition-shadow active:cursor-grabbing',
-              blockDef(step.block_type).card,
-              selectedUid === step.uid ? 'shadow-md ring-2 ring-blue-400/60' : '',
-              linkDrag?.targetUid === step.uid ? 'ring-4 ring-emerald-400/70' : '',
+              selectedUid === step.uid ? 'shadow-md ring-2 ring-n-blue-8/60' : '',
+              linkDrag?.targetUid === step.uid ? 'ring-4 ring-green-400/70' : '',
             ]"
-            :style="nodeStyle(step)"
+            :style="{ ...nodeStyle(step), backgroundColor: blockDef(step.block_type).bg, borderColor: blockDef(step.block_type).border }"
             @pointerdown="startNodeDrag(step, $event)"
             @click="selectedUid = step.uid"
             @keydown.enter="selectedUid = step.uid"
@@ -949,7 +953,7 @@ onMounted(async () => {
             <template v-if="step.block_type === 'condition'">
               <button
                 type="button"
-                class="absolute -bottom-2.5 left-1/2 z-10 flex h-5 -translate-x-[calc(100%+14px)] cursor-crosshair items-center gap-1 rounded-full border border-emerald-300 bg-emerald-500 px-1.5 text-[10px] font-bold text-white shadow transition hover:scale-110"
+                class="absolute -bottom-2.5 left-1/2 z-10 flex h-5 -translate-x-[calc(100%+14px)] cursor-crosshair items-center gap-1 rounded-full border border-green-300 bg-green-500 px-1.5 text-[10px] font-bold text-white shadow transition hover:scale-110"
                 :title="t('CONVERSATION_FLOW.BUILDER.LINK_DRAG_HINT')"
                 @pointerdown="startLinkDrag(step, 'true', $event)"
               >
@@ -967,7 +971,7 @@ onMounted(async () => {
             <button
               v-else-if="step.block_type !== 'switch'"
               type="button"
-              class="absolute -bottom-2 left-1/2 z-10 h-4 w-4 -translate-x-1/2 cursor-crosshair rounded-full border-2 border-white bg-blue-500 shadow transition hover:scale-125"
+              class="absolute -bottom-2 left-1/2 z-10 h-4 w-4 -translate-x-1/2 cursor-crosshair rounded-full border-2 border-white bg-n-blue-9 shadow transition hover:scale-125"
               :title="t('CONVERSATION_FLOW.BUILDER.LINK_DRAG_HINT')"
               @pointerdown="startLinkDrag(step, 'next', $event)"
             />
@@ -998,11 +1002,11 @@ onMounted(async () => {
                 :key="caseIndex"
                 class="flex items-center gap-1.5 truncate text-xs text-slate-700"
               >
-                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-purple-500" />
+                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-violet-500" />
                 <span class="min-w-0 flex-1 truncate">{{ t('CONVERSATION_FLOW.BUILDER.CASE') }} {{ caseIndex + 1 }}<span v-if="flowCase.value">: {{ flowCase.value }}</span></span>
                 <button
                   type="button"
-                  class="h-3.5 w-3.5 shrink-0 cursor-crosshair rounded-full border-2 border-white bg-purple-500 shadow transition hover:scale-125"
+                  class="h-3.5 w-3.5 shrink-0 cursor-crosshair rounded-full border-2 border-white bg-violet-500 shadow transition hover:scale-125"
                   :title="t('CONVERSATION_FLOW.BUILDER.LINK_DRAG_HINT')"
                   @pointerdown="startLinkDrag(step, 'case', $event, caseIndex)"
                 />
@@ -1148,7 +1152,7 @@ onMounted(async () => {
         </div>
         <div v-else class="rounded-2xl border border-n-strong bg-n-background p-4">
           <div class="mb-3 flex items-center gap-2">
-            <span :class="['flex h-8 w-8 items-center justify-center rounded-lg', blockDef(selectedStep.block_type).chip]">
+            <span class="flex h-8 w-8 items-center justify-center rounded-lg" :style="{ backgroundColor: blockDef(selectedStep.block_type).bg, color: blockDef(selectedStep.block_type).chipText }">
               <Icon :icon="blockDef(selectedStep.block_type).icon" class="size-4" />
             </span>
             <p class="text-sm font-semibold text-n-slate-12">{{ stepTitle(selectedStep) }}</p>
@@ -1550,7 +1554,7 @@ onMounted(async () => {
           </template>
 
           <template v-if="selectedStep.block_type === 'send_buttons' || selectedStep.block_type === 'send_list'">
-            <p class="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+            <p class="mb-3 rounded-lg border border-n-amber-6 bg-n-amber-2 px-3 py-2 text-xs text-n-amber-11">
               {{ t('CONVERSATION_FLOW.BUILDER.INTERACTIVE_HELP') }}
               <span v-if="flow.inbox_id && inboxes.find(item => String(item.id) === String(flow.inbox_id))?.channel_type !== 'Channel::Whatsapp'" class="mt-1 block font-semibold">
                 {{ t('CONVERSATION_FLOW.BUILDER.INTERACTIVE_NOT_WHATSAPP') }}

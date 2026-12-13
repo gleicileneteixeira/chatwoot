@@ -146,6 +146,7 @@ export default {
     'selectWhatsappTemplate',
     'selectContentTemplate',
     'toggleQuotedReply',
+    'restartAudioRecorder',
   ],
   setup(props) {
     const { setSignatureFlagForInbox, fetchSignatureFlagFromUISettings } =
@@ -475,6 +476,7 @@ export default {
         @pause-recording="toggleAudioRecorderPlayPause('pause')"
         @resume-recording="toggleAudioRecorderPlayPause('resume')"
         @listen-preview="toggleAudioRecorderPlayPause('listen')"
+        @restart-recording="$emit('restartAudioRecorder')"
       />
       <NextButton
         v-if="showSendButton"

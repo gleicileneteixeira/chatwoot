@@ -32,14 +32,16 @@ class Kanban::DealBoardPage
     if @params[:stage_id].present?
       offset = [@params[:offset].to_i, 0].max
       return @scope.where(stage_id: @params[:stage_id])
-                   .order(:position, :id)
+                   .reorder(:position, :id)
                    .offset(offset)
                    .limit(per_stage)
     end
 
     # Primeira página de cada etapa numa consulta só: numera os cards
-    # dentro da etapa e fica com os primeiros de cada uma.
-    ranked = @scope.select(
+    # dentro da etapa e fica com os primeiros de cada uma. Sem a
+    # ordenação herdada do escopo (stage_id, position, id): ela não
+    # faz parte desta consulta e só atrapalha a subconsulta.
+    ranked = @scope.reorder(nil).select(
       'deals.id',
       Arel.sql('ROW_NUMBER() OVER (PARTITION BY deals.stage_id ORDER BY deals.position, deals.id) AS board_rank')
     )
@@ -49,9 +51,21 @@ class Kanban::DealBoardPage
 
   # Contador e soma do cabeçalho são do total real da etapa (com os
   # filtros aplicados), nunca só dos cards já carregados na tela.
+  # A ordenação herdada do escopo (stage_id, position, id) PRECISA
+  # sair daqui: agrupando por etapa, o Postgres recusa ordenar por
+  # position/id fora do agrupamento e a consulta inteira falhava —
+  # o quadro carregava zerado, como se não houvesse negócio nenhum.
+  # A subconsulta distinta também evita contar o mesmo negócio duas
+  # vezes quando o escopo junta participantes.
   def stage_totals
-    @scope.group(:stage_id)
-          .pluck(:stage_id, Arel.sql('COUNT(*)'), Arel.sql('COALESCE(SUM(deals.amount_in_cents), 0)'))
-          .to_h { |stage_id, total, amount| [stage_id, { total: total.to_i, amount_in_cents: amount.to_i }] }
+    base = Deal.from(
+      @scope.reorder(nil)
+            .select('deals.id', 'deals.stage_id', 'deals.amount_in_cents')
+            .distinct,
+      :board_deals
+    )
+    base.group(:stage_id)
+        .pluck(:stage_id, Arel.sql('COUNT(*)'), Arel.sql('COALESCE(SUM(board_deals.amount_in_cents), 0)'))
+        .to_h { |stage_id, total, amount| [stage_id, { total: total.to_i, amount_in_cents: amount.to_i }] }
   end
 end

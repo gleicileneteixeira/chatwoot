@@ -502,18 +502,8 @@ const onSendAudio = () => {
         @pause-recording="toggleAudioRecorderPlayPause('pause')"
         @resume-recording="toggleAudioRecorderPlayPause('resume')"
         @listen-preview="toggleAudioRecorderPlayPause('listen')"
+        @restart-recording="restartAudioRecorder"
       />
-      <button
-        v-if="
-          ['stopped', 'paused', 'playing'].includes(recordingAudioState)
-        "
-        type="button"
-        :title="t('CONVERSATION.REPLYBOX.COMPACT.RECORD_AGAIN')"
-        class="flex size-9 shrink-0 items-center justify-center rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
-        @click="restartAudioRecorder"
-      >
-        <span class="i-ph-microphone size-5" />
-      </button>
       <button
         type="button"
         :title="t('CONVERSATION.REPLYBOX.SEND')"

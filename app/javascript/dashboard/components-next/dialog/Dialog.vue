@@ -51,7 +51,8 @@ const props = defineProps({
   width: {
     type: String,
     default: 'lg',
-    validator: value => ['3xl', '2xl', 'xl', 'lg', 'md', 'sm'].includes(value),
+    validator: value =>
+      ['5xl', '4xl', '3xl', '2xl', 'xl', 'lg', 'md', 'sm'].includes(value),
   },
   dialogClass: {
     type: [String, Array, Object],
@@ -80,6 +81,8 @@ const attrs = useAttrs();
 
 const maxWidthClass = computed(() => {
   const classesMap = {
+    '5xl': 'max-w-[min(64rem,calc(100vw-2rem))]',
+    '4xl': 'max-w-[min(56rem,calc(100vw-2rem))]',
     '3xl': 'max-w-3xl',
     '2xl': 'max-w-2xl',
     xl: 'max-w-xl',

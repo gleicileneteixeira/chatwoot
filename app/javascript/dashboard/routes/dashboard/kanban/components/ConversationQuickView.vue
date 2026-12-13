@@ -9,6 +9,7 @@ import {
   defineAsyncComponent,
 } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { vOnClickOutside } from '@vueuse/components';
 import { useAlert } from 'dashboard/composables';
@@ -61,6 +62,7 @@ import AudioRecorderControls from 'dashboard/components/widgets/WootWriter/Audio
 import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import AttachmentsPreview from 'dashboard/components/widgets/AttachmentsPreview.vue';
 import ReplyToMessage from 'dashboard/components/widgets/conversation/ReplyToMessage.vue';
+import ScrollToBottomButton from 'dashboard/components/widgets/conversation/ScrollToBottomButton.vue';
 import StickerPickerDialog from 'dashboard/components-next/whatsapp/StickerPickerDialog.vue';
 
 const EmojiIconPicker = defineAsyncComponent(
@@ -84,6 +86,8 @@ const props = defineProps({
 const emit = defineEmits(['close', 'conversation-updated', 'open-full']);
 
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
 const store = useStore();
 const {
   isEditorHotKeyEnabled,
@@ -185,10 +189,22 @@ const filledContactAttributes = computed(() => {
     });
 });
 
-const hasContactDetails = computed(
-  () =>
-    !!sender.value?.phone_number || filledContactAttributes.value.length > 0
-);
+// Clicar no contato (nome/foto) leva direto para a página da pessoa,
+// igual ao modal de membros do grupo. O copiar telefone fica fora
+// desse clique e continua só copiando, sem navegar.
+const openContactPage = () => {
+  const contactId = sender.value?.id;
+  if (!contactId) return;
+
+  emit('close');
+  router.push({
+    name: 'contacts_edit',
+    params: {
+      accountId: route.params.accountId,
+      contactId,
+    },
+  });
+};
 
 const copiedContactKey = ref(null);
 
@@ -339,10 +355,78 @@ const scrollToBottom = async () => {
   if (el) el.scrollTop = el.scrollHeight;
 };
 
+// Ao abrir, a janela tem que cair já no final da conversa. Rolar uma
+// vez só não basta: imagem/áudio/vídeo carregam depois, a lista cresce
+// e a vista fica no início/meio. Então, durante a abertura, a lista
+// fica grudada no fim até assentar (mídia carregada e alturas estáveis)
+// ou até a pessoa rolar para cima por vontade própria.
+let stopInitialPin = null;
+
+const pinToBottomOnOpen = async () => {
+  stopInitialPin?.();
+  await nextTick();
+  const el = messageListEl();
+  if (!el) return;
+
+  let stopped = false;
+  let observer = null;
+  let timer = null;
+  const keepAtBottom = () => {
+    if (!stopped) el.scrollTop = el.scrollHeight;
+  };
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    observer?.disconnect();
+    if (timer) clearTimeout(timer);
+    el.removeEventListener('wheel', stop);
+    el.removeEventListener('touchmove', stop);
+    el.removeEventListener('pointerdown', stop);
+    el.removeEventListener('load', keepAtBottom, true);
+    if (stopInitialPin === stop) stopInitialPin = null;
+  };
+  stopInitialPin = stop;
+
+  keepAtBottom();
+  requestAnimationFrame(keepAtBottom);
+  // Mídia que termina de carregar empurra a lista: volta para o fim.
+  el.addEventListener('load', keepAtBottom, true);
+  // Qualquer crescimento das mensagens durante a abertura idem.
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(keepAtBottom);
+    observer.observe(el);
+    [...el.children].forEach(child => observer.observe(child));
+  }
+  // A pessoa mandou: rolou ou tocou na lista, para de grudar.
+  el.addEventListener('wheel', stop, { passive: true });
+  el.addEventListener('touchmove', stop, { passive: true });
+  el.addEventListener('pointerdown', stop);
+  // Janela assentada: solta depois de alguns segundos.
+  timer = setTimeout(stop, 8000);
+};
+
 const isNearBottom = () => {
   const el = messageListEl();
   if (!el) return true;
   return el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+};
+
+// Setinha estilo WhatsApp, igual à tela de Conversas: subiu uma certa
+// quantidade, aparece no cantinho direito; clicando, desce suave para
+// a última mensagem.
+const showScrollDown = ref(false);
+
+const updateScrollDownButton = () => {
+  const el = messageListEl();
+  showScrollDown.value = el
+    ? el.scrollHeight - el.scrollTop - el.clientHeight > 300
+    : false;
+};
+
+const goToLastMessage = () => {
+  stopInitialPin?.();
+  const el = messageListEl();
+  if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
 };
 
 // Últimas 20 mensagens, na ordem da conversa, incluindo atividades
@@ -358,12 +442,13 @@ const loadMessages = async () => {
         new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
       return timeDiff !== 0 ? timeDiff : a.id - b.id;
     });
-    scrollToBottom();
   } catch (error) {
     useAlert(t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_LOAD_ERROR'));
   } finally {
     isLoadingMessages.value = false;
   }
+  // Só depois que a lista entra na tela: abre já na última mensagem.
+  pinToBottomOnOpen();
 };
 
 // Atualiza o card no quadro só com o que mudou nesta conversa.
@@ -411,6 +496,9 @@ const mergeLiveMessage = message => {
   }
   messages.value = [...messages.value, message];
   if (wasNearBottom || message.message_type !== 0) scrollToBottom();
+  // Lendo lá em cima e chegou mensagem: a setinha aparece sem precisar
+  // rolar para ela ser reavaliada.
+  nextTick(updateScrollDownButton);
   if (message.message_type === 0) {
     // Está olhando a conversa: marca lida e a bolinha não volta.
     ConversationApi.markMessageRead({ id: props.conversation.id }).catch(
@@ -554,6 +642,7 @@ const isEditorDisabled = computed(
 
 const attachedFiles = ref([]);
 const showEmojiPicker = ref(false);
+const showActionsMenu = ref(false);
 const showStickerPicker = ref(false);
 const isSending = ref(false);
 
@@ -1183,6 +1272,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stopInitialPin?.();
   saveDraft();
   stopTyping();
   unsubscribeStore();
@@ -1196,174 +1286,228 @@ onUnmounted(() => {
   <Dialog
     ref="dialogRef"
     type="edit"
-    width="2xl"
+    width="5xl"
     mobile-constrained
     :overflow-y-auto="true"
     :show-cancel-button="false"
     :show-confirm-button="false"
     @close="$emit('close')"
   >
-    <div class="flex max-h-[70dvh] flex-col gap-3 max-sm:max-h-full max-sm:min-h-0 max-sm:flex-1">
-      <div class="flex items-center gap-2.5">
-        <!-- Sem foto não mostra nada: sem círculo e sem iniciais, como no
-          card do negócio e no card da conversa. -->
-        <Avatar
-          v-if="sender.thumbnail"
-          :name="contactName"
-          :src="sender.thumbnail"
-          :size="40"
-          rounded-full
-        />
-        <div class="min-w-0 flex-1">
-          <h3
-            class="truncate text-base font-semibold text-slate-900 dark:text-white"
+    <div class="flex h-[80dvh] max-h-[80dvh] flex-col gap-3 max-sm:h-auto max-sm:max-h-full max-sm:min-h-0 max-sm:flex-1">
+      <!-- Topo compacto do jeito dela: nome da pessoa com o telefone
+        embaixo, à esquerda; do outro lado a caixa de entrada (de
+        onde veio) e o aberto/fechado. Sem bloco separado ocupando
+        altura — sobra espaço para a conversa. -->
+      <div class="flex flex-wrap items-start gap-x-3 gap-y-1.5">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <!-- Sem foto não mostra nada: sem círculo e sem iniciais, como
+            no card do negócio e no card da conversa. -->
+          <button
+            v-if="sender.thumbnail"
+            type="button"
+            class="shrink-0 cursor-pointer rounded-full"
+            :title="t('KANBAN.OPEN_CONTACT')"
+            @click="openContactPage"
           >
-            {{ contactName }}
-          </h3>
-          <div
-            v-if="inboxLabel"
-            class="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
-          >
-            <ChannelIcon
-              :inbox="channelInbox"
-              use-brand-icon
-              class="size-3.5 shrink-0 text-slate-500 dark:text-slate-400"
+            <Avatar
+              :name="contactName"
+              :src="sender.thumbnail"
+              :size="40"
+              rounded-full
             />
-            <span class="truncate">
-              {{
-                t('KANBAN.CONVERSATION_KANBAN_FROM', { channel: inboxLabel })
-              }}
-            </span>
+          </button>
+          <div class="min-w-0">
+            <button
+              type="button"
+              class="block max-w-full cursor-pointer truncate text-left text-base font-semibold text-slate-900 hover:underline dark:text-white"
+              :title="t('KANBAN.OPEN_CONTACT')"
+              @click="openContactPage"
+            >
+              {{ contactName }}
+            </button>
+            <div
+              v-if="sender.phone_number"
+              class="flex items-center gap-1 text-sm text-slate-600 dark:text-slate-300"
+            >
+              {{ sender.phone_number }}
+              <button
+                type="button"
+                class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                :title="
+                  copiedContactKey === 'phone'
+                    ? t('KANBAN.COPIED')
+                    : t('KANBAN.COPY_VALUE')
+                "
+                @click="copyContactValue('phone', sender.phone_number)"
+              >
+                <span
+                  :class="
+                    copiedContactKey === 'phone'
+                      ? 'i-lucide-check'
+                      : 'i-lucide-copy'
+                  "
+                />
+              </button>
+            </div>
           </div>
         </div>
-        <button
-          type="button"
-          :title="t('KANBAN.CLOSE')"
-          class="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-          @click="closeDialog"
+        <span
+          v-for="attribute in filledContactAttributes"
+          :key="attribute.key"
+          class="flex max-w-full items-center gap-1 self-center rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-200"
+          :title="attribute.label"
         >
-          <span class="i-lucide-x size-5" />
-        </button>
-      </div>
-
-      <!-- Contato: telefone + atributos preenchidos, com cópia. Some
-        quando não há nada preenchido. -->
-      <div
-        v-if="hasContactDetails"
-        class="flex flex-col gap-1.5 border-t border-slate-200 pt-3 dark:border-slate-700"
-      >
-        <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
-          {{ t('KANBAN.CONTACT') }}
-        </h3>
-        <dl class="flex flex-col gap-1.5">
-          <div
-            v-if="sender.phone_number"
-            class="flex items-baseline gap-2 text-sm"
+          <span class="shrink-0 text-slate-400">{{ attribute.label }}:</span>
+          <span class="min-w-0 truncate">{{ attribute.value }}</span>
+          <button
+            type="button"
+            class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+            :title="
+              copiedContactKey === attribute.key
+                ? t('KANBAN.COPIED')
+                : t('KANBAN.COPY_VALUE')
+            "
+            @click="copyContactValue(attribute.key, attribute.value)"
           >
-            <dt class="w-24 shrink-0 text-xs text-slate-500 dark:text-slate-400">
-              {{ t('KANBAN.CONTACT_PHONE') }}
-            </dt>
-            <dd class="min-w-0 break-words text-slate-800 dark:text-slate-100">
-              {{ sender.phone_number }}
-            </dd>
-            <button
-              type="button"
-              class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
-              :title="
-                copiedContactKey === 'phone'
-                  ? t('KANBAN.COPIED')
-                  : t('KANBAN.COPY_VALUE')
-              "
-              @click="copyContactValue('phone', sender.phone_number)"
-            >
-              <span
-                :class="
-                  copiedContactKey === 'phone'
-                    ? 'i-lucide-check'
-                    : 'i-lucide-copy'
-                "
-              />
-            </button>
-          </div>
-          <div
-            v-for="attribute in filledContactAttributes"
-            :key="attribute.key"
-            class="flex items-baseline gap-2 text-sm"
-          >
-            <dt
-              class="w-24 shrink-0 truncate text-xs text-slate-500 dark:text-slate-400"
-              :title="attribute.label"
-            >
-              {{ attribute.label }}
-            </dt>
-            <dd class="min-w-0 break-words text-slate-800 dark:text-slate-100">
-              {{ attribute.value }}
-            </dd>
-            <button
-              type="button"
-              class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
-              :title="
+            <span
+              :class="
                 copiedContactKey === attribute.key
-                  ? t('KANBAN.COPIED')
-                  : t('KANBAN.COPY_VALUE')
+                  ? 'i-lucide-check'
+                  : 'i-lucide-copy'
               "
-              @click="copyContactValue(attribute.key, attribute.value)"
+            />
+          </button>
+        </span>
+        <div class="flex-1" />
+        <div class="flex flex-col items-end gap-1">
+          <div class="flex items-center gap-1.5">
+            <span
+              v-if="inboxLabel"
+              class="flex min-w-0 items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
             >
-              <span
-                :class="
-                  copiedContactKey === attribute.key
-                    ? 'i-lucide-check'
-                    : 'i-lucide-copy'
-                "
+              <ChannelIcon
+                :inbox="channelInbox"
+                use-brand-icon
+                class="size-3.5 shrink-0 text-slate-500 dark:text-slate-400"
               />
-            </button>
-          </div>
-        </dl>
-      </div>
-
-      <!-- Prioridade: mesmo ícone de barrinhas e cores da tela de
-        conversas, controle compacto com setinha. -->
-      <div
-        class="relative"
-        v-on-click-outside="() => (showPriorityMenu = false)"
-        @keydown.esc="showPriorityMenu = false"
-      >
-        <button
-          type="button"
-          :title="t(currentPriorityOption.tooltipKey)"
-          class="flex items-center gap-0.5 rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700"
-          @click="showPriorityMenu = !showPriorityMenu"
-        >
-          <span
-            class="size-4 text-n-slate-5"
-            :class="currentPriorityOption.icon"
-          />
-          <span
-            class="i-lucide-chevron-down size-3.5 shrink-0 text-slate-400 transition-transform"
-            :class="showPriorityMenu ? 'rotate-180' : ''"
-          />
-        </button>
-        <ul
-          v-if="showPriorityMenu"
-          class="absolute left-0 z-20 mt-1 w-48 max-w-[calc(100vw-4rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
-        >
-          <li v-for="option in priorityOptions" :key="option.label">
-            <button
-              type="button"
-              class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-              @click="setPriority(option)"
-            >
-              <span class="flex items-center gap-2">
-                <span class="size-4 text-n-slate-5" :class="option.icon" />
-                {{ option.label }}
+              <span class="max-w-40 truncate sm:max-w-none">
+                {{
+                  t('KANBAN.CONVERSATION_KANBAN_FROM', {
+                    channel: inboxLabel,
+                  })
+                }}
               </span>
-              <span
-                v-if="currentPriority === option.id"
-                class="i-lucide-check size-4 shrink-0 text-violet-500"
-              />
-            </button>
-          </li>
-        </ul>
+            </span>
+              <button
+                type="button"
+                :title="t('KANBAN.CLOSE')"
+                class="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                @click="closeDialog"
+              >
+                <span class="i-lucide-x size-5" />
+              </button>
+          </div>
+          <div class="flex items-center gap-1.5">
+              <!-- Prioridade: mesmo ícone de barrinhas e cores da tela de
+                conversas, controle compacto com setinha. -->
+              <div
+                class="relative"
+                v-on-click-outside="() => (showPriorityMenu = false)"
+                @keydown.esc="showPriorityMenu = false"
+              >
+                <button
+                  type="button"
+                  :title="t(currentPriorityOption.tooltipKey)"
+                  class="flex items-center gap-0.5 rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  @click="showPriorityMenu = !showPriorityMenu"
+                >
+                  <span
+                    class="size-4 text-n-slate-5"
+                    :class="currentPriorityOption.icon"
+                  />
+                  <span
+                    class="i-lucide-chevron-down size-3.5 shrink-0 text-slate-400 transition-transform"
+                    :class="showPriorityMenu ? 'rotate-180' : ''"
+                  />
+                </button>
+                <ul
+                  v-if="showPriorityMenu"
+                  class="absolute right-0 z-20 mt-1 w-48 max-w-[calc(100vw-4rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <li v-for="option in priorityOptions" :key="option.label">
+                    <button
+                      type="button"
+                      class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                      @click="setPriority(option)"
+                    >
+                      <span class="flex items-center gap-2">
+                        <span class="size-4 text-n-slate-5" :class="option.icon" />
+                        {{ option.label }}
+                      </span>
+                      <span
+                        v-if="currentPriority === option.id"
+                        class="i-lucide-check size-4 shrink-0 text-violet-500"
+                      />
+                    </button>
+                  </li>
+                </ul>
+              </div>
+              <div
+                class="relative"
+                v-on-click-outside="() => (showStatusMenu = false)"
+                @keydown.esc="showStatusMenu = false"
+              >
+                <button
+                  type="button"
+                  class="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  @click="showStatusMenu = !showStatusMenu"
+                >
+                  {{ t(statusLabelKey) }}
+                  <span
+                    class="i-lucide-chevron-down size-4 shrink-0 transition-transform"
+                    :class="showStatusMenu ? 'rotate-180' : ''"
+                  />
+                </button>
+                <ul
+                  v-if="showStatusMenu"
+                  class="absolute right-0 top-full z-20 mt-1 w-56 max-w-[calc(100vw-4rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                      @click="$emit('open-full', conversation)"
+                    >
+                      <span class="i-lucide-arrow-up-right size-4 shrink-0" />
+                      {{ t('KANBAN.OPEN_CONVERSATION') }}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      :disabled="isActing"
+                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                      @click="changeStatus(CONVERSATION_STATUS.RESOLVED)"
+                    >
+                      <span class="i-lucide-check size-4 shrink-0 text-emerald-600" />
+                      {{ t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_RESOLVE') }}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      :disabled="isActing"
+                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                      @click="changeStatus(CONVERSATION_STATUS.PENDING)"
+                    >
+                      <span class="i-lucide-clock size-4 shrink-0 text-amber-600" />
+                      {{ t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_MARK_PENDING') }}
+                    </button>
+                  </li>
+                </ul>
+              </div>
+          </div>
+        </div>
       </div>
 
       <!-- Lista de mensagens: o mesmo MessageList da tela de conversas,
@@ -1395,6 +1539,12 @@ onUnmounted(() => {
           :gallery-attachments="galleryAttachments"
           :enable-forward="false"
           @retry="onRetryMessage"
+          @scroll="updateScrollDownButton"
+        />
+        <ScrollToBottomButton
+          :show="showScrollDown"
+          class="right-3 bottom-3"
+          @click="goToLastMessage"
         />
         <div
           v-if="typingText"
@@ -1461,18 +1611,8 @@ onUnmounted(() => {
             @pause-recording="toggleAudioRecorderPlayPause('pause')"
             @resume-recording="toggleAudioRecorderPlayPause('resume')"
             @listen-preview="toggleAudioRecorderPlayPause('listen')"
+            @restart-recording="restartAudioRecorder"
           />
-          <button
-            v-if="
-              ['stopped', 'paused', 'playing'].includes(recordingAudioState)
-            "
-            type="button"
-            :title="t('CONVERSATION.REPLYBOX.COMPACT.RECORD_AGAIN')"
-            class="shrink-0 rounded-lg p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
-            @click="restartAudioRecorder"
-          >
-            <span class="i-ph-microphone size-5" />
-          </button>
           <button
             type="button"
             :title="sendButtonLabel"
@@ -1485,111 +1625,163 @@ onUnmounted(() => {
         </div>
 
         <template v-else>
-          <textarea
-            ref="replyTextarea"
-            v-model="replyText"
-            rows="2"
-            :disabled="isEditorDisabled"
-            :placeholder="
-              isPrivate
-                ? t('CONVERSATION.REPLYBOX.COMPACT.PRIVATE_PLACEHOLDER')
-                : t('CONVERSATION.REPLYBOX.COMPACT.PLACEHOLDER')
-            "
-            class="min-w-0 resize-none rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
+          <!-- Mesmo padrão compacto da tela de Conversas
+            (CompactReplyComposer): dentro da caixa só o simbolozinho
+            de anexo, que abre todas as opções; microfone na beirada
+            direita e enviar sempre visível. Nada some, só muda de
+            lugar, e sobra espaço para a conversa. -->
+          <div
+            class="relative flex items-end gap-1 rounded-2xl border px-1.5 py-1.5"
             :class="
               isPrivate
-                ? 'border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 dark:text-slate-100'
-                : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100'
+                ? 'border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20'
+                : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800'
             "
-            @input="onComposerInput"
-            @blur="saveDraft()"
-            @keydown="onComposerKeydown"
-          />
-          <div class="flex flex-wrap items-center gap-1">
+          >
             <div
-              class="relative"
-              v-on-click-outside="() => (showEmojiPicker = false)"
+              class="relative shrink-0"
+              v-on-click-outside="
+                () => {
+                  showActionsMenu = false;
+                  showEmojiPicker = false;
+                }
+              "
             >
               <button
                 type="button"
-                :title="t('CONVERSATION.REPLYBOX.TIP_EMOJI_ICON')"
-                :disabled="isEditorDisabled"
-                class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700"
-                @click="showEmojiPicker = !showEmojiPicker"
+                :title="t('CONVERSATION.REPLYBOX.COMPACT.MORE_ACTIONS')"
+                :aria-expanded="showActionsMenu"
+                class="flex size-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                @click="
+                  showActionsMenu = !showActionsMenu;
+                  showEmojiPicker = false;
+                "
               >
-                <span class="i-lucide-smile size-5" />
+                <span class="i-ph-paperclip size-5" />
               </button>
+              <div
+                v-if="showActionsMenu"
+                class="absolute bottom-full left-0 z-30 mb-2 flex min-w-56 max-w-[calc(100vw-3rem)] flex-col gap-0.5 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-800 max-sm:fixed max-sm:inset-x-2 max-sm:bottom-16 max-sm:min-w-0"
+              >
+                <button
+                  type="button"
+                  :disabled="isEditorDisabled"
+                  class="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                  @click="
+                    showActionsMenu = false;
+                    showEmojiPicker = true;
+                  "
+                >
+                  <span class="i-ph-smiley-sticker size-4" />
+                  {{ t('CONVERSATION.REPLYBOX.COMPACT.EMOJI') }}
+                </button>
+                <button
+                  v-if="showAttachButton"
+                  type="button"
+                  :disabled="isEditorDisabled"
+                  class="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                  @click="
+                    showActionsMenu = false;
+                    fileInput?.click();
+                  "
+                >
+                  <span class="i-ph-paperclip size-4" />
+                  {{ t('CONVERSATION.REPLYBOX.TIP_ATTACH_ICON') }}
+                </button>
+                <button
+                  v-if="showStickerButton"
+                  type="button"
+                  :disabled="isEditorDisabled"
+                  class="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                  @click="
+                    showActionsMenu = false;
+                    showStickerPicker = true;
+                  "
+                >
+                  <span class="i-ph-sticker size-4" />
+                  {{ t('CONVERSATION.REPLYBOX.COMPACT.STICKER') }}
+                </button>
+                <button
+                  v-if="showSignatureButton"
+                  type="button"
+                  class="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
+                  :class="
+                    sendWithSignature
+                      ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300'
+                      : 'text-slate-700 dark:text-slate-200'
+                  "
+                  @click="
+                    showActionsMenu = false;
+                    toggleMessageSignature();
+                  "
+                >
+                  <span class="i-ph-signature size-4" />
+                  {{
+                    sendWithSignature
+                      ? t('CONVERSATION.FOOTER.DISABLE_SIGN_TOOLTIP')
+                      : t('CONVERSATION.FOOTER.ENABLE_SIGN_TOOLTIP')
+                  }}
+                </button>
+                <div class="mx-2 my-1 h-px bg-slate-200 dark:bg-slate-700" />
+                <button
+                  type="button"
+                  class="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
+                  :class="
+                    isPrivate
+                      ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                      : 'text-slate-700 dark:text-slate-200'
+                  "
+                  @click="
+                    showActionsMenu = false;
+                    togglePrivateNote();
+                  "
+                >
+                  <span
+                    :class="
+                      isPrivate
+                        ? 'i-ph-chat-circle-text'
+                        : 'i-ph-note-pencil'
+                    "
+                    class="size-4"
+                  />
+                  {{
+                    isPrivate
+                      ? t('CONVERSATION.REPLYBOX.COMPACT.BACK_TO_REPLY')
+                      : t('CONVERSATION.REPLYBOX.COMPACT.PRIVATE_NOTE')
+                  }}
+                </button>
+              </div>
               <EmojiIconPicker
                 v-if="showEmojiPicker"
                 mode="emoji"
-                class="absolute bottom-full left-0 z-20 mb-2"
+                class="absolute bottom-full left-0 z-30 mb-2 max-w-[calc(100vw-3rem)]"
                 @select="onEmojiSelect"
               />
             </div>
-            <button
-              v-if="showAttachButton"
-              type="button"
-              :title="t('CONVERSATION.REPLYBOX.TIP_ATTACH_ICON')"
+            <span
+              v-if="isPrivate"
+              class="mb-1.5 hidden shrink-0 rounded-md bg-amber-200/70 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-amber-800/50 dark:text-amber-100 sm:inline-flex"
+            >
+              {{ t('CONVERSATION.REPLYBOX.COMPACT.PRIVATE_NOTE_ACTIVE') }}
+            </span>
+            <textarea
+              ref="replyTextarea"
+              v-model="replyText"
+              rows="2"
               :disabled="isEditorDisabled"
-              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700"
-              @click="fileInput?.click()"
-            >
-              <span class="i-lucide-paperclip size-5" />
-            </button>
-            <button
-              v-if="showAudioRecorder"
-              type="button"
-              :title="t('CONVERSATION.REPLYBOX.TIP_AUDIORECORDER_ICON')"
-              :disabled="isEditorDisabled"
-              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700"
-              @click="toggleAudioRecorder"
-            >
-              <span class="i-lucide-mic size-5" />
-            </button>
-            <button
-              v-if="showStickerButton"
-              type="button"
-              :title="t('CONVERSATION.REPLYBOX.TIP_STICKER_ICON')"
-              :disabled="isEditorDisabled"
-              class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700"
-              @click="showStickerPicker = true"
-            >
-              <span class="i-lucide-sticker size-5" />
-            </button>
-            <button
-              v-if="showSignatureButton"
-              type="button"
-              :title="
-                sendWithSignature
-                  ? t('CONVERSATION.FOOTER.DISABLE_SIGN_TOOLTIP')
-                  : t('CONVERSATION.FOOTER.ENABLE_SIGN_TOOLTIP')
-              "
-              class="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700"
-              :class="
-                sendWithSignature
-                  ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300'
-                  : 'text-slate-500 dark:text-slate-300'
-              "
-              @click="toggleMessageSignature"
-            >
-              <span class="i-ph-signature size-5" />
-            </button>
-            <button
-              type="button"
-              :title="t('CONVERSATION.REPLYBOX.PRIVATE_NOTE')"
-              class="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700"
-              :class="
+              :placeholder="
                 isPrivate
-                  ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-                  : 'text-slate-500 dark:text-slate-300'
+                  ? t('CONVERSATION.REPLYBOX.COMPACT.PRIVATE_PLACEHOLDER')
+                  : t('CONVERSATION.REPLYBOX.COMPACT.PLACEHOLDER')
               "
-              @click="togglePrivateNote"
-            >
-              <span class="i-lucide-lock size-5" />
-            </button>
+              class="max-h-24 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-sm outline-none disabled:opacity-50 dark:text-slate-100"
+              @input="onComposerInput"
+              @blur="saveDraft()"
+              @keydown="onComposerKeydown"
+            />
             <span
               v-if="isMessageLengthReachingThreshold"
-              class="text-xs"
+              class="mb-2 hidden shrink-0 text-xs sm:inline"
               :class="
                 charactersRemaining < 0
                   ? 'text-red-500'
@@ -1598,11 +1790,21 @@ onUnmounted(() => {
             >
               {{ charactersRemaining }}
             </span>
-            <div class="flex-1" />
+            <button
+              v-if="showAudioRecorder"
+              type="button"
+              :title="t('CONVERSATION.REPLYBOX.TIP_AUDIORECORDER_ICON')"
+              :disabled="isEditorDisabled"
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-woot-500 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-700"
+              @click="toggleAudioRecorder"
+            >
+              <span class="i-ph-microphone size-5" />
+            </button>
             <button
               type="button"
+              :title="sendButtonLabel"
               :disabled="isSendDisabled || isSending || !hasComposerContent"
-              class="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+              class="flex size-9 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-50"
               :class="
                 isPrivate
                   ? 'bg-amber-600 hover:bg-amber-700'
@@ -1610,8 +1812,7 @@ onUnmounted(() => {
               "
               @click="onSendReply"
             >
-              <span class="i-lucide-send-horizontal size-4" />
-              {{ sendButtonLabel }}
+              <span class="i-lucide-send size-4" />
             </button>
           </div>
           <input
@@ -1625,66 +1826,6 @@ onUnmounted(() => {
         </template>
       </div>
 
-      <!-- Status em um só controle: mostra o status atual; a setinha
-        abre Abrir conversa, Encerrar e Marcar como pendente. -->
-      <div
-        class="flex flex-wrap gap-2 border-t border-slate-200 pt-3 dark:border-slate-700"
-      >
-        <div
-          class="relative"
-          v-on-click-outside="() => (showStatusMenu = false)"
-          @keydown.esc="showStatusMenu = false"
-        >
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            @click="showStatusMenu = !showStatusMenu"
-          >
-            {{ t(statusLabelKey) }}
-            <span
-              class="i-lucide-chevron-down size-4 shrink-0 transition-transform"
-              :class="showStatusMenu ? 'rotate-180' : ''"
-            />
-          </button>
-          <ul
-            v-if="showStatusMenu"
-            class="absolute bottom-full left-0 z-20 mb-1 w-56 max-w-[calc(100vw-4rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
-          >
-            <li>
-              <button
-                type="button"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                @click="$emit('open-full', conversation)"
-              >
-                <span class="i-lucide-arrow-up-right size-4 shrink-0" />
-                {{ t('KANBAN.OPEN_CONVERSATION') }}
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                :disabled="isActing"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
-                @click="changeStatus(CONVERSATION_STATUS.RESOLVED)"
-              >
-                <span class="i-lucide-check size-4 shrink-0 text-emerald-600" />
-                {{ t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_RESOLVE') }}
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                :disabled="isActing"
-                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
-                @click="changeStatus(CONVERSATION_STATUS.PENDING)"
-              >
-                <span class="i-lucide-clock size-4 shrink-0 text-amber-600" />
-                {{ t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_MARK_PENDING') }}
-              </button>
-            </li>
-          </ul>
-        </div>
-      </div>
     </div>
     <StickerPickerDialog
       :show="showStickerPicker"
