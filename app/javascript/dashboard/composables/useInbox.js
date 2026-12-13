@@ -163,6 +163,7 @@ export const useInbox = (inboxId = null) => {
     isAMicrosoftInbox,
     isAGoogleInbox,
     isATwilioWhatsAppChannel,
+    isATwilioSMSChannel,
     isAWhatsAppCloudChannel,
     is360DialogWhatsAppChannel,
     isAnEmailChannel,

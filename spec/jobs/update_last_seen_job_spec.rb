@@ -30,13 +30,35 @@ RSpec.describe UpdateLastSeenJob do
     expect(viewed_messages.count).to eq(1)
   end
 
-  it 'records again when a different agent viewed in between' do
+  it 'records once per agent until a new real message arrives' do
     described_class.perform_now(conversation.id, agent, Time.current)
     described_class.perform_now(conversation.id, other_agent, Time.current + 10.minutes)
     described_class.perform_now(conversation.id, agent, Time.current + 20.minutes)
 
-    expect(viewed_messages.count).to eq(3)
-    expect(viewed_messages.order(:id).map(&:sender)).to eq([agent, other_agent, agent])
+    expect(viewed_messages.count).to eq(2)
+    expect(viewed_messages.order(:id).map(&:sender)).to eq([agent, other_agent])
+  end
+
+  it 'records again for the same agent after a new incoming message' do
+    described_class.perform_now(conversation.id, agent, Time.current)
+    create(:message, conversation: conversation, account: account, message_type: :incoming)
+    described_class.perform_now(conversation.id, agent, Time.current + 10.minutes)
+    described_class.perform_now(conversation.id, agent, Time.current + 20.minutes)
+
+    expect(viewed_messages.count).to eq(2)
+  end
+
+  it 'does not repeat over legacy records saved with the contact as sender' do
+    conversation.messages.create!(
+      account_id: account.id, inbox_id: conversation.inbox_id,
+      message_type: :activity, content_type: :text,
+      content: "Conversa visualizada por #{agent.id} - #{agent.name}",
+      sender: conversation.contact
+    )
+
+    described_class.perform_now(conversation.id, agent, Time.current)
+
+    expect(viewed_messages.count).to eq(1)
   end
 
   it 'does not record when the conversation is not open' do

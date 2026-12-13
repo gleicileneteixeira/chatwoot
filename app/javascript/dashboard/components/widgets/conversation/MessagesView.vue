@@ -161,7 +161,16 @@ export default {
       return '';
     },
     getMessages() {
-      const messages = this.currentChat.messages || [];
+      // Registro de visualização não vira balão na conversa: ele já
+      // poluiu a tela com dezenas de "Conversa visualizada por...".
+      const messages = (this.currentChat.messages || []).filter(
+        message =>
+          !(
+            message.message_type === 2 &&
+            typeof message.content === 'string' &&
+            message.content.startsWith('Conversa visualizada por ')
+          )
+      );
       if (this.isAWhatsAppChannel) {
         return filterDuplicateSourceMessages(messages);
       }

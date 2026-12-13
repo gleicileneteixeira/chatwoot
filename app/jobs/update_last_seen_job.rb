@@ -23,21 +23,28 @@ class UpdateLastSeenJob < ApplicationJob
   def agent_viewed(conversation, user)
     return unless conversation.open?
 
-    # Só registra quando quem visualizou é diferente da última pessoa
-    # registrada: a mesma pessoa abrindo várias vezes seguidas gera um
-    # registro só; outra pessoa no meio faz o próximo registro valer.
+    # Um registro por pessoa até chegar mensagem de verdade nova: abrir de
+    # novo sem mensagem nova no meio não cria outro. A conferência é pelo
+    # conteúdo porque os registros antigos foram salvos com o contato como
+    # remetente (o MessageBuilder só põe o agente em mensagem outgoing),
+    # então conferir o remetente nunca batia e cada abertura criava um novo
+    # — e o próprio registro contava como não lido, realimentando o loop.
     last_viewed = conversation.messages
                               .where(message_type: :activity)
-                              .where('content LIKE ?', 'Conversa visualizada por %')
+                              .where('content LIKE ?', "Conversa visualizada por #{user.id} - %")
                               .order(created_at: :desc, id: :desc)
                               .first
-    return if last_viewed&.sender_type == 'User' && last_viewed.sender_id == user.id
+    if last_viewed && conversation.messages.chat.where('messages.id > ?', last_viewed.id).none?
+      return
+    end
 
-    params = {
+    conversation.messages.create!(
+      account_id: conversation.account_id,
+      inbox_id: conversation.inbox_id,
       message_type: :activity,
       content_type: :text,
-      content: "Conversa visualizada por #{user.id} - #{user.name}"
-    }
-    Messages::MessageBuilder.new(user, conversation, params).perform
+      content: "Conversa visualizada por #{user.id} - #{user.name}",
+      sender: user
+    )
   end
 end
