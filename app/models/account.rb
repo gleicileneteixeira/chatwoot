@@ -80,7 +80,12 @@ class Account < ApplicationRecord
   has_many :pipelines, dependent: :destroy_async
   has_many :stages, dependent: :destroy_async
   has_many :deals, dependent: :destroy_async
+  has_many :products, dependent: :destroy_async
+  has_many :conversation_flows, dependent: :destroy_async
+  has_many :conversation_flow_runs, dependent: :destroy_async
   has_many :deal_custom_field_definitions, dependent: :destroy_async
+  has_many :deal_lost_reasons, dependent: :destroy_async
+  has_many :lead_columns, dependent: :destroy_async
   has_many :events, dependent: :destroy_async
   has_many :ai_hub_credentials, class_name: 'AiHub::Credential', dependent: :destroy_async
   has_many :attachments, dependent: :destroy

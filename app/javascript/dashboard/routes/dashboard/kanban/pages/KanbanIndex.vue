@@ -20,6 +20,7 @@ import PipelineModal from '../components/PipelineModal.vue';
 import PipelineSettingsModal from '../components/PipelineSettingsModal.vue';
 import PipelineAutomationModal from '../components/PipelineAutomationModal.vue';
 import ProductManagerModal from '../components/ProductManagerModal.vue';
+import LostReasonManagerModal from '../components/LostReasonManagerModal.vue';
 import StageAutomationModal from '../components/StageAutomationModal.vue';
 import StageBulkMessageModal from '../components/StageBulkMessageModal.vue';
 
@@ -230,12 +231,25 @@ const matchesFilter = deal => {
   if (field.key === 'status') return deal.status === query;
   if (field.key === 'priority') return deal.priority_level === query;
   if (field.key === 'assignee') {
-    return query === 'none'
-      ? !deal.assignee_id
-      : String(deal.assignee_id) === query;
+    // Responsável principal ou participante: filtrar por uma pessoa
+    // mostra também os negócios em que ela só participa.
+    if (query === 'none')
+      return !deal.assignee_id && !(deal.participant_ids || []).length;
+    return (
+      String(deal.assignee_id) === query ||
+      (deal.participant_ids || []).map(String).includes(query)
+    );
   }
   if (field.key === 'contact') {
-    return (deal.contact?.name || '').toLowerCase().includes(query.toLowerCase());
+    // Principal ou adicional: filtrar por um nome acha o negócio mesmo
+    // quando a pessoa é só contato adicional dele.
+    const names = [
+      deal.contact?.name || '',
+      ...(deal.additional_contacts || []).map(contact => contact.name || ''),
+    ];
+    return names.some(name =>
+      name.toLowerCase().includes(query.toLowerCase())
+    );
   }
   if (field.key === 'created_at') {
     return localDateString(deal.created_at) === query;
@@ -341,13 +355,14 @@ const listDeals = computed(() => {
 
 const viewButtonClass = target =>
   view.value === target
-    ? 'bg-woot-500 px-2.5 py-2 text-sm font-medium text-white'
-    : 'bg-white px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
+    ? 'flex h-10 w-10 items-center justify-center bg-woot-500 text-sm font-medium leading-none text-white'
+    : 'flex h-10 w-10 items-center justify-center bg-white text-sm font-medium leading-none text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
 
 const showDealModal = ref(false);
 const showDealDrawer = ref(false);
 const showImportModal = ref(false);
 const showProductManagerModal = ref(false);
+const showLostReasonManagerModal = ref(false);
 const drawerDealId = ref(null);
 const drawerInitialSection = ref(null);
 const showPipelineModal = ref(false);
@@ -369,6 +384,22 @@ const loadBoard = async pipelineId => {
   await store.dispatch('kanban/getBoard', pipelineId);
 };
 
+// Link da busca global (?pipeline_id=&deal_id=&section=tasks): abre a
+// gaveta do negócio, na seção de tarefas quando pedido. Se o negócio
+// não veio no quadro (ex.: filtro), busca só ele.
+const openDealFromQuery = async () => {
+  const dealId = Number(route.query.deal_id);
+  if (!dealId) return;
+  if (!store.getters['kanban/getDealById'](dealId)?.id) {
+    await store.dispatch('kanban/refreshDeal', dealId);
+  }
+  if (!store.getters['kanban/getDealById'](dealId)?.id) return;
+  drawerDealId.value = dealId;
+  drawerInitialSection.value =
+    route.query.section === 'tasks' ? 'tasks' : null;
+  showDealDrawer.value = true;
+};
+
 // Trocar de funil pelo menu lateral (quando já está no quadro).
 watch(
   () => route.query.pipeline_id,
@@ -378,6 +409,18 @@ watch(
       selectedPipelineId.value = id;
       await loadBoard(id);
     }
+    await openDealFromQuery();
+  }
+);
+
+watch(
+  () => route.query.deal_id,
+  async () => {
+    // Funil diferente: quem abre é o watcher do pipeline, depois de
+    // carregar o quadro certo.
+    const pipelineId = Number(route.query.pipeline_id);
+    if (pipelineId && pipelineId !== selectedPipelineId.value) return;
+    await openDealFromQuery();
   }
 );
 
@@ -390,6 +433,7 @@ const init = async () => {
   const pipelineId = Number(route.query.pipeline_id) || firstPipeline.id;
   selectedPipelineId.value = pipelineId;
   await loadBoard(pipelineId);
+  await openDealFromQuery();
   if (route.query.conversation_id || route.query.contact_id) {
     prefilledConversationId.value = route.query.conversation_id || null;
     prefilledContactId.value = route.query.contact_id || null;
@@ -636,7 +680,7 @@ const onDealsImported = async importedPipelineId => {
       <select
         v-if="pipelines.length > 0"
         v-model="selectedPipelineId"
-        class="w-36 shrink-0 rounded-lg border border-slate-300 px-2 py-2 text-sm sm:w-44 bg-white dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+        class="h-10 w-36 shrink-0 sm:w-44 rounded-lg border border-slate-300 bg-white px-3 text-sm leading-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
         @change="loadBoard(selectedPipelineId)"
       >
         <option
@@ -649,7 +693,7 @@ const onDealsImported = async importedPipelineId => {
       </select>
       <div
         v-if="selectedPipelineId"
-        class="flex shrink-0 overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600"
+        class="flex h-10 shrink-0 items-stretch overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600"
       >
         <button
           type="button"
@@ -678,16 +722,16 @@ const onDealsImported = async importedPipelineId => {
       </div>
       <div
         v-if="view !== 'reports' && selectedPipelineId"
-        class="relative min-w-36 max-w-xs flex-1"
+        class="relative order-last h-10 min-w-40 flex-1 basis-full sm:order-none sm:max-w-xs sm:basis-auto"
       >
         <span
-          class="i-lucide-search pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+          class="i-lucide-search pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400"
         />
         <input
           v-model="searchQuery"
           type="search"
           :placeholder="t('KANBAN.SEARCH_DEALS')"
-          class="w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          class="h-10 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm leading-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
         />
       </div>
       <Popover v-if="view !== 'reports' && selectedPipelineId">
@@ -695,7 +739,7 @@ const onDealsImported = async importedPipelineId => {
           <button
             type="button"
             :title="t('KANBAN.FILTER')"
-            class="relative flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            class="relative flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium leading-none text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <span class="i-lucide-list-filter text-base" />
             <span
@@ -843,7 +887,7 @@ const onDealsImported = async importedPipelineId => {
           <button
             type="button"
             :title="t('KANBAN.MORE_ACTIONS')"
-            class="flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-sm font-medium leading-none text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <span class="i-lucide-ellipsis text-base" />
           </button>
@@ -891,6 +935,14 @@ const onDealsImported = async importedPipelineId => {
               {{ t('KANBAN.PRODUCTS') }}
             </button>
             <button
+              v-if="isAdministrator"
+              type="button"
+              class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+              @click="hide(); showLostReasonManagerModal = true"
+            >
+              {{ t('KANBAN.LOST_REASONS') }}
+            </button>
+            <button
               v-if="isAdministrator && selectedPipelineId"
               type="button"
               class="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -920,7 +972,7 @@ const onDealsImported = async importedPipelineId => {
       <button
         type="button"
         :disabled="!selectedPipelineId"
-        class="ml-auto shrink-0 rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+        class="ml-auto flex h-10 shrink-0 items-center justify-center rounded-lg bg-woot-500 px-4 text-sm font-medium leading-none text-white hover:bg-woot-600 disabled:opacity-50"
         @click="openNewDeal"
       >
         {{ t('KANBAN.NEW_DEAL') }}
@@ -1051,6 +1103,10 @@ const onDealsImported = async importedPipelineId => {
     <ProductManagerModal
       v-if="showProductManagerModal"
       @close="showProductManagerModal = false"
+    />
+    <LostReasonManagerModal
+      v-if="showLostReasonManagerModal"
+      @close="showLostReasonManagerModal = false"
     />
     <StageAutomationModal
       v-if="showStageAutomationModal && automationStage"

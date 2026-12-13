@@ -31,7 +31,9 @@ class ConversationFlowStep < ApplicationRecord
     add_labels remove_labels assign_agent unassign_agent assign_team
     unassign_team resolve_conversation reopen_conversation
     snooze_conversation send_private_note send_webhook ai_agent
-    wait_reply capture_input
+    wait_reply capture_input move_deal_stage create_deal
+    add_contact_labels remove_contact_labels notify_agent
+    send_audio set_variable
   ].freeze
 
   validates :block_type, inclusion: { in: BLOCK_TYPES }

@@ -62,11 +62,12 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   def create
     @deal = Current.account.deals.new(permitted_params)
     @deal.creator = Current.user if Current.user.is_a?(User)
-    @deal.save!
+    save_deal_with_links(@deal)
   end
 
   def update
-    @deal.update!(permitted_params)
+    @deal.assign_attributes(permitted_params)
+    save_deal_with_links(@deal)
   end
 
   def mark_as_won
@@ -87,10 +88,10 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
   # Mesmos filtros da listagem; a exportação usa o mesmo escopo para trazer
   # todos os negócios do funil, não só os carregados na tela.
   def deals_scope
-    deals = Current.account.deals.includes(:contact, :stage, :pipeline, :creator, :assignee, :events, deal_products: :product, conversation: { inbox: :channel })
-    # Permissões do atendente: "só os meus" recorta no servidor, e a
-    # exportação usa este mesmo escopo.
-    deals = deals.where(assignee_id: Current.user.id) if Current.account_user&.deal_visibility == 'mine'
+    deals = Current.account.deals.includes(:contact, :stage, :pipeline, :creator, :assignee, :participants, :additional_contacts, :events, deal_products: :product, conversation: { inbox: :channel })
+    # Permissões do atendente: "só os meus" recorta no servidor (principal
+    # ou participante), e a exportação usa este mesmo escopo.
+    deals = deals.visible_to_user(Current.user) if Current.account_user&.deal_visibility == 'mine'
     deals = deals.where(pipeline_id: params[:pipeline_id]) if params[:pipeline_id].present?
     deals = deals.where(stage_id: params[:stage_id]) if params[:stage_id].present?
     deals = deals.where(status: params[:status]) if params[:status].present?
@@ -119,6 +120,7 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
     # outro atendente nem pelo link direto.
     return unless Current.account_user&.deal_visibility == 'mine'
     return if @deal.assignee_id == Current.user.id
+    return if @deal.participants.exists?(id: Current.user.id)
 
     raise ActiveRecord::RecordNotFound
   end
@@ -144,6 +146,39 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
     else
       render json: { message: 'Conversation not found' }, status: :unprocessable_entity
     end
+  end
+
+  # Participantes e contatos adicionais vão junto no mesmo salvamento:
+  # se algum id não for da conta, nada é gravado. Sem o campo no
+  # payload, os vínculos atuais ficam como estão.
+  def save_deal_with_links(deal)
+    participant_ids = params.dig(:deal, :participant_ids)
+    additional_contact_ids = params.dig(:deal, :additional_contact_ids)
+    Deal.transaction do
+      deal.save!
+      sync_participants(deal, participant_ids) unless participant_ids.nil?
+      sync_additional_contacts(deal, additional_contact_ids) unless additional_contact_ids.nil?
+    end
+  end
+
+  def sync_participants(deal, participant_ids)
+    ids = Array(participant_ids).reject(&:blank?).map(&:to_i).uniq - [deal.assignee_id]
+    users = Current.account.users.where(id: ids)
+    if users.size != ids.size
+      raise ActiveRecord::RecordInvalid, deal.tap { |d| d.errors.add(:participants, 'must belong to the account') }
+    end
+
+    deal.participants = users
+  end
+
+  def sync_additional_contacts(deal, additional_contact_ids)
+    ids = Array(additional_contact_ids).reject(&:blank?).map(&:to_i).uniq - [deal.contact_id]
+    contacts = Current.account.contacts.where(id: ids)
+    if contacts.size != ids.size
+      raise ActiveRecord::RecordInvalid, deal.tap { |d| d.errors.add(:additional_contacts, 'must belong to the account') }
+    end
+
+    deal.additional_contacts = contacts
   end
 
   def permitted_params

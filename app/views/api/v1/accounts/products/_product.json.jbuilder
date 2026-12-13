@@ -3,6 +3,12 @@ json.name product.name
 json.description product.description
 json.amount product.amount
 json.active product.active
+json.track_stock product.track_stock
+json.quantity_available product.quantity_available
+json.low_stock_threshold product.low_stock_threshold
+json.effective_low_stock_threshold product.effective_low_stock_threshold
+json.low_stock product.low_stock?
+json.out_of_stock product.out_of_stock?
 json.account_id product.account_id
 json.created_at product.created_at
 json.updated_at product.updated_at

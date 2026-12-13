@@ -38,6 +38,8 @@
       "SHOW_ON_SIDEBAR": {
         "LABEL": "Show label on sidebar"
       },
+      "PIN_TO_SIDEBAR": "Pin to sidebar",
+      "UNPIN_FROM_SIDEBAR": "Unpin from sidebar",
       "EDIT": "Edit",
       "CREATE": "Create",
       "DELETE": "Delete",

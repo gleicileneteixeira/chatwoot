@@ -1,0 +1,57 @@
+class Api::V1::Accounts::LeadColumnsController < Api::V1::Accounts::BaseController
+  before_action :current_account
+  before_action :fetch_column, except: [:index, :create, :reorder]
+  before_action :check_authorization
+
+  def index
+    @columns = Current.account.lead_columns.ordered
+    @board_order = LeadColumn.board_order(Current.account)
+  end
+
+  def show; end
+
+  def create
+    @column = Current.account.lead_columns.new(permitted_params)
+    @column.save!
+    # Coluna nova entra no fim do quadro; ela arrasta para onde quiser.
+    Current.account.update!(leads_board_order: LeadColumn.board_order(Current.account))
+  end
+
+  def update
+    @column.update!(permitted_params)
+  end
+
+  def destroy
+    @column.destroy!
+    Current.account.update!(leads_board_order: LeadColumn.board_order(Current.account))
+    head :ok
+  end
+
+  # Ordem do quadro inteiro (fixas + personalizadas misturadas):
+  # recebe as chaves na ordem desejada e guarda as válidas, com as
+  # que faltarem no fim, na ordem natural.
+  def reorder
+    keys = Array(params[:order]).map(&:to_s)
+    valid = LeadColumn::FIXED_KEYS + Current.account.lead_columns.ordered.map(&:board_key)
+    order = (keys & valid) + (valid - keys)
+    Current.account.update!(leads_board_order: order)
+    # position das personalizadas acompanha a ordem do quadro, para
+    # qualquer outra leitura sair na mesma sequência.
+    Current.account.lead_columns.find_each do |column|
+      column.update!(position: order.index(column.board_key) + 1)
+    end
+    @columns = Current.account.lead_columns.ordered
+    @board_order = order
+    render :index
+  end
+
+  private
+
+  def fetch_column
+    @column = Current.account.lead_columns.find(params[:id])
+  end
+
+  def permitted_params
+    params.require(:lead_column).permit(:name, :color, :position)
+  end
+end

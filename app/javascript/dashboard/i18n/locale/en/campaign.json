@@ -90,7 +90,9 @@
         "STATUS": {
           "PROCESSING": "Processing",
           "COMPLETED": "Completed",
-          "SCHEDULED": "Scheduled"
+          "SCHEDULED": "Scheduled",
+          "PAUSED": "Paused",
+          "CANCELLED": "Cancelled"
         },
         "CAMPAIGN_DETAILS": {
           "SENT_FROM": "Sent from",
@@ -249,6 +251,43 @@
           "API": {
             "SUCCESS_MESSAGE": "WhatsApp campaign created successfully",
             "ERROR_MESSAGE": "There was an error. Please try again."
+          },
+          "SPREADSHEET": {
+            "LABEL": "Lead spreadsheet (CSV)",
+            "HELP": "Name and phone columns; each extra column becomes a message variable, e.g. #value. Existing contacts are reused by phone, never duplicated.",
+            "BUTTON": "Upload spreadsheet",
+            "TEMPLATE": "Download template",
+            "CLEAR": "Clear spreadsheet",
+            "IMPORTING": "Reading the spreadsheet...",
+            "SUMMARY": "{VALID} valid of {TOTAL} rows · {EXISTING} already contacts · {NEW} new · {ERRORS} with errors · {DUPLICATES} duplicates",
+            "VARIABLES": "Spreadsheet variables: {VARIABLES}",
+            "LINE_ERROR": "Line {LINE}: {REASON}",
+            "ERRORS": {
+              "invalid_phone": "invalid phone",
+              "duplicate_phone": "duplicate phone in the spreadsheet",
+              "missing_phone_column": "missing phone column",
+              "too_many_rows": "spreadsheet over 5,000 rows",
+              "malformed_csv": "invalid CSV file",
+              "missing_file": "no file uploaded",
+              "file_too_large": "file over 5 MB",
+              "generic": "could not read the spreadsheet"
+            }
+          },
+          "SEND_WINDOW": {
+            "LABEL": "Only send on allowed days and times",
+            "HELP": "Outside the window the campaign pauses and resumes on its own when it opens, in the inbox timezone.",
+            "START": "From",
+            "END": "Until",
+            "DAYS": [
+              "Sun",
+              "Mon",
+              "Tue",
+              "Wed",
+              "Thu",
+              "Fri",
+              "Sat"
+            ],
+            "ERROR": "Pick at least one day and an end time after the start time."
           }
         },
         "DUPLICATE": {
@@ -265,6 +304,30 @@
         "SUCCESS_MESSAGE": "Campaign deleted successfully",
         "ERROR_MESSAGE": "There was an error. Please try again."
       }
+    },
+    "LOGS": {
+      "TITLE": "Per-lead log",
+      "BUTTON": "View log",
+      "PAUSE": "Pause",
+      "RESUME": "Resume",
+      "CANCEL": "Cancel sending",
+      "LOADING": "Loading log...",
+      "EMPTY": "No leads logged for this campaign.",
+      "COUNTS": "{SENT} sent · {PENDING} waiting · {FAILED} failed · {SKIPPED} skipped",
+      "STATUS": {
+        "pending": "Waiting",
+        "sent": "Sent",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "REASONS": {
+        "invalid_phone": "invalid phone",
+        "duplicate_phone": "duplicate phone",
+        "cancelled": "campaign cancelled"
+      },
+      "ALL": "All",
+      "LOAD_MORE": "Load more",
+      "ACTION_ERROR": "Could not complete the action. Try again."
     }
   }
 }

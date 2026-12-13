@@ -12,6 +12,9 @@ class CampaignMessageJob < ApplicationJob
   def perform(account_id, inbox_id, campaign_id, content, audience, step_index = 0, conversation_id = nil)
     campaign = Campaign.find(campaign_id)
     inbox = Inbox.find(inbox_id)
+    audience = audience.symbolize_keys
+    return if defer_or_skip?(campaign, account_id, inbox_id, content, audience, step_index, conversation_id)
+
     steps = campaign.sequence_steps
     step = steps[step_index] || { 'kind' => 'text', 'content' => content }
 
@@ -25,8 +28,10 @@ class CampaignMessageJob < ApplicationJob
           create_conversation(contact_inbox)
         end
       send_step(campaign, inbox, conversation, step, content, audience, step_index)
+      mark_lead_progress(campaign, audience, conversation, final: step_index + 1 >= steps.length)
     rescue StandardError => e
       Rails.logger.error("[Campaign #{campaign_id}] Failed to send step #{step_index + 1}: #{e.message}")
+      mark_lead_failed(campaign, audience, e) unless e.is_a?(ActiveRecord::RecordNotFound)
       # Keep the existing retry behaviour for missing records.
       raise if e.is_a?(ActiveRecord::RecordNotFound)
       # Without a conversation there is nowhere to send the remaining steps.
@@ -106,9 +111,61 @@ class CampaignMessageJob < ApplicationJob
 
   def bind(template, params)
     params[:first_name] = params[:name].split[0]&.capitalize if params[:name]
-    [:identifier, :first_name, :name, :due_at, :value, :scheduled_at].reduce(template) do |content, field|
-      params[field] ? content.gsub("##{field}", params[field]) : content
+    bound = [:identifier, :first_name, :name, :due_at, :value, :scheduled_at].reduce(template) do |content, field|
+      params[field] ? content.gsub("##{field}", params[field].to_s) : content
     end
+    # Spreadsheet variables: each extra column is usable as #coluna.
+    variables = params[:variables].is_a?(Hash) ? params[:variables] : {}
+    variables.reduce(bound) do |content, (key, value)|
+      value.present? ? content.gsub("##{key}", value.to_s) : content
+    end
+  end
+
+  # Cancelled campaigns skip the lead (visible in the log); paused campaigns
+  # and sends outside the allowed window requeue themselves and resume on
+  # their own when the campaign/window allows again.
+  def defer_or_skip?(campaign, account_id, inbox_id, content, audience, step_index, conversation_id)
+    if campaign.cancelled?
+      log = lead_log(campaign, audience)
+      log&.update!(status: :skipped, reason: 'cancelled') if log&.pending?
+      campaign.complete_if_all_leads_done!
+      return true
+    end
+    return false unless campaign.paused? || (campaign.send_window_enabled? && !campaign.within_send_window?)
+
+    wait = if campaign.paused?
+             5.minutes
+           else
+             # Spread the resume over a few minutes so a big list does not hit
+             # the server all at the same second when the window opens.
+             [(campaign.next_send_window_time - Time.current).ceil, 60].max.seconds + (audience[:campaign_log_id].to_i % 300).seconds
+           end
+    self.class.set(wait: wait).perform_later(account_id, inbox_id, campaign.id, content, audience, step_index, conversation_id)
+    true
+  end
+
+  def lead_log(campaign, audience)
+    return nil if audience[:campaign_log_id].blank?
+
+    campaign.campaign_logs.find_by(id: audience[:campaign_log_id])
+  end
+
+  def mark_lead_progress(campaign, audience, conversation, final:)
+    log = lead_log(campaign, audience)
+    return if log.blank? || !log.pending?
+
+    attrs = { sent_at: log.sent_at || Time.current, contact_id: conversation.contact_id }
+    attrs[:status] = :sent if final
+    log.update!(attrs)
+    campaign.complete_if_all_leads_done! if final
+  end
+
+  def mark_lead_failed(campaign, audience, error)
+    log = lead_log(campaign, audience)
+    return if log.blank? || !log.pending?
+
+    log.update!(status: :failed, reason: error.message.to_s.truncate(500))
+    campaign.complete_if_all_leads_done!
   end
 
   def create_contact_inbox(inbox_id, params)

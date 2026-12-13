@@ -601,6 +601,11 @@ en:
       status_open: 'Deal reopened'
       notification_automation: 'Automation message sent'
       automation_run: 'Automation: %{rule}'
+      task_postponed: 'Task postponed: %{title}'
+      product_added: 'Product linked: %{product}'
+      product_removed: 'Product removed: %{product}'
+    stock:
+      insufficient: 'Not enough stock for %{product}: %{available} available, %{requested} requested.'
   agent_capacity_policy:
     inbox_already_assigned: 'Inbox has already been assigned to this policy'
   portals:

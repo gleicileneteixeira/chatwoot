@@ -3,6 +3,15 @@
 require 'rails_helper'
 
 RSpec.describe Featurable do
+  describe '#feature_enabled?' do
+    it 'always enables sidebar unread counts, regardless of the account flags' do
+      account = Account.new
+
+      expect(account.feature_enabled?('conversation_unread_counts')).to be(true)
+      expect(account.feature_enabled?('unread_count_for_filters')).to be(true)
+    end
+  end
+
   describe '.feature_flag_mappings_for' do
     it 'maps features to the default feature_flags column when column is omitted' do
       mappings = described_class.feature_flag_mappings_for([

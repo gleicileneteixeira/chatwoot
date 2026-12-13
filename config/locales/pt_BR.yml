@@ -521,6 +521,11 @@ pt_BR:
       status_open: 'Negócio reaberto'
       notification_automation: 'Mensagem da automação enviada'
       automation_run: 'Automação: %{rule}'
+      task_postponed: 'Tarefa adiada: %{title}'
+      product_added: 'Produto vinculado: %{product}'
+      product_removed: 'Produto removido: %{product}'
+    stock:
+      insufficient: 'Estoque insuficiente de %{product}: %{available} disponível(is), %{requested} pedido(s).'
   agent_capacity_policy:
     inbox_already_assigned: 'A caixa de entrada já foi atribuída a esta política'
   portals:

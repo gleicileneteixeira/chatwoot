@@ -41,10 +41,13 @@ const drawBadge = (image, count) => {
   context.drawImage(image, 0, 0, size, size);
 
   const label = badgeLabel(count);
-  const pillHeight = 30;
-  const pillWidth = label.length > 1 ? 40 : 30;
-  const x = size - pillWidth;
-  const y = size - pillHeight;
+  // Bolinha grande de propósito: na aba o favicon aparece com ~16px, então
+  // o selo precisa ocupar boa parte do ícone para o número ficar legível.
+  // Margem de 2px para a borda branca não cortar nas bordas do canvas.
+  const pillHeight = 40;
+  const pillWidth = label.length > 2 ? 60 : label.length > 1 ? 52 : 40;
+  const x = size - pillWidth - 2;
+  const y = size - pillHeight - 2;
   const radius = pillHeight / 2;
 
   context.beginPath();
@@ -62,12 +65,12 @@ const drawBadge = (image, count) => {
   context.closePath();
   context.fillStyle = '#e02424';
   context.fill();
-  context.lineWidth = 3;
+  context.lineWidth = 4;
   context.strokeStyle = '#ffffff';
   context.stroke();
 
   context.fillStyle = '#ffffff';
-  context.font = `bold ${label.length > 2 ? 17 : 20}px sans-serif`;
+  context.font = `bold ${label.length > 2 ? 24 : label.length > 1 ? 28 : 30}px sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillText(label, x + pillWidth / 2, y + pillHeight / 2 + 1);
@@ -134,3 +137,13 @@ export const updateNotificationBadges = count => {
 // original guardado de cada link, sem caminho fixo.
 export const originalFaviconHref = link =>
   link.dataset.originalHref || link.getAttribute('href');
+
+// Compatível com o alerta sonoro antigo: ao voltar para a aba sem contagem
+// pendente, restaura o favicon original.
+export const initFaviconSwitcher = () => {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && lastCount === 0) {
+      restoreFavicons();
+    }
+  });
+};

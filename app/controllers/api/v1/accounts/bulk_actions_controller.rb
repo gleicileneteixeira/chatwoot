@@ -50,6 +50,8 @@ class Api::V1::Accounts::BulkActionsController < Api::V1::Accounts::BaseControll
       :snoozed_until,
       fields: [:status, :assignee_id, :team_id]
     )
+    # Mudou o status em massa: sai da coluna personalizada do Leads.
+    base[:fields] = base[:fields].merge(lead_column_id: nil) if base[:fields]&.key?(:status)
     append_common_bulk_attributes(base)
   end
 

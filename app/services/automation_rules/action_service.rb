@@ -54,6 +54,53 @@ class AutomationRules::ActionService < ActionService
     Messages::MessageBuilder.new(nil, @conversation.reload, params).perform
   end
 
+  # --- Automação robusta (136): ações de kanban na regra nativa ---
+  def current_deal
+    @conversation.deals.open.order(:updated_at).last ||
+      @conversation.contact&.deals&.open&.order(:updated_at)&.last
+  end
+
+  def move_deal_to_stage(params)
+    stage = @account.stages.find_by(id: Array(params).first)
+    deal = current_deal
+    return if stage.blank? || deal.blank?
+
+    deal.update!(stage_id: stage.id, pipeline_id: stage.pipeline_id)
+  end
+
+  def create_deal(params)
+    pipeline = @account.pipelines.find_by(id: Array(params).first) || @account.pipelines.ordered.first
+    return if pipeline.blank? || @conversation.contact.blank?
+    return if @conversation.contact.deals.open.where(pipeline: pipeline).exists?
+
+    @account.deals.create!(
+      pipeline: pipeline, stage: pipeline.stages.ordered.first,
+      contact: @conversation.contact, conversation: @conversation,
+      name: @conversation.contact.name, assignee_id: @conversation.assignee_id
+    )
+  end
+
+  def start_flow(params)
+    flow = @account.conversation_flows.active.find_by(id: Array(params).first)
+    return if flow.blank?
+
+    ConversationFlows::ExecutorService.new(flow, @conversation, deal: current_deal).start
+  end
+
+  def add_contact_label(labels)
+    @conversation.contact&.add_labels(Array(labels).flatten)
+  end
+
+  def notify_agent(params)
+    user = @account.users.find_by(id: Array(params).first) || @conversation.assignee
+    return if user.blank?
+
+    NotificationBuilder.new(
+      notification_type: 'conversation_mention', user: user,
+      account: @account, primary_actor: @conversation
+    ).perform
+  end
+
   def send_email_to_team(params)
     teams = Team.where(id: params[0][:team_ids])
 

@@ -1,6 +1,7 @@
 json.id flow.id
 json.name flow.name
 json.trigger_type flow.trigger_type
+json.trigger_config flow.trigger_config || {}
 json.inbox_id flow.inbox_id
 json.webhook_token flow.webhook_token
 json.active flow.active

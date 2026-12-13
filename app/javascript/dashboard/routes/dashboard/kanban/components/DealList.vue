@@ -1,5 +1,6 @@
 <script setup>
 import { useI18n } from 'vue-i18n';
+import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
 
 const props = defineProps({
   deals: {
@@ -176,7 +177,14 @@ const nextTaskText = deal => {
             {{ deal.assignee?.name || deal.creator?.name || '' }}
           </td>
           <td class="max-w-0 truncate px-3 py-2 text-slate-600 dark:text-slate-300">
-            {{ deal.contact?.name || '' }}
+            <ContactHovercard
+              v-if="deal.contact?.id"
+              :contact-id="deal.contact.id"
+              :contact-name="deal.contact.name"
+              :conversation-display-id="deal.conversation?.display_id"
+            >
+              <span class="truncate">{{ deal.contact.name }}</span>
+            </ContactHovercard>
           </td>
           <td class="whitespace-nowrap px-3 py-2">
             <span

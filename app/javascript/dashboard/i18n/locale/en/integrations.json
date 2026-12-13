@@ -66,7 +66,14 @@
             "CONTACT_UPDATED": "Contact updated",
             "CONVERSATION_TYPING_ON": "Conversation Typing On",
             "CONVERSATION_TYPING_OFF": "Conversation Typing Off",
-            "INBOX_UPDATED": "Inbox updated"
+            "INBOX_UPDATED": "Inbox updated",
+            "DEAL_CREATED": "Deal created",
+            "DEAL_UPDATED": "Deal updated",
+            "DEAL_STAGE_CHANGED": "Deal stage changed",
+            "DEAL_WON": "Deal won",
+            "DEAL_LOST": "Deal lost",
+            "DEAL_TASK_CREATED": "Deal task created",
+            "DEAL_TASK_COMPLETED": "Deal task completed"
           }
         },
         "NAME": {

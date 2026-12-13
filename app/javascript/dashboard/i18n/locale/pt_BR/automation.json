@@ -143,6 +143,7 @@
       "ASSIGN_TEAM": "Atribuir um Time",
       "REMOVE_ASSIGNED_AGENT": "Remove Assigned Agent",
       "REMOVE_ASSIGNED_TEAM": "Remover Time Atribuído",
+      "ADD_CONTACT_LABEL": "Adicionar Etiqueta ao Contato",
       "ADD_LABEL": "Adicionar uma Etiqueta",
       "REMOVE_LABEL": "Remover uma Etiqueta",
       "SEND_EMAIL_TO_TEAM": "Enviar um e-mail para o Time",

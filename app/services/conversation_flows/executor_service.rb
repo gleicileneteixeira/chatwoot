@@ -9,24 +9,54 @@ module ConversationFlows
   class ExecutorService
     MAX_STEPS = 100
     MAX_TIMEOUT_REMINDERS = 1
+    # Travas anti-loop: profundidade de automações chamando automações
+    # e teto de execuções do mesmo fluxo na mesma conversa por hora.
+    MAX_DEPTH = 3
+    MAX_RUNS_PER_HOUR = 20
 
-    def initialize(flow, conversation, run: nil)
+    def initialize(flow, conversation, run: nil, deal: nil, variables: {})
       @flow = flow
-      @conversation = conversation
+      @conversation = conversation || deal&.conversation
       @run = run
+      @deal = deal || run&.deal
+      @variables = variables || {}
     end
 
     def start
-      return if @conversation.blank? || @flow.blank?
-      return if ConversationFlowRun.active.exists?(conversation_flow: @flow, conversation: @conversation)
+      return if @flow.blank?
+      return if @conversation.blank? && @deal.blank?
+      return if depth >= MAX_DEPTH
+      if @conversation.present? && ConversationFlowRun.active.exists?(conversation_flow: @flow, conversation: @conversation)
+        return
+      end
+      if @conversation.present? &&
+         ConversationFlowRun.where(conversation_flow: @flow, conversation: @conversation)
+                            .where('created_at > ?', 1.hour.ago).count >= MAX_RUNS_PER_HOUR
+        Rails.logger.warn("ConversationFlow #{@flow.id}: limite de execuções por hora atingido.")
+        return
+      end
 
       @run = ConversationFlowRun.create!(
-        account: @conversation.account,
+        account: @flow.account,
         conversation_flow: @flow,
         conversation: @conversation,
-        status: 'active'
+        deal: @deal,
+        status: 'active',
+        data: @variables.merge('log' => [{ 'at' => Time.current.iso8601,
+                                            'entry' => "Disparado: #{@flow.trigger_type}" }])
       )
-      walk(@flow.first_step)
+      with_depth { walk(@flow.first_step) }
+    end
+
+    def depth
+      Thread.current[:conversation_flow_depth] || 0
+    end
+
+    def with_depth
+      Thread.current[:conversation_flow_depth] = depth + 1
+      yield
+    ensure
+      Thread.current[:conversation_flow_depth] = depth - 1
     end
 
     # Retoma um run parado em Aguardar Resposta / Capturar Input.
@@ -40,7 +70,8 @@ module ConversationFlows
         @run.data[field] = reply_content.to_s
       end
       @run.update!(status: 'active')
-      walk(waiting_step&.next_after)
+      @run.log!("Resposta recebida: #{reply_content.to_s.truncate(120)}")
+      with_depth { walk(waiting_step&.next_after) }
     end
 
     # Retoma um run parado num Delay (chamado pelo job agendado).
@@ -48,7 +79,7 @@ module ConversationFlows
       return unless @run&.waiting?
 
       @run.update!(status: 'active')
-      walk(@run.current_step)
+      with_depth { walk(@run.current_step) }
     end
 
     # O tempo de espera pela resposta acabou (chamado pelo job agendado).
@@ -92,6 +123,7 @@ module ConversationFlows
       return finish_run('failed') if depth >= MAX_STEPS
 
       @run.update!(current_step: step)
+      @run.log!("Bloco #{step.position}: #{step.block_type}")
       case step.block_type
       when 'start'
         walk(step.next_after, depth + 1)
@@ -146,6 +178,29 @@ module ConversationFlows
       when 'ai_agent'
         run_ai_agent(step)
         walk(step.next_after, depth + 1)
+      when 'move_deal_stage'
+        move_deal_stage(step)
+        walk(step.next_after, depth + 1)
+      when 'create_deal'
+        create_deal(step)
+        walk(step.next_after, depth + 1)
+      when 'add_contact_labels'
+        contact_labels(step, add: true)
+        walk(step.next_after, depth + 1)
+      when 'remove_contact_labels'
+        contact_labels(step, add: false)
+        walk(step.next_after, depth + 1)
+      when 'notify_agent'
+        notify_agent(step)
+        walk(step.next_after, depth + 1)
+      when 'send_audio'
+        send_file(step)
+        walk(step.next_after, depth + 1)
+      when 'set_variable'
+        field = step.config['field'].to_s.strip
+        @run.data[field] = interpolate(step.config['value'].to_s) if field.present?
+        @run.save!
+        walk(step.next_after, depth + 1)
       when 'wait_reply', 'capture_input'
         @run.update!(status: 'waiting', current_step: step)
         schedule_wait_timeout(step)
@@ -158,12 +213,105 @@ module ConversationFlows
     end
 
     def finish_run(status = 'completed')
+      return if @run.blank? || @run.status == status && @run.current_step_id.nil?
+
+      @run.log!(status == 'failed' ? 'Execução falhou (ver log acima).' : 'Execução concluída.')
+      @run.finish!(status)
+    rescue StandardError
       @run&.finish!(status)
+    end
+
+    def current_deal
+      @deal ||= @run&.deal
+      @deal ||= @conversation&.deals&.order(:updated_at)&.last if @conversation.respond_to?(:deals)
+      @deal ||= @conversation&.contact&.deals&.open&.order(:updated_at)&.last
+      @deal
+    end
+
+    def current_contact
+      @conversation&.contact || current_deal&.contact
+    end
+
+    # Mover o card: etapa escolhida (pode ser de outro funil) ou
+    # próxima etapa do funil atual ("mensagem X -> próxima etapa").
+    def move_deal_stage(step)
+      deal = current_deal
+      return @run.log!('Mover card: nenhum negócio ligado à conversa.') if deal.blank?
+
+      stage = if step.config['next_stage']
+                deal.pipeline.stages.ordered.where('position > ?', deal.stage.position).first
+              else
+                @flow.account.stages.find_by(id: step.config['stage_id'])
+              end
+      return @run.log!('Mover card: etapa não encontrada.') if stage.blank?
+
+      deal.update!(stage_id: stage.id, pipeline_id: stage.pipeline_id)
+      @deal = deal
+      @run.update!(deal: deal)
+      @run.log!("Card movido para #{stage.name} (#{stage.pipeline.name}).")
+    end
+
+    def create_deal(step)
+      contact = current_contact
+      return @run.log!('Criar negócio: sem contato.') if contact.blank?
+
+      pipeline = @flow.account.pipelines.find_by(id: step.config['pipeline_id']) || @flow.account.pipelines.ordered.first
+      return @run.log!('Criar negócio: nenhum funil existe.') if pipeline.blank?
+
+      stage = pipeline.stages.find_by(id: step.config['stage_id']) || pipeline.stages.ordered.first
+      existing = contact.deals.open.where(pipeline: pipeline).order(:updated_at).last
+      if existing.present? && step.config['avoid_duplicate'] != false
+        @deal = existing
+        @run.update!(deal: existing)
+        return @run.log!("Negócio aberto já existia e foi reaproveitado: #{existing.name}.")
+      end
+
+      deal = @flow.account.deals.create!(
+        pipeline: pipeline, stage: stage, contact: contact, conversation: @conversation,
+        name: interpolate(step.config['name'].presence || '{{contato.nome}}'),
+        amount_in_cents: (step.config['amount'].to_f * 100).round,
+        assignee_id: step.config['assignee_id'].presence || @conversation&.assignee_id
+      )
+      @deal = deal
+      @run.update!(deal: deal)
+      @run.log!("Negócio criado: #{deal.name} em #{stage.name}.")
+    end
+
+    def contact_labels(step, add:)
+      contact = current_contact
+      labels = Array(step.config['labels']).map(&:to_s).reject(&:blank?)
+      return if contact.blank? || labels.empty?
+
+      if add
+        contact.add_labels(labels)
+      else
+        contact.update!(label_list: contact.label_list - labels)
+      end
+      @run.log!("Etiquetas do contato #{add ? 'adicionadas' : 'removidas'}: #{labels.join(', ')}.")
+    end
+
+    def notify_agent(step)
+      user = @flow.account.users.find_by(id: step.config['agent_id']) || @conversation&.assignee || current_deal&.assignee
+      return @run.log!('Notificar: nenhum atendente.') if user.blank?
+      return @run.log!('Notificar: sem conversa para ancorar o aviso.') if @conversation.blank?
+
+      NotificationBuilder.new(
+        notification_type: 'conversation_mention', user: user,
+        account: @flow.account, primary_actor: @conversation
+      ).perform
+      text = interpolate(step.config['message'].to_s)
+      if text.present?
+        Messages::MessageBuilder.new(nil, @conversation,
+                                     { content: text, private: true,
+                                       content_attributes: { conversation_flow_id: @flow.id } }).perform
+      end
+      @run.log!("Atendente notificado: #{user.name}.")
     end
 
     def send_flow_text(text)
       text = interpolate(text.to_s)
       return if text.blank?
+      return @run.log!('Enviar texto pulado: sem conversa.') if @conversation.blank?
 
       params = {
         content: text, private: false,
@@ -173,6 +321,8 @@ module ConversationFlows
     end
 
     def send_file(step)
+      return @run.log!('Enviar arquivo/áudio pulado: sem conversa.') if @conversation.blank?
+
       blob = ActiveStorage::Blob.find_signed(step.config['blob_signed_id'].to_s) if step.config['blob_signed_id'].present?
       return if blob.blank?
 
@@ -242,7 +392,7 @@ module ConversationFlows
     end
 
     def resolve_conversation
-      @conversation.update!(status: :resolved)
+      @conversation&.update!(status: :resolved)
     end
 
     def snooze_conversation(step)
@@ -334,11 +484,25 @@ module ConversationFlows
       send_flow_text(reply)
     end
 
+    # Variáveis reutilizáveis: contato, agente, negócio, etiqueta,
+    # mensagem que disparou e qualquer campo capturado/definido
+    # ({{campo}}), em português e inglês.
     def interpolate(text)
-      contact = @conversation.contact
-      text
-        .gsub('{{contato.nome}}', contact&.name.to_s)
-        .gsub('{{agente.nome}}', @conversation.assignee&.name.to_s)
+      contact = current_contact
+      deal = current_deal
+      values = {
+        'contato.nome' => contact&.name, 'contact.name' => contact&.name,
+        'contato.telefone' => contact&.phone_number, 'contact.phone' => contact&.phone_number,
+        'contato.email' => contact&.email, 'contact.email' => contact&.email,
+        'agente.nome' => @conversation&.assignee&.name, 'agent.name' => @conversation&.assignee&.name,
+        'negocio.nome' => deal&.name, 'deal.name' => deal&.name,
+        'negocio.valor' => deal ? format('%.2f', deal.amount_in_cents / 100.0) : nil,
+        'deal.value' => deal ? format('%.2f', deal.amount_in_cents / 100.0) : nil,
+        'etapa' => deal&.stage&.name, 'stage' => deal&.stage&.name,
+        'funil' => deal&.pipeline&.name, 'pipeline' => deal&.pipeline&.name
+      }
+      (@run&.data || {}).each { |key, value| values[key.to_s] = value if value.is_a?(String) }
+      text.to_s.gsub(/\{\{\s*([\w.]+)\s*\}\}/) { values[Regexp.last_match(1)].to_s }
     end
   end
 end

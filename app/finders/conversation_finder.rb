@@ -46,6 +46,8 @@ class ConversationFinder
 
     filter_by_assignee_type
     filter_by_attention
+    filter_by_lead_column
+    filter_by_column_period
     filter_internal_conversations unless internal_request?
 
     {
@@ -181,6 +183,63 @@ class ConversationFinder
       @conversations = @conversations.where.not(first_reply_created_at: nil).where(waiting_since: nil)
     end
     @conversations
+  end
+
+  # Filtro de período da coluna Resolvido do kanban de conversas
+  # (Leads): por padrão só os resolvidos de hoje, para a coluna não
+  # lotar; ela pode trocar para ontem/semana/mês/todos. Não há coluna
+  # de data de resolução, então o recorte é pelo updated_at (resolver
+  # atualiza a conversa). O fuso vem do navegador (time_zone) para
+  # "hoje" ser o dia dela; sem fuso válido, vale o do servidor.
+  # Aplicado depois da contagem, como o filter_by_attention.
+  # Filtro de data por coluna do kanban de Leads: cada coluna manda o
+  # seu período (column_period) e o recorte é pelo updated_at no fuso
+  # do navegador. resolved_period continua aceito por compatibilidade.
+  # Colunas livres do kanban de Leads: lead_column_id=<id> traz só as
+  # marcadas naquela coluna personalizada (qualquer status);
+  # lead_column_id=none traz as sem marca, para as colunas de status
+  # não duplicarem card que está numa personalizada. Sem o parâmetro
+  # (lista de conversas normal), nada muda.
+  def filter_by_lead_column
+    case params[:lead_column_id].to_s
+    when '' then @conversations
+    when 'none' then @conversations = @conversations.where(lead_column_id: nil)
+    else @conversations = @conversations.where(lead_column_id: params[:lead_column_id])
+    end
+  end
+
+  def filter_by_column_period
+    range = column_period_range
+    return @conversations unless range
+
+    @conversations = @conversations.where(updated_at: range)
+  end
+
+  def column_period_range
+    period = params[:column_period].presence
+    period ||= params[:resolved_period] if params[:status] == 'resolved'
+    zone = ActiveSupport::TimeZone[params[:time_zone].to_s] || Time.zone
+    now = zone.now
+    case period
+    when 'today' then now.beginning_of_day..now.end_of_day
+    when 'yesterday' then (now - 1.day).beginning_of_day..(now - 1.day).end_of_day
+    when 'week' then now.beginning_of_week..now.end_of_week
+    when 'month' then now.beginning_of_month..now.end_of_month
+    when 'custom'
+      start_date = parse_period_date(params[:period_start], zone)
+      end_date = parse_period_date(params[:period_end], zone)
+      return nil unless start_date && end_date
+
+      start_date.beginning_of_day..end_date.end_of_day
+    end
+  end
+
+  def parse_period_date(value, zone)
+    return nil if value.blank?
+
+    zone.parse(value.to_s)&.to_date
+  rescue ArgumentError
+    nil
   end
 
   def filter_by_conversation_type

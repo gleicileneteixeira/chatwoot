@@ -38,6 +38,8 @@
       "SHOW_ON_SIDEBAR": {
         "LABEL": "Exibir etiqueta na barra lateral"
       },
+      "PIN_TO_SIDEBAR": "Trazer para a barra lateral",
+      "UNPIN_FROM_SIDEBAR": "Tirar da barra lateral",
       "EDIT": "Alterar",
       "CREATE": "Criar",
       "DELETE": "Excluir",

@@ -14,9 +14,17 @@ const props = defineProps({
   children: { type: Array, default: () => [] },
   activeChild: { type: Object, default: undefined },
   triggerRect: { type: Object, default: () => ({ top: 0, left: 0 }) },
+  sortOptions: { type: Array, default: () => [] },
+  activeSort: { type: String, default: '' },
 });
 
-const emit = defineEmits(['close', 'mouseenter', 'mouseleave', 'sortToggle']);
+const emit = defineEmits([
+  'close',
+  'mouseenter',
+  'mouseleave',
+  'sortToggle',
+  'sort',
+]);
 
 const router = useRouter();
 const { isAllowed, sidebarWidth } = useSidebarContext();
@@ -112,26 +120,37 @@ onMounted(async () => {
   <TeleportWithDirection>
     <div
       ref="popoverRef"
-      class="fixed z-[100] min-w-[200px] max-w-[280px]"
+      class="fixed z-[100] w-[232px] max-w-[calc(100vw-4rem)] ps-2"
       :style="{
-        [isRTL ? 'right' : 'left']: `${sidebarWidth + 8}px`,
+        [isRTL ? 'right' : 'left']: `${sidebarWidth}px`,
         top: `${topPosition}px`,
       }"
       @mouseenter="emit('mouseenter')"
       @mouseleave="emit('mouseleave')"
     >
       <div
-        class="bg-n-alpha-3 backdrop-blur-[100px] outline outline-1 -outline-offset-1 w-56 outline-n-weak rounded-xl shadow-lg py-2 px-2"
+        class="group/sidebar-section bg-n-alpha-3 backdrop-blur-[100px] outline outline-1 -outline-offset-1 w-full max-h-[calc(100vh-2.5rem)] flex flex-col outline-n-weak rounded-xl shadow-lg py-2 px-2"
       >
         <div
-          class="px-2 py-1.5 text-xs font-medium text-n-slate-11 uppercase tracking-wider border-b border-n-weak mb-1"
+          class="flex items-center justify-between gap-1 px-2 py-1.5 text-xs font-medium text-n-slate-11 uppercase tracking-wider border-b border-n-weak mb-1"
         >
-          {{ label }}
+          <span class="truncate">{{ label }}</span>
+          <SidebarSortMenu
+            v-if="sortOptions.length"
+            :active-sort="activeSort"
+            :options="sortOptions"
+            :open-on-hover="false"
+            @sort="sortBy => emit('sort', sortBy)"
+            @toggle="handleSortToggle"
+          />
         </div>
         <ul
-          class="m-0 p-0 list-none max-h-[400px] overflow-y-auto no-scrollbar"
+          class="m-0 p-0 list-none min-h-0 max-h-[400px] overflow-y-auto no-scrollbar"
         >
-          <template v-for="child in accessibleChildren" :key="child.name">
+          <template
+            v-for="(child, index) in accessibleChildren"
+            :key="child.name"
+          >
             <!-- SubGroup with children -->
             <li v-if="child.children" class="group/sidebar-section py-0.5">
               <div
@@ -223,6 +242,11 @@ onMounted(async () => {
                 <SidebarUnreadBadge :count="child.badgeCount" />
               </button>
             </li>
+            <li
+              v-if="child.dividerAfter && index < accessibleChildren.length - 1"
+              aria-hidden="true"
+              class="mx-2 my-1 border-t border-n-weak"
+            />
           </template>
         </ul>
       </div>

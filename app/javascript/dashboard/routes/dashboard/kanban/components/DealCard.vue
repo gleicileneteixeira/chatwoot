@@ -1,7 +1,13 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useStore } from 'vuex';
+import { useRoute } from 'vue-router';
+import { vOnClickOutside } from '@vueuse/components';
+import { useAlert } from 'dashboard/composables';
 import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
+import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
+import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
 
 const props = defineProps({
   deal: {
@@ -18,9 +24,11 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['open-tasks']);
+defineEmits(['open-tasks']);
 
 const { t } = useI18n();
+const store = useStore();
+const route = useRoute();
 
 // Tudo é visível por padrão; a configuração do funil só desliga o que o
 // usuário desmarcou (a chave ausente ou true mostra, false esconde).
@@ -104,12 +112,98 @@ const priorityLabel = computed(() => {
   return t('KANBAN.PRIORITY_NONE');
 });
 
-const priorityMarks = computed(() => {
-  if (props.deal.priority_level === 'high') return '!!!';
-  if (props.deal.priority_level === 'medium') return '!!';
-  if (props.deal.priority_level === 'low') return '!';
-  return '';
+// Bandeira de prioridade clicável com menu, igual à referência do
+// Woofed: baixa/média/alta/sem, direto no card, sem abrir a gaveta.
+const priorityMenuOpen = ref(false);
+const priorityBusy = ref(false);
+const priorityOptions = [
+  { value: 'low', labelKey: 'KANBAN.PRIORITY_LOW', dotClass: 'bg-green-500' },
+  { value: 'medium', labelKey: 'KANBAN.PRIORITY_MEDIUM', dotClass: 'bg-amber-500' },
+  { value: 'high', labelKey: 'KANBAN.PRIORITY_HIGH', dotClass: 'bg-red-500' },
+  { value: 'none', labelKey: 'KANBAN.PRIORITY_NONE', dotClass: 'bg-slate-400' },
+];
+
+const setPriority = async value => {
+  if (priorityBusy.value) return;
+  if ((props.deal.priority_level || 'none') === value) {
+    priorityMenuOpen.value = false;
+    return;
+  }
+  priorityBusy.value = true;
+  try {
+    await store.dispatch('kanban/updateDeal', {
+      id: props.deal.id,
+      priority_level: value,
+    });
+    priorityMenuOpen.value = false;
+  } catch {
+    useAlert(t('KANBAN.API.ERROR'));
+  } finally {
+    priorityBusy.value = false;
+  }
+};
+
+// Contato do rodapé: clique vai para a página do contato (não só a
+// conversa). Telefone/e-mail ficam discretos abaixo do nome, com
+// copiar ao clicar, mesmo padrão dos campos personalizados.
+const contactDetail = computed(
+  () => props.deal.contact?.phone_number || props.deal.contact?.email || ''
+);
+// Contatos adicionais (opcionais) abaixo do principal, numa linha só:
+// sem adicionais, o rodapé fica exatamente como antes.
+const additionalContactNames = computed(() =>
+  (props.deal.additional_contacts || [])
+    .map(contact => contact.name)
+    .filter(Boolean)
+);
+const additionalContactsLabel = computed(
+  () => `+ ${additionalContactNames.value.join(', ')}`
+);
+const additionalContactsTitle = computed(
+  () =>
+    `${t('KANBAN.ADDITIONAL_CONTACTS')}: ${additionalContactNames.value.join(', ')}`
+);
+const copiedContactDetail = ref(false);
+const copyContactDetail = async () => {
+  if (!contactDetail.value || !navigator?.clipboard) return;
+  try {
+    await navigator.clipboard.writeText(contactDetail.value);
+    copiedContactDetail.value = true;
+    setTimeout(() => {
+      copiedContactDetail.value = false;
+    }, 1500);
+  } catch {
+    // Sem acesso à área de transferência; o dado continua visível.
+  }
+};
+
+// Responsável no rodapé à direita: avatar só quando há foto (sem
+// iniciais), nome no title; sem foto, o nome em texto como antes.
+const owner = computed(() => props.deal.assignee || props.deal.creator || null);
+
+// Responsáveis do card: principal primeiro, participantes depois, até
+// 3 visíveis e o resto em +N. Sem participantes, é só o principal,
+// como antes.
+const responsibleUsers = computed(() => {
+  const users = [owner.value, ...(props.deal.participants || [])].filter(
+    Boolean
+  );
+  return users.filter(
+    (user, index) => users.findIndex(other => other.id === user.id) === index
+  );
 });
+const visibleResponsibleUsers = computed(() =>
+  responsibleUsers.value.slice(0, 3)
+);
+const extraResponsibleCount = computed(
+  () => responsibleUsers.value.length - visibleResponsibleUsers.value.length
+);
+const responsibleTitle = computed(
+  () =>
+    `${t('KANBAN.ASSIGNEE')}: ${responsibleUsers.value
+      .map(user => user.name)
+      .join(', ')}`
+);
 
 const formattedAmount = computed(() => {
   const amount = (props.deal.amount_in_cents || 0) / 100;
@@ -157,14 +251,6 @@ const dueDateTime = computed(() => {
   });
 });
 
-const dueTime = computed(() => {
-  const due = new Date(props.deal.next_event.scheduled_at);
-  return due.toLocaleTimeString('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-});
-
 // Contador do atraso: menos de 1h em minutos, até 23h59 em horas,
 // a partir de 1 dia em dias (1, 2, 3...).
 const overdueText = computed(() => {
@@ -183,12 +269,43 @@ const overdueText = computed(() => {
   return t('KANBAN.OVERDUE_DAYS', { count: diffDays });
 });
 
+// Tempo restante em texto curto, igual ao selo do Woofed CRM
+// ("11 horas", "1 dia", "2 dias"): minutos abaixo de 1h, horas
+// abaixo de 1 dia, dias a partir daí.
+const remainingText = computed(() => {
+  const due = new Date(props.deal.next_event.scheduled_at);
+  const diffMs = due.getTime() - Date.now();
+  const diffMinutes = Math.floor(diffMs / 60_000);
+  if (diffMinutes < 60) {
+    return t('KANBAN.DUE_IN_MINUTES', { count: Math.max(diffMinutes, 1) });
+  }
+  const diffHours = Math.floor(diffMs / 3_600_000);
+  if (diffHours < 24) {
+    return diffHours === 1
+      ? t('KANBAN.DUE_IN_HOUR')
+      : t('KANBAN.DUE_IN_HOURS', { count: diffHours });
+  }
+  const diffDays = Math.floor(diffMs / 86_400_000);
+  return diffDays === 1
+    ? t('KANBAN.DUE_IN_DAY')
+    : t('KANBAN.DUE_IN_DAYS', { count: diffDays });
+});
+
 const taskDueText = computed(() => {
   if (taskDueState.value === 'none') return t('KANBAN.NO_TASK');
   if (taskDueState.value === 'overdue') return overdueText.value;
-  if (taskDueState.value === 'due_today')
-    return `${t('KANBAN.DUE_TODAY')} · ${dueTime.value}`;
-  return dueDateTime.value;
+  return remainingText.value;
+});
+
+// Futuro: check verde (em dia). Hoje/atrasado: relógio, igual ao Woofed.
+const taskDueIcon = computed(() =>
+  taskDueState.value === 'future' ? 'i-lucide-circle-check' : 'i-lucide-clock'
+);
+
+// Título do selo: nome da tarefa + data e hora completas do vencimento.
+const taskDueTitle = computed(() => {
+  const title = props.deal.next_event?.title;
+  return title ? `${title} · ${dueDateTime.value}` : dueDateTime.value;
 });
 
 // A borda do card acompanha a cor do prazo: verde em dia, amarelo vence
@@ -267,11 +384,137 @@ const scoreLabel = computed(() => {
 const secondLine = computed(
   () => props.deal.company_name || props.deal.contact?.name || ''
 );
+// Menu da tarefa direto no card, igual ao Woofed CRM: clicar no selo
+// abre concluir/adiar/editar/excluir sem abrir a gaveta; sem tarefa, o
+// selo "+ Nova tarefa" abre a criação rápida inline. O painel expande
+// dentro do card (não é popover) para não ser cortado pela rolagem da
+// coluna nem estourar no celular.
+const taskPanel = ref(null); // null | 'menu' | 'edit' | 'create'
+const taskForm = ref({ title: '', scheduled_at: '' });
+const taskBusy = ref(false);
+
+const toDatetimeLocal = date => {
+  const pad = number => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+const closeTaskPanel = () => {
+  taskPanel.value = null;
+};
+
+const toggleTaskMenu = () => {
+  taskPanel.value = taskPanel.value === 'menu' ? null : 'menu';
+};
+
+const openCreateTask = () => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(9, 0, 0, 0);
+  taskForm.value = { title: '', scheduled_at: toDatetimeLocal(tomorrow) };
+  taskPanel.value = 'create';
+};
+
+const openEditTask = () => {
+  taskForm.value = {
+    title: props.deal.next_event?.title || '',
+    scheduled_at: props.deal.next_event?.scheduled_at
+      ? toDatetimeLocal(new Date(props.deal.next_event.scheduled_at))
+      : '',
+  };
+  taskPanel.value = 'edit';
+};
+
+// Roda a ação, fecha o painel e atualiza só este card (refreshDeal);
+// se falhar, o erro aparece e o painel continua aberto.
+const runTaskAction = async action => {
+  if (taskBusy.value) return;
+  taskBusy.value = true;
+  try {
+    await action();
+    closeTaskPanel();
+    store.dispatch('kanban/refreshDeal', props.deal.id);
+  } catch {
+    useAlert(t('KANBAN.API.ERROR'));
+  } finally {
+    taskBusy.value = false;
+  }
+};
+
+const completeTask = () =>
+  runTaskAction(() =>
+    store.dispatch('kanban/updateDealEvent', {
+      dealId: props.deal.id,
+      id: props.deal.next_event.id,
+      done: true,
+    })
+  );
+
+// Adiar muda o vencimento: +1 hora, amanhã no mesmo horário ou
+// próxima semana. Tarefa já vencida adia a partir de agora, para o
+// novo prazo nunca nascer vencido.
+const postponeTask = ({ hours = 0, days = 0 }) => {
+  const due = new Date(props.deal.next_event.scheduled_at);
+  const now = new Date();
+  const base = due > now ? due : now;
+  const next = new Date(base);
+  next.setHours(next.getHours() + hours);
+  next.setDate(next.getDate() + days);
+  if (days > 0) next.setHours(due.getHours(), due.getMinutes(), 0, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+  return runTaskAction(() =>
+    store.dispatch('kanban/updateDealEvent', {
+      dealId: props.deal.id,
+      id: props.deal.next_event.id,
+      scheduled_at: next.toISOString(),
+    })
+  );
+};
+
+const saveTaskForm = () => {
+  const title = taskForm.value.title.trim();
+  if (!title) return;
+  const scheduledAt = taskForm.value.scheduled_at
+    ? new Date(taskForm.value.scheduled_at).toISOString()
+    : null;
+  if (taskPanel.value === 'edit') {
+    runTaskAction(() =>
+      store.dispatch('kanban/updateDealEvent', {
+        dealId: props.deal.id,
+        id: props.deal.next_event.id,
+        title,
+        scheduled_at: scheduledAt,
+      })
+    );
+  } else {
+    runTaskAction(() =>
+      store.dispatch('kanban/createDealEvent', {
+        dealId: props.deal.id,
+        kind: 'activity',
+        title,
+        scheduled_at: scheduledAt,
+        schedule_type: 'reminder',
+      })
+    );
+  }
+};
+
+const deleteTask = () => {
+  if (!window.confirm(t('KANBAN.DELETE_TASK_CONFIRM'))) return;
+  runTaskAction(() =>
+    store.dispatch('kanban/deleteDealEvent', {
+      dealId: props.deal.id,
+      id: props.deal.next_event.id,
+    })
+  );
+};
+
 </script>
 
 <template>
   <div
-    class="cursor-pointer rounded-lg bg-white p-3 shadow-sm hover:border-woot-500 dark:bg-slate-800"
+    class="group cursor-pointer rounded-lg bg-white p-3 shadow-sm hover:border-woot-500 dark:bg-slate-800"
     :class="cardBorderClass"
   >
     <div class="flex items-start gap-2.5">
@@ -285,6 +528,19 @@ const secondLine = computed(
             class="i-lucide-triangle-alert shrink-0 text-base text-red-500"
             :title="t('KANBAN.STALLED_DAYS', { count: stalledDays })"
           />
+          <button
+            v-if="isVisible('priority')"
+            type="button"
+            class="flex size-7 shrink-0 items-center justify-center rounded-full ring-1 ring-slate-200 hover:bg-slate-100 dark:ring-slate-600 dark:hover:bg-slate-700"
+            :title="`${t('KANBAN.PRIORITY')}: ${priorityLabel}`"
+            :aria-label="`${t('KANBAN.PRIORITY')}: ${priorityLabel}`"
+            @click.stop="priorityMenuOpen = !priorityMenuOpen"
+            @mousedown.stop
+            @pointerdown.stop
+            @touchstart.stop
+          >
+            <span class="i-lucide-flag text-sm" :class="priorityClass" />
+          </button>
         </div>
         <p
           v-if="secondLine"
@@ -301,19 +557,37 @@ const secondLine = computed(
         {{ statusLabel }}
       </span>
     </div>
+    <div
+      v-if="priorityMenuOpen"
+      v-on-click-outside="() => (priorityMenuOpen = false)"
+      class="mt-2 flex flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900"
+      @click.stop
+      @mousedown.stop
+      @pointerdown.stop
+      @touchstart.stop
+    >
+      <button
+        v-for="option in priorityOptions"
+        :key="option.value"
+        type="button"
+        class="flex min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm text-slate-700 hover:bg-white disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
+        :disabled="priorityBusy"
+        @click.stop="setPriority(option.value)"
+      >
+        <span class="size-2 shrink-0 rounded-full" :class="option.dotClass" />
+        <span class="flex-1">{{ t(option.labelKey) }}</span>
+        <span
+          v-if="(deal.priority_level || 'none') === option.value"
+          class="i-lucide-check shrink-0 text-base text-woot-500"
+        />
+      </button>
+    </div>
     <div class="mt-2.5 flex flex-wrap gap-1">
       <span
         v-if="isVisible('amount') && deal.amount_in_cents > 0"
         class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/60 dark:text-green-200"
       >
         {{ formattedAmount }}
-      </span>
-      <span
-        v-if="isVisible('priority') && deal.priority_level && deal.priority_level !== 'none'"
-        class="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
-      >
-        <span class="font-bold" :class="priorityClass">{{ priorityMarks }}</span>
-        {{ priorityLabel }}
       </span>
       <span
         v-if="(deal.score || 0) > 0"
@@ -358,22 +632,137 @@ const secondLine = computed(
         {{ t('KANBAN.CLOSE_DATE', { date: closeDateFull }) }}
       </span>
     </div>
-    <div v-if="isVisible('next_task') && taskDueState !== 'none'" class="mt-2">
-      <button
-        type="button"
-        class="flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs hover:opacity-80"
-        :class="taskDueClass"
-        :title="
-          deal.next_event?.title || t('KANBAN.TASKS')
-        "
-        @click.stop="emit('open-tasks', deal)"
+    <div
+      v-if="isVisible('next_task') && (taskDueState !== 'none' || deal.status === 'open')"
+      v-on-click-outside="closeTaskPanel"
+      class="mt-2"
+      @click.stop
+      @mousedown.stop
+      @pointerdown.stop
+      @touchstart.stop
+    >
+      <div class="flex justify-end">
+        <button
+          v-if="taskDueState !== 'none'"
+          type="button"
+          class="flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:opacity-80"
+          :class="taskDueClass"
+          :title="taskDueTitle"
+          @click.stop="deal.status === 'open' && toggleTaskMenu()"
+        >
+          <span class="shrink-0 text-sm" :class="taskDueIcon" />
+          <span class="shrink-0">{{ taskDueText }}</span>
+        </button>
+        <button
+          v-else
+          type="button"
+          class="flex max-w-full items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-200 hover:text-woot-500 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600"
+          @click.stop="openCreateTask"
+        >
+          <span class="i-lucide-plus shrink-0 text-sm" />
+          <span class="shrink-0">{{ t('KANBAN.NEW_TASK') }}</span>
+        </button>
+      </div>
+      <div
+        v-if="taskPanel === 'menu'"
+        class="mt-2 flex flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900"
       >
-        <span class="i-lucide-clock shrink-0" />
-        <span class="shrink-0">{{ taskDueText }}</span>
-        <span v-if="deal.next_event?.title" class="min-w-0 truncate">
-          · {{ deal.next_event.title }}
-        </span>
-      </button>
+        <p class="truncate px-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
+          {{ taskDueTitle }}
+        </p>
+        <button
+          type="button"
+          class="flex min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm text-slate-700 hover:bg-white disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
+          :disabled="taskBusy"
+          @click.stop="completeTask"
+        >
+          <span class="i-lucide-circle-check shrink-0 text-base text-green-500" />
+          {{ t('KANBAN.COMPLETE_TASK') }}
+        </button>
+        <p class="px-2 pt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          {{ t('KANBAN.POSTPONE_TASK') }}
+        </p>
+        <div class="flex flex-wrap gap-1 px-1">
+          <button
+            type="button"
+            class="min-h-9 rounded-md bg-white px-2 text-xs font-medium text-slate-700 ring-1 ring-slate-200 hover:text-woot-500 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700"
+            :disabled="taskBusy"
+            @click.stop="postponeTask({ hours: 1 })"
+          >
+            {{ t('KANBAN.POSTPONE_HOUR') }}
+          </button>
+          <button
+            type="button"
+            class="min-h-9 rounded-md bg-white px-2 text-xs font-medium text-slate-700 ring-1 ring-slate-200 hover:text-woot-500 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700"
+            :disabled="taskBusy"
+            @click.stop="postponeTask({ days: 1 })"
+          >
+            {{ t('KANBAN.POSTPONE_TOMORROW') }}
+          </button>
+          <button
+            type="button"
+            class="min-h-9 rounded-md bg-white px-2 text-xs font-medium text-slate-700 ring-1 ring-slate-200 hover:text-woot-500 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700"
+            :disabled="taskBusy"
+            @click.stop="postponeTask({ days: 7 })"
+          >
+            {{ t('KANBAN.POSTPONE_WEEK') }}
+          </button>
+        </div>
+        <button
+          type="button"
+          class="flex min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm text-slate-700 hover:bg-white disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
+          :disabled="taskBusy"
+          @click.stop="openEditTask"
+        >
+          <span class="i-lucide-pencil shrink-0 text-base" />
+          {{ t('KANBAN.EDIT') }}
+        </button>
+        <button
+          type="button"
+          class="flex min-h-9 items-center gap-2 rounded-md px-2 text-left text-sm text-red-600 hover:bg-white disabled:opacity-50 dark:text-red-400 dark:hover:bg-slate-800"
+          :disabled="taskBusy"
+          @click.stop="deleteTask"
+        >
+          <span class="i-lucide-trash-2 shrink-0 text-base" />
+          {{ t('KANBAN.DELETE_TASK') }}
+        </button>
+      </div>
+      <form
+        v-else-if="taskPanel === 'edit' || taskPanel === 'create'"
+        class="mt-2 flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900"
+        @submit.prevent="saveTaskForm"
+      >
+        <input
+          v-model="taskForm.title"
+          type="text"
+          class="min-h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 outline-none focus:border-woot-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          :placeholder="t('KANBAN.TASK_TITLE_PLACEHOLDER')"
+          :aria-label="t('KANBAN.TASK_TITLE')"
+        />
+        <input
+          v-model="taskForm.scheduled_at"
+          type="datetime-local"
+          class="min-h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 outline-none focus:border-woot-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          :aria-label="t('KANBAN.TASK_DUE_AT')"
+        />
+        <div class="flex justify-end gap-1">
+          <button
+            type="button"
+            class="min-h-9 rounded-md px-3 text-sm font-medium text-slate-600 hover:bg-white disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800"
+            :disabled="taskBusy"
+            @click.stop="closeTaskPanel"
+          >
+            {{ t('KANBAN.CANCEL') }}
+          </button>
+          <button
+            type="submit"
+            class="min-h-9 rounded-md bg-woot-500 px-3 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+            :disabled="taskBusy || !taskForm.title.trim()"
+          >
+            {{ t('KANBAN.SAVE') }}
+          </button>
+        </div>
+      </form>
     </div>
     <div
       v-if="visibleCustomFields.length > 0"
@@ -401,21 +790,70 @@ const secondLine = computed(
       </button>
     </div>
     <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-700">
-      <span
-        v-if="isVisible('contact')"
-        class="truncate text-xs font-medium text-slate-700 dark:text-slate-200"
-      >
-        {{ deal.contact?.name || '' }}
-      </span>
+      <div v-if="isVisible('contact') && deal.contact" class="min-w-0 flex-1">
+        <ContactHovercard
+          :contact-id="deal.contact.id"
+          :contact-name="deal.contact.name"
+          :conversation-display-id="deal.conversation?.display_id"
+          class="max-w-full"
+        >
+        <router-link
+          :to="{
+            name: 'contacts_edit',
+            params: {
+              accountId: route.params.accountId,
+              contactId: deal.contact.id,
+            },
+          }"
+          class="flex min-h-9 max-w-full items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-woot-500 hover:underline dark:text-slate-200"
+          @click.stop
+          @mousedown.stop
+          @pointerdown.stop
+          @touchstart.stop
+        >
+          <span class="i-lucide-user shrink-0 text-sm text-slate-400" />
+          <span class="truncate">{{ deal.contact.name }}</span>
+        </router-link>
+        </ContactHovercard>
+        <button
+          v-if="contactDetail"
+          type="button"
+          class="-mt-1 flex max-w-full items-center gap-1 truncate pl-5 text-left text-xs text-slate-500 hover:text-woot-500 dark:text-slate-400"
+          :title="
+            copiedContactDetail ? t('KANBAN.COPIED') : t('KANBAN.COPY_VALUE')
+          "
+          @click.stop="copyContactDetail"
+          @mousedown.stop
+          @pointerdown.stop
+          @touchstart.stop
+        >
+          <span class="truncate">{{ contactDetail }}</span>
+          <span
+            class="shrink-0"
+            :class="copiedContactDetail ? 'i-lucide-check' : 'i-lucide-copy'"
+          />
+        </button>
+        <p
+          v-if="additionalContactNames.length"
+          class="flex max-w-full items-center gap-1 truncate pl-5 text-xs text-slate-500 dark:text-slate-400"
+          :title="additionalContactsTitle"
+        >
+          <span class="i-lucide-users shrink-0 text-sm text-slate-400" />
+          <span class="truncate">{{ additionalContactsLabel }}</span>
+        </p>
+      </div>
       <router-link
         v-if="deal.conversation?.display_id"
         :to="{
           name: 'inbox_conversation',
           params: { conversation_id: deal.conversation.display_id },
         }"
-        class="shrink-0 text-woot-500 hover:underline"
+        class="flex size-9 shrink-0 items-center justify-center text-woot-500 hover:underline"
         :title="t('KANBAN.CONVERSATION')"
         @click.stop
+        @mousedown.stop
+        @pointerdown.stop
+        @touchstart.stop
       >
         <ChannelIcon
           v-if="channelInbox?.channel_type"
@@ -426,16 +864,35 @@ const secondLine = computed(
         <span v-else class="i-lucide-message-circle text-base" />
       </router-link>
       <span
-        v-if="isVisible('assignee') && deal.assignee"
-        class="shrink-0 text-xs text-slate-500 dark:text-slate-400"
+        v-if="isVisible('assignee') && responsibleUsers.length"
+        class="flex shrink-0 items-center gap-1"
+        :title="responsibleTitle"
       >
-        {{ deal.assignee.name }}
-      </span>
-      <span
-        v-else-if="isVisible('assignee') && deal.creator"
-        class="shrink-0 text-xs text-slate-500 dark:text-slate-400"
-      >
-        {{ deal.creator.name }}
+        <span
+          v-for="user in visibleResponsibleUsers"
+          :key="user.id"
+          class="flex items-center"
+        >
+          <Avatar
+            v-if="user.avatar_url"
+            :name="user.name"
+            :src="user.avatar_url"
+            :size="24"
+            rounded-full
+          />
+          <span
+            v-else
+            class="max-w-20 truncate rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-slate-700 dark:text-slate-300"
+          >
+            {{ user.name }}
+          </span>
+        </span>
+        <span
+          v-if="extraResponsibleCount > 0"
+          class="rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-300"
+        >
+          +{{ extraResponsibleCount }}
+        </span>
       </span>
     </div>
   </div>

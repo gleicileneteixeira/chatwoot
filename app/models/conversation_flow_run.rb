@@ -19,7 +19,8 @@
 class ConversationFlowRun < ApplicationRecord
   belongs_to :account
   belongs_to :conversation_flow
-  belongs_to :conversation
+  belongs_to :conversation, optional: true
+  belongs_to :deal, optional: true
   belongs_to :current_step, class_name: 'ConversationFlowStep', optional: true
 
   STATUSES = %w[active waiting completed failed].freeze
@@ -31,6 +32,14 @@ class ConversationFlowRun < ApplicationRecord
 
   def waiting?
     status == 'waiting'
+  end
+
+  # Log visível da execução (preferência dela: a tela mostra o que
+  # aconteceu, não só um botão girando). Guardado em data['log'].
+  def log!(entry)
+    self.data ||= {}
+    self.data['log'] = (Array(data['log']) + [{ 'at' => Time.current.iso8601, 'entry' => entry.to_s }]).last(100)
+    save!
   end
 
   def finish!(new_status = 'completed')

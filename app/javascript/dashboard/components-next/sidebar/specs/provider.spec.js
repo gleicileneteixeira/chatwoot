@@ -15,11 +15,11 @@ describe('useSidebarResize', () => {
     mocks.updateUISettings.mockClear();
   });
 
-  it('starts collapsed when no width preference exists', () => {
+  it('starts expanded when no width preference exists', () => {
     const { sidebarWidth, isCollapsed } = useSidebarResize();
 
-    expect(sidebarWidth.value).toBe(56);
-    expect(isCollapsed.value).toBe(true);
+    expect(sidebarWidth.value).toBe(200);
+    expect(isCollapsed.value).toBe(false);
   });
 
   it('keeps an explicitly saved width preference', () => {

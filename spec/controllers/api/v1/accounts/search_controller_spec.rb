@@ -459,4 +459,34 @@ RSpec.describe 'Search', type: :request do
       end
     end
   end
+  describe 'GET /api/v1/accounts/{account.id}/search/advanced' do
+    it 'returns contacts, deals and tasks with meta, without conversation data' do
+      pipeline = Pipeline.create!(account: account, name: 'Vendas')
+      stage = Stage.create!(account: account, pipeline: pipeline, name: 'Negociação')
+      contact = Contact.find_by(email: 'test@example.com')
+      deal = Deal.create!(account: account, pipeline: pipeline, stage: stage, contact: contact,
+                          name: 'Negócio test', creator: agent)
+      Event.create!(account: account, deal: deal, contact: contact, kind: 'activity',
+                    title: 'Ligar test', scheduled_at: 1.day.from_now)
+
+      get "/api/v1/accounts/#{account.id}/search/advanced",
+          headers: agent.create_new_auth_token,
+          params: { q: 'test' },
+          as: :json
+
+      expect(response).to have_http_status(:success)
+      response_data = JSON.parse(response.body, symbolize_names: true)
+      expect(response_data[:payload][:contacts].pluck(:email)).to include('test@example.com')
+      expect(response_data[:payload][:deals].pluck(:name)).to include('Negócio test')
+      expect(response_data[:payload][:tasks].pluck(:title)).to include('Ligar test')
+      expect(response_data[:payload][:deals].first).not_to have_key(:conversation_id)
+      expect(response_data[:meta][:deals][:total_count]).to eq(1)
+    end
+
+    it 'returns unauthorized without authentication' do
+      get "/api/v1/accounts/#{account.id}/search/advanced", params: { q: 'test' }
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
 end

@@ -274,11 +274,15 @@ export const actions = {
     commit(types.SET_CONTACT_ITEM, data);
   },
 
-  merge: async ({ commit }, { childId, parentId }) => {
+  // Mesclagem: o principal (baseId) fica e o duplicado (mergeeId) é
+  // absorvido. Atualização parcial: o principal volta atualizado da API
+  // e o duplicado sai da lista, sem recarregar a tela.
+  merge: async ({ commit }, { baseId, mergeeId }) => {
     commit(types.SET_CONTACT_UI_FLAG, { isMerging: true });
     try {
-      const response = await AccountActionsAPI.merge(parentId, childId);
+      const response = await AccountActionsAPI.merge(baseId, mergeeId);
       commit(types.SET_CONTACT_ITEM, response.data);
+      commit(types.DELETE_CONTACT, mergeeId);
     } catch (error) {
       throw new Error(error);
     } finally {

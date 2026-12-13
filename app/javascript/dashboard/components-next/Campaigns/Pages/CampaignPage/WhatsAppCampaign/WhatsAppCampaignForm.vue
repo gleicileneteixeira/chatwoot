@@ -16,6 +16,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import TagMultiSelectComboBox from 'dashboard/components-next/combobox/TagMultiSelectComboBox.vue';
 import WhatsAppTemplateParser from 'dashboard/components-next/whatsapp/WhatsAppTemplateParser.vue';
+import CampaignsAPI from 'dashboard/api/campaigns';
 
 const props = defineProps({
   initialData: {
@@ -26,7 +27,7 @@ const props = defineProps({
 
 const emit = defineEmits(['submit', 'cancel']);
 
-const { t } = useI18n();
+const { t, tm } = useI18n();
 
 const formState = {
   uiFlags: useMapGetter('campaigns/getUIFlags'),
@@ -53,6 +54,13 @@ const initialState = {
   randomizeSender: false,
   senderInboxIds: [],
   sequenceSteps: [],
+  spreadsheetRows: [],
+  spreadsheetPreview: null,
+  spreadsheetError: '',
+  sendWindowEnabled: false,
+  windowDays: [1, 2, 3, 4, 5],
+  windowStart: '09:00',
+  windowEnd: '18:00',
 };
 
 const state = reactive({ ...initialState });
@@ -61,6 +69,8 @@ const mediaInputRef = ref(null);
 const pendingTemplateSelection = ref(null);
 const isUploadingMedia = ref(false);
 const isApplyingInitialData = ref(false);
+const spreadsheetInputRef = ref(null);
+const isImportingSpreadsheet = ref(false);
 
 const selectedInbox = computed(() => {
   if (!state.inboxId) return null;
@@ -147,7 +157,8 @@ const rules = computed(() => {
       t('CAMPAIGN.WHATSAPP.CREATE.FORM.UNOAPI_AUDIENCE.ERROR'),
       () =>
         state.audienceText.trim().length > 0 ||
-        state.selectedAudience.length > 0
+        state.selectedAudience.length > 0 ||
+        state.spreadsheetRows.length > 0
     );
     return {
       ...baseRules,
@@ -239,12 +250,77 @@ const hasRequiredTemplateParams = computed(() => {
   return templateParserRef.value?.v$?.$invalid === false || true;
 });
 
+const isWindowValid = computed(
+  () =>
+    !state.sendWindowEnabled ||
+    (state.windowDays.length > 0 && state.windowEnd > state.windowStart)
+);
+
 const isSubmitDisabled = computed(
   () =>
     v$.value.$invalid ||
     !hasRequiredTemplateParams.value ||
-    isUploadingMedia.value
+    isUploadingMedia.value ||
+    isImportingSpreadsheet.value ||
+    !isWindowValid.value
 );
+
+const spreadsheetErrorRows = computed(() =>
+  (state.spreadsheetPreview?.rows || []).filter(row => row.errors?.length)
+);
+
+const toggleWindowDay = day => {
+  state.windowDays = state.windowDays.includes(day)
+    ? state.windowDays.filter(d => d !== day)
+    : [...state.windowDays, day].sort();
+};
+
+const downloadSpreadsheetTemplate = () => {
+  const csv = 'nome;telefone;valor\nMaria Silva;11987654321;R$ 100,00\n';
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'modelo-campanha.csv';
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+const clearSpreadsheet = () => {
+  state.spreadsheetRows = [];
+  state.spreadsheetPreview = null;
+  state.spreadsheetError = '';
+};
+
+const handleSpreadsheetSelected = async event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+
+  isImportingSpreadsheet.value = true;
+  state.spreadsheetError = '';
+  try {
+    const { data } = await CampaignsAPI.importPreview(file);
+    state.spreadsheetPreview = data;
+    state.spreadsheetRows = (data.rows || [])
+      .filter(row => !row.errors?.length)
+      .map(row => ({
+        name: row.name || undefined,
+        phone_number: row.phone_number,
+        source: 'spreadsheet',
+        variables: row.variables || {},
+      }));
+  } catch (error) {
+    const code = error?.response?.data?.error || 'generic';
+    state.spreadsheetPreview = null;
+    state.spreadsheetRows = [];
+    state.spreadsheetError = t(
+      `CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.ERRORS.${code}`,
+      t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.ERRORS.generic')
+    );
+  } finally {
+    isImportingSpreadsheet.value = false;
+  }
+};
 
 const formatToUTCString = localDateTime =>
   localDateTime ? new Date(localDateTime).toISOString() : null;
@@ -292,7 +368,9 @@ const parseUnoapiAudience = () => {
 };
 
 const formatUnoapiAudienceText = audience => {
-  const rows = (audience || []).filter(entry => entry.type !== 'Label');
+  const rows = (audience || []).filter(
+    entry => entry.type !== 'Label' && entry.source !== 'spreadsheet'
+  );
   if (!rows.length) return '';
 
   return rows
@@ -347,6 +425,20 @@ const applyInitialData = async data => {
     .filter(Boolean);
   state.selectedAudience = labelIds;
   state.audienceText = formatUnoapiAudienceText(data.audience);
+  state.spreadsheetRows = (data.audience || [])
+    .filter(entry => entry.source === 'spreadsheet')
+    .map(entry => ({
+      name: entry.name || undefined,
+      phone_number: entry.phone_number,
+      source: 'spreadsheet',
+      variables: entry.variables || {},
+    }));
+  state.spreadsheetPreview = null;
+  const window = data.sendWindow || {};
+  state.sendWindowEnabled = window.enabled === true;
+  state.windowDays = window.days?.length ? window.days : [1, 2, 3, 4, 5];
+  state.windowStart = window.start_time || '09:00';
+  state.windowEnd = window.end_time || '18:00';
 
   const templateParams = data.templateParams || {};
   if (templateParams.name) {
@@ -372,6 +464,7 @@ const prepareCampaignDetails = () => {
       audience: [
         ...state.selectedAudience.map(id => ({ id, type: 'Label' })),
         ...parseUnoapiAudience(),
+        ...state.spreadsheetRows,
       ],
       media_blob_signed_id: state.mediaBlobSignedId,
     };
@@ -383,6 +476,18 @@ const prepareCampaignDetails = () => {
     const intervalBetweenContacts = Number(state.intervalBetweenContacts);
     if (state.intervalBetweenContacts !== null && state.intervalBetweenContacts !== '' && !Number.isNaN(intervalBetweenContacts)) {
       details.interval_between_contacts_seconds = intervalBetweenContacts;
+    }
+
+    if (state.sendWindowEnabled) {
+      details.send_window = {
+        enabled: true,
+        days: state.windowDays,
+        start_time: state.windowStart,
+        end_time: state.windowEnd,
+        timezone:
+          selectedInbox.value?.timezone ||
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+      };
     }
 
     details.randomize_sender = state.randomizeSender;
@@ -521,6 +626,13 @@ watch(
     state.randomizeSender = false;
     state.senderInboxIds = [];
     state.sequenceSteps = [];
+    state.spreadsheetRows = [];
+    state.spreadsheetPreview = null;
+    state.spreadsheetError = '';
+    state.sendWindowEnabled = false;
+    state.windowDays = [1, 2, 3, 4, 5];
+    state.windowStart = '09:00';
+    state.windowEnd = '18:00';
   }
 );
 
@@ -837,6 +949,149 @@ watch(
         :message="formErrors.audience"
         :message-type="formErrors.audience ? 'error' : 'info'"
       />
+      <div class="flex flex-col gap-2 rounded-lg border border-n-weak p-3">
+        <label class="text-sm font-medium text-n-slate-12">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.LABEL') }}
+        </label>
+        <p class="text-xs text-n-slate-11">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.HELP') }}
+        </p>
+        <input
+          ref="spreadsheetInputRef"
+          type="file"
+          accept=".csv,text/csv"
+          class="hidden"
+          @change="handleSpreadsheetSelected"
+        />
+        <div class="flex flex-wrap gap-2">
+          <Button
+            variant="faded"
+            color="slate"
+            type="button"
+            :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.BUTTON')"
+            class="bg-n-alpha-2 text-n-blue-text hover:bg-n-alpha-3"
+            :disabled="isImportingSpreadsheet"
+            @click="spreadsheetInputRef?.click()"
+          />
+          <Button
+            variant="faded"
+            color="slate"
+            type="button"
+            :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.TEMPLATE')"
+            class="bg-n-alpha-2 text-n-blue-text hover:bg-n-alpha-3"
+            @click="downloadSpreadsheetTemplate"
+          />
+          <Button
+            v-if="state.spreadsheetPreview"
+            variant="faded"
+            color="ruby"
+            type="button"
+            :label="t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.CLEAR')"
+            @click="clearSpreadsheet"
+          />
+        </div>
+        <p v-if="isImportingSpreadsheet" class="text-xs text-n-slate-11">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.IMPORTING') }}
+        </p>
+        <p v-if="state.spreadsheetError" class="text-xs text-n-ruby-11">
+          {{ state.spreadsheetError }}
+        </p>
+        <template v-if="state.spreadsheetPreview">
+          <p class="text-xs font-medium text-n-slate-12">
+            {{
+              t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.SUMMARY', {
+                VALID: state.spreadsheetPreview.valid_count,
+                TOTAL: state.spreadsheetPreview.total,
+                EXISTING: state.spreadsheetPreview.existing_count,
+                NEW: state.spreadsheetPreview.new_count,
+                ERRORS: state.spreadsheetPreview.error_count,
+                DUPLICATES: state.spreadsheetPreview.duplicate_count,
+              })
+            }}
+          </p>
+          <p
+            v-if="state.spreadsheetPreview.variables?.length"
+            class="text-xs text-n-slate-11 break-words"
+          >
+            {{
+              t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.VARIABLES', {
+                VARIABLES: state.spreadsheetPreview.variables
+                  .map(v => `#${v}`)
+                  .join(', '),
+              })
+            }}
+          </p>
+          <ul
+            v-if="spreadsheetErrorRows.length"
+            class="max-h-32 overflow-y-auto text-xs text-n-ruby-11"
+          >
+            <li v-for="row in spreadsheetErrorRows" :key="row.line">
+              {{
+                t('CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.LINE_ERROR', {
+                  LINE: row.line,
+                  REASON: row.errors
+                    .map(e =>
+                      t(
+                        `CAMPAIGN.WHATSAPP.CREATE.FORM.SPREADSHEET.ERRORS.${e}`
+                      )
+                    )
+                    .join(', '),
+                })
+              }}
+            </li>
+          </ul>
+        </template>
+      </div>
+
+      <div class="flex flex-col gap-2 rounded-lg border border-n-weak p-3">
+        <div class="flex items-center justify-between gap-2">
+          <label class="text-sm font-medium text-n-slate-12">
+            {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEND_WINDOW.LABEL') }}
+          </label>
+          <Switch v-model="state.sendWindowEnabled" />
+        </div>
+        <p class="text-xs text-n-slate-11">
+          {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEND_WINDOW.HELP') }}
+        </p>
+        <template v-if="state.sendWindowEnabled">
+          <div class="flex flex-wrap gap-1">
+            <Button
+              v-for="(dayLabel, day) in tm(
+                'CAMPAIGN.WHATSAPP.CREATE.FORM.SEND_WINDOW.DAYS'
+              )"
+              :key="day"
+              type="button"
+              size="sm"
+              :variant="state.windowDays.includes(day) ? 'solid' : 'faded'"
+              color="slate"
+              :label="dayLabel"
+              @click="toggleWindowDay(day)"
+            />
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <label class="flex items-center gap-2 text-sm text-n-slate-12">
+              {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEND_WINDOW.START') }}
+              <input
+                v-model="state.windowStart"
+                type="time"
+                class="rounded-md border border-n-weak bg-n-alpha-black2 px-2 py-1 text-sm text-n-slate-12"
+              />
+            </label>
+            <label class="flex items-center gap-2 text-sm text-n-slate-12">
+              {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEND_WINDOW.END') }}
+              <input
+                v-model="state.windowEnd"
+                type="time"
+                class="rounded-md border border-n-weak bg-n-alpha-black2 px-2 py-1 text-sm text-n-slate-12"
+              />
+            </label>
+          </div>
+          <p v-if="!isWindowValid" class="text-xs text-n-ruby-11">
+            {{ t('CAMPAIGN.WHATSAPP.CREATE.FORM.SEND_WINDOW.ERROR') }}
+          </p>
+        </template>
+      </div>
+
 
       <div
         v-if="state.sequenceSteps.length === 0"

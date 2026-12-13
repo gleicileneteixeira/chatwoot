@@ -13,6 +13,9 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 import Draggable from 'vuedraggable';
 import { vOnClickOutside } from '@vueuse/components';
 import ConversationApi from 'dashboard/api/inbox/conversation';
+import LeadColumnsApi from 'dashboard/api/leadColumns';
+import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
+import { LocalStorage } from 'shared/helpers/localStorage';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ConversationKanbanCard from '../components/ConversationKanbanCard.vue';
@@ -44,6 +47,23 @@ const ATTENTION_FILTERS = [
     labelKey: 'KANBAN.CONVERSATION_KANBAN_ATTENTION_REPLIED',
   },
 ];
+// Filtro de data por coluna: iconzinho no título de cada coluna,
+// escolha independente e salva por coluna. Padrão: Resolvido hoje,
+// Aberto/Pendente todos. Recorte no servidor (column_period).
+const COLUMN_PERIODS = [
+  { value: 'today', labelKey: 'KANBAN.CONVERSATION_KANBAN_RESOLVED_TODAY' },
+  {
+    value: 'yesterday',
+    labelKey: 'KANBAN.CONVERSATION_KANBAN_RESOLVED_YESTERDAY',
+  },
+  { value: 'week', labelKey: 'KANBAN.CONVERSATION_KANBAN_RESOLVED_WEEK' },
+  { value: 'month', labelKey: 'KANBAN.CONVERSATION_KANBAN_RESOLVED_MONTH' },
+  {
+    value: 'custom',
+    labelKey: 'KANBAN.CONVERSATION_KANBAN_PERIOD_CUSTOM',
+  },
+  { value: 'all', labelKey: 'KANBAN.CONVERSATION_KANBAN_RESOLVED_ALL' },
+];
 // Cabeçalho da coluna em cor sólida e alto contraste nos dois modos:
 // claro pastel sólido com texto escuro, escuro sólido com texto branco.
 // Sem opacidade: no print da usuária o "Aberto" estava claro sobre
@@ -73,6 +93,53 @@ const columnStyle = {
 };
 
 const columns = ref({ open: [], pending: [], resolved: [] });
+// Colunas livres: personalizadas da conta + ordem do quadro inteiro
+// (fixas e personalizadas misturadas, arrastando o cabeçalho).
+const customColumns = ref([]);
+const boardOrder = ref([...STATUSES]);
+const currentUser = useMapGetter('getCurrentUser');
+const isAdministrator = computed(
+  () =>
+    currentUser.value?.accounts?.find(
+      account => account.id === accountId.value
+    )?.role === 'administrator'
+);
+const customKey = id => `custom:${id}`;
+const isCustomKey = key => String(key).startsWith('custom:');
+const customIdOf = key => Number(String(key).split(':')[1]);
+const boardKeys = computed(() => {
+  const valid = [
+    ...STATUSES,
+    ...customColumns.value.map(column => customKey(column.id)),
+  ];
+  return [
+    ...boardOrder.value.filter(key => valid.includes(key)),
+    ...valid.filter(key => !boardOrder.value.includes(key)),
+  ];
+});
+const columnDescriptor = key => {
+  if (!isCustomKey(key)) return { key, status: key, custom: null };
+  const custom = customColumns.value.find(
+    column => column.id === customIdOf(key)
+  );
+  return { key, status: null, custom };
+};
+// Em que coluna o card mora: marcada numa personalizada, é ela;
+// senão, a coluna do status.
+const keyForConversation = conversation =>
+  conversation.lead_column_id &&
+  customColumns.value.some(column => column.id === conversation.lead_column_id)
+    ? customKey(conversation.lead_column_id)
+    : conversation.status;
+const ensureColumnState = key => {
+  if (!columns.value[key]) columns.value[key] = [];
+  if (!pageByStatus.value[key]) pageByStatus.value[key] = 1;
+  if (hasMoreByStatus.value[key] === undefined) hasMoreByStatus.value[key] = true;
+  if (loadingMoreByStatus.value[key] === undefined)
+    loadingMoreByStatus.value[key] = false;
+  if (!columnPeriods.value[key])
+    columnPeriods.value[key] = { value: 'all', start: '', end: '' };
+};
 const isLoading = ref(false);
 // O spinner de tela cheia só aparece na primeira carga. Nas seguintes
 // (filtro, caixa, Atualizar, reconexão) o quadro continua visível e os
@@ -100,6 +167,29 @@ const showAttentionMenu = ref(false);
 // Filtro por etiqueta da conversa (ex.: follow-up): '' é todas.
 const labelFilter = ref('');
 const showLabelMenu = ref(false);
+const columnPeriodsStorageKey = `${LOCAL_STORAGE_KEYS.LEADS_COLUMN_PERIODS}::${accountId.value}`;
+const defaultColumnPeriods = () => ({
+  open: { value: 'all', start: '', end: '' },
+  pending: { value: 'all', start: '', end: '' },
+  // Migra a escolha antiga da coluna Resolvido, se houver.
+  resolved: {
+    value:
+      LocalStorage.get(
+        `${LOCAL_STORAGE_KEYS.LEADS_RESOLVED_PERIOD}::${accountId.value}`
+      ) || 'today',
+    start: '',
+    end: '',
+  },
+});
+const savedColumnPeriods = LocalStorage.get(columnPeriodsStorageKey);
+const columnPeriods = ref({
+  ...defaultColumnPeriods(),
+  ...(savedColumnPeriods && typeof savedColumnPeriods === 'object'
+    ? savedColumnPeriods
+    : {}),
+});
+const showPeriodMenuFor = ref('');
+const customPeriodDraft = ref({ start: '', end: '' });
 // Sem quadradinho no card até segurar: o modo de seleção só entra
 // com o toque longo no card.
 const selectionMode = ref(false);
@@ -123,11 +213,11 @@ const {
 } = useBulkActions();
 
 const isSearching = computed(() => !!searchQuery.value.trim());
-const totalCount = computed(
-  () =>
-    columns.value.open.length +
-    columns.value.pending.length +
-    columns.value.resolved.length
+const totalCount = computed(() =>
+  boardKeys.value.reduce(
+    (sum, key) => sum + (columns.value[key]?.length || 0),
+    0
+  )
 );
 const lastUpdatedLabel = computed(() =>
   lastUpdatedAt.value
@@ -186,6 +276,104 @@ const onSelectLabel = title => {
   loadBoard();
 };
 
+const periodLabel = status => {
+  const period = columnPeriods.value[status];
+  if (period.value === 'custom' && period.start && period.end) {
+    return `${period.start.split('-').reverse().join('/')} – ${period.end
+      .split('-')
+      .reverse()
+      .join('/')}`;
+  }
+  const option = COLUMN_PERIODS.find(item => item.value === period.value);
+  return t(option?.labelKey || 'KANBAN.CONVERSATION_KANBAN_RESOLVED_ALL');
+};
+
+const reloadColumn = async status => {
+  pageByStatus.value[status] = 1;
+  hasMoreByStatus.value[status] = true;
+  try {
+    await loadColumn(status);
+    lastUpdatedAt.value = new Date();
+  } catch (error) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_LOAD_ERROR'));
+  }
+};
+
+// Trocar o período recarrega só aquela coluna, da primeira página.
+const onSelectColumnPeriod = async (status, value) => {
+  if (value === 'custom') {
+    customPeriodDraft.value = {
+      start: columnPeriods.value[status].start || '',
+      end: columnPeriods.value[status].end || '',
+    };
+    columnPeriods.value[status] = {
+      ...columnPeriods.value[status],
+      value: 'custom',
+    };
+    return;
+  }
+  columnPeriods.value[status] = { value, start: '', end: '' };
+  showPeriodMenuFor.value = '';
+  LocalStorage.set(columnPeriodsStorageKey, columnPeriods.value);
+  await reloadColumn(status);
+};
+
+const onApplyCustomPeriod = async status => {
+  const { start, end } = customPeriodDraft.value;
+  if (!start || !end) return;
+  columnPeriods.value[status] = {
+    value: 'custom',
+    start: start <= end ? start : end,
+    end: start <= end ? end : start,
+  };
+  showPeriodMenuFor.value = '';
+  LocalStorage.set(columnPeriodsStorageKey, columnPeriods.value);
+  await reloadColumn(status);
+};
+
+// Mesmo recorte do servidor, no fuso do navegador, para evento ao
+// vivo fora do período da coluna não entrar nela. Quem é
+// arrastado/movido aqui dentro entra na hora, sem este critério.
+// updated_at vem como epoch em segundos.
+const matchesColumnPeriod = conversation => {
+  const period = columnPeriods.value[keyForConversation(conversation)];
+  if (!period || period.value === 'all') return true;
+  const updatedAt = Number(conversation.updated_at) * 1000;
+  if (!updatedAt) return true;
+  const now = new Date();
+  const startOfDay = date =>
+    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const dayMs = 24 * 60 * 60 * 1000;
+  let start;
+  let end;
+  switch (period.value) {
+    case 'yesterday':
+      start = startOfDay(now) - dayMs;
+      end = startOfDay(now);
+      break;
+    case 'week': {
+      const mondayOffset = (now.getDay() + 6) % 7;
+      start = startOfDay(now) - mondayOffset * dayMs;
+      end = start + 7 * dayMs;
+      break;
+    }
+    case 'month':
+      start = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      end = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
+      break;
+    case 'custom': {
+      if (!period.start || !period.end) return true;
+      start = new Date(`${period.start}T00:00:00`).getTime();
+      end = new Date(`${period.end}T00:00:00`).getTime() + dayMs;
+      break;
+    }
+    default:
+      start = startOfDay(now);
+      end = start + dayMs;
+  }
+  return updatedAt >= start && updatedAt < end;
+};
+
 // Mesmo critério do servidor (labels no ConversationFinder), para os
 // eventos ao vivo entrarem/saírem do quadro com o filtro ativo.
 const matchesLabelFilter = conversation =>
@@ -240,7 +428,9 @@ const displayedConversations = status => {
 const appliedLabelsForSelection = computed(() => {
   const applied = new Set();
   selectedConversations.value.forEach(id => {
-    const conversation = STATUSES.flatMap(status => columns.value[status]).find(
+    const conversation = boardKeys.value
+      .flatMap(key => columns.value[key] || [])
+      .find(
       item => item.id === id
     );
     (conversation?.labels || []).forEach(label => applied.add(label));
@@ -253,11 +443,21 @@ const appliedLabelsForSelection = computed(() => {
 // (ConversationApi.get). 15 por coluna, as mais recentes primeiro; o
 // resto vem rolando a coluna (loadMore).
 const loadColumn = async (status, page = 1) => {
+  ensureColumnState(status);
   const { data } = await ConversationApi.get({
-    status,
+    // Personalizada: qualquer status, só as marcadas nela. Fixa: o
+    // status dela, sem marca, para não duplicar card.
+    status: isCustomKey(status) ? 'all' : status,
+    leadColumnId: isCustomKey(status) ? customIdOf(status) : 'none',
     inboxId: inboxFilter.value ? Number(inboxFilter.value) : undefined,
     assigneeType: 'all',
     attentionFilter: attentionFilter.value || undefined,
+    // Cada coluna manda o seu período; o servidor recorta pelo
+    // updated_at no fuso do navegador.
+    columnPeriod: columnPeriods.value[status].value,
+    periodStart: columnPeriods.value[status].start || undefined,
+    periodEnd: columnPeriods.value[status].end || undefined,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     labels: labelFilter.value ? [labelFilter.value] : undefined,
     page,
     perPage: PAGE_SIZE,
@@ -276,11 +476,27 @@ const loadColumn = async (status, page = 1) => {
   hasMoreByStatus.value[status] = payload.length === PAGE_SIZE;
 };
 
+const loadCustomColumns = async () => {
+  try {
+    const { data } = await LeadColumnsApi.get();
+    customColumns.value = data.payload || [];
+    boardOrder.value = data.board_order || [...STATUSES];
+    boardKeys.value.forEach(ensureColumnState);
+  } catch (error) {
+    // Sem as personalizadas o quadro continua com as fixas.
+    customColumns.value = [];
+  }
+};
+
 const loadBoard = async () => {
   isLoading.value = true;
-  pageByStatus.value = { open: 1, pending: 1, resolved: 1 };
-  hasMoreByStatus.value = { open: true, pending: true, resolved: true };
-  const loads = STATUSES.map(status => loadColumn(status));
+  await loadCustomColumns();
+  boardKeys.value.forEach(key => {
+    ensureColumnState(key);
+    pageByStatus.value[key] = 1;
+    hasMoreByStatus.value[key] = true;
+  });
+  const loads = boardKeys.value.map(key => loadColumn(key));
   try {
     // O quadro aparece quando a primeira coluna chegar; as outras
     // continuam carregando e aparecem sozinhas, sem travar a tela.
@@ -352,22 +568,25 @@ const loadOpenColumn = async () => {
 // chegam como UPDATE_CONVERSATION. A inscrição na store reage a esses dois.
 const onConversationCreatedLive = conversation => {
   if (!conversation || !STATUSES.includes(conversation.status)) return;
+  const targetKey = keyForConversation(conversation);
   if (inboxFilter.value && Number(inboxFilter.value) !== conversation.inbox_id)
     return;
   if (!matchesAttentionFilter(conversation)) return;
   if (!matchesLabelFilter(conversation)) return;
-  const alreadyOnBoard = STATUSES.some(status =>
-    columns.value[status].some(item => item.id === conversation.id)
+  if (!matchesColumnPeriod(conversation)) return;
+  const alreadyOnBoard = boardKeys.value.some(key =>
+    (columns.value[key] || []).some(item => item.id === conversation.id)
   );
   if (alreadyOnBoard) return;
-  columns.value[conversation.status].unshift(conversation);
+  ensureColumnState(targetKey);
+  columns.value[targetKey].unshift(conversation);
   lastUpdatedAt.value = new Date();
 };
 
 const onConversationUpdatedLive = conversation => {
   if (!conversation?.id) return;
-  const fromStatus = STATUSES.find(status =>
-    (columns.value[status] || []).some(item => item.id === conversation.id)
+  const fromStatus = boardKeys.value.find(key =>
+    (columns.value[key] || []).some(item => item.id === conversation.id)
   );
   if (!fromStatus) {
     // Mudou fora do quadro (ex.: resolvida na lista de conversas): se
@@ -375,7 +594,11 @@ const onConversationUpdatedLive = conversation => {
     onConversationCreatedLive(conversation);
     return;
   }
-  if (conversation.status === fromStatus) {
+  const toKey = keyForConversation({
+    ...columns.value[fromStatus].find(item => item.id === conversation.id),
+    ...conversation,
+  });
+  if (toKey === fromStatus) {
     const index = columns.value[fromStatus].findIndex(
       item => item.id === conversation.id
     );
@@ -405,14 +628,14 @@ const onConversationUpdatedLive = conversation => {
     item => item.id !== conversation.id
   );
   if (
-    STATUSES.includes(conversation.status) &&
     matchesAttentionFilter(conversation) &&
     matchesLabelFilter(conversation)
   ) {
-    columns.value[conversation.status].unshift({
-      ...conversation,
-      status: conversation.status,
-    });
+    // Regra da fila: quem muda de coluna cai no fim da fila da coluna
+    // nova, sem passar na frente de quem já esperava. Mensagem nova
+    // não tira o card da personalizada: a marca continua e ele fica.
+    ensureColumnState(toKey);
+    columns.value[toKey].push({ ...conversation });
   }
   lastUpdatedAt.value = new Date();
 };
@@ -482,7 +705,7 @@ const onClearSelection = () => {
 // Todas as conversas carregadas no quadro, respeitando busca e
 // filtro de caixa atuais.
 const onSelectAll = () => {
-  const all = STATUSES.flatMap(status => displayedConversations(status));
+  const all = boardKeys.value.flatMap(key => displayedConversations(key));
   if (all.length === 0) return;
   selectAllConversations(true, all);
   selectionMode.value = true;
@@ -517,8 +740,8 @@ const onCloseQuickView = () => {
 // casar com o filtro ativo.
 const applyConversationUpdate = changes => {
   if (!changes?.id) return;
-  const fromStatus = STATUSES.find(status =>
-    (columns.value[status] || []).some(item => item.id === changes.id)
+  const fromStatus = boardKeys.value.find(key =>
+    (columns.value[key] || []).some(item => item.id === changes.id)
   );
   if (!fromStatus) return;
   const index = columns.value[fromStatus].findIndex(
@@ -528,14 +751,14 @@ const applyConversationUpdate = changes => {
   columns.value[fromStatus] = columns.value[fromStatus].filter(
     item => item.id !== changes.id
   );
-  const toStatus = STATUSES.includes(merged.status)
-    ? merged.status
-    : fromStatus;
+  const toStatus = keyForConversation(merged);
+  ensureColumnState(toStatus);
   if (matchesAttentionFilter(merged) && matchesLabelFilter(merged)) {
     if (toStatus === fromStatus) {
       columns.value[toStatus].splice(index, 0, merged);
     } else {
-      columns.value[toStatus].unshift(merged);
+      // Regra da fila: mudou de coluna, vai para o fim da fila.
+      columns.value[toStatus].push(merged);
     }
   }
   lastUpdatedAt.value = new Date();
@@ -561,11 +784,34 @@ const onListChange = async (status, event) => {
   const change = event.added;
   if (!change?.element?.id) return;
   const conversationId = change.element.id;
+  // Regra da fila: arrastado para outra coluna, o card cai no fim da
+  // fila dela, sem passar na frente de quem já esperava. Arrastar
+  // dentro da mesma coluna fica onde ela soltou (moved, sem chamada).
+  const list = columns.value[status];
+  const index = list.findIndex(item => item.id === conversationId);
+  if (index > -1 && index < list.length - 1) {
+    const [movedCard] = list.splice(index, 1);
+    list.push(movedCard);
+  }
   try {
-    await ConversationApi.toggleStatus({ conversationId, status });
+    if (isCustomKey(status)) {
+      // Personalizada: só marca, o status da conversa não muda.
+      await ConversationApi.setLeadColumn({
+        conversationId,
+        leadColumnId: customIdOf(status),
+      });
+    } else {
+      // Fixa: muda o status e limpa a marca da personalizada.
+      await ConversationApi.toggleStatus({ conversationId, status });
+    }
     const moved = columns.value[status].find(item => item.id === conversationId);
     if (moved) {
-      moved.status = status;
+      if (isCustomKey(status)) {
+        moved.lead_column_id = customIdOf(status);
+      } else {
+        moved.status = status;
+        moved.lead_column_id = null;
+      }
       // Resolver limpa o waiting_since no servidor; espelha aqui para
       // o critério do filtro enxergar o estado novo.
       if (status === 'resolved') moved.waiting_since = 0;
@@ -583,6 +829,114 @@ const onListChange = async (status, event) => {
     useAlert(t('KANBAN.CONVERSATION_KANBAN_MOVE_ERROR'));
     await loadBoard();
   }
+};
+
+// Gestão das colunas livres (só administrador cria/renomeia/exclui
+// e reordena; todo mundo usa). Reordenar vale para o quadro inteiro:
+// arrastar o cabeçalho ou mover para esquerda/direita no menu,
+// inclusive personalizada entre as fixas.
+const showNewColumn = ref(false);
+const newColumnName = ref('');
+const newColumnColor = ref('#8b5cf6');
+const showColumnMenuFor = ref('');
+const renamingColumnId = ref(null);
+const renameDraft = ref('');
+const draggedColumnKey = ref('');
+
+const onCreateColumn = async () => {
+  const name = newColumnName.value.trim();
+  if (!name) return;
+  try {
+    const { data } = await LeadColumnsApi.create({
+      name,
+      color: newColumnColor.value,
+    });
+    customColumns.value = [...customColumns.value, data];
+    boardOrder.value = [...boardKeys.value];
+    ensureColumnState(customKey(data.id));
+    showNewColumn.value = false;
+    newColumnName.value = '';
+    await loadColumn(customKey(data.id));
+  } catch (error) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_COLUMN_ERROR'));
+  }
+};
+
+const onRenameColumn = async column => {
+  const name = renameDraft.value.trim();
+  if (!name) return;
+  try {
+    const { data } = await LeadColumnsApi.update(column.id, { name });
+    customColumns.value = customColumns.value.map(item =>
+      item.id === column.id ? data : item
+    );
+    renamingColumnId.value = null;
+    showColumnMenuFor.value = '';
+  } catch (error) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_COLUMN_ERROR'));
+  }
+};
+
+const onRecolorColumn = async (column, color) => {
+  try {
+    const { data } = await LeadColumnsApi.update(column.id, { color });
+    customColumns.value = customColumns.value.map(item =>
+      item.id === column.id ? data : item
+    );
+  } catch (error) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_COLUMN_ERROR'));
+  }
+};
+
+const onDeleteColumn = async column => {
+  // eslint-disable-next-line no-alert
+  if (!window.confirm(t('KANBAN.CONVERSATION_KANBAN_COLUMN_DELETE_CONFIRM')))
+    return;
+  try {
+    await LeadColumnsApi.delete(column.id);
+    showColumnMenuFor.value = '';
+    // Cards voltam para a coluna do status de cada um.
+    await loadBoard();
+  } catch (error) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_COLUMN_ERROR'));
+  }
+};
+
+const persistBoardOrder = async order => {
+  boardOrder.value = order;
+  try {
+    const { data } = await LeadColumnsApi.reorder(order);
+    boardOrder.value = data.board_order || order;
+    customColumns.value = data.payload || customColumns.value;
+  } catch (error) {
+    useAlert(t('KANBAN.CONVERSATION_KANBAN_COLUMN_ERROR'));
+    await loadCustomColumns();
+  }
+};
+
+const onMoveColumn = (key, direction) => {
+  const order = [...boardKeys.value];
+  const index = order.indexOf(key);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= order.length) return;
+  [order[index], order[target]] = [order[target], order[index]];
+  showColumnMenuFor.value = '';
+  persistBoardOrder(order);
+};
+
+const onColumnDragStart = (key, event) => {
+  draggedColumnKey.value = key;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', key);
+};
+
+const onColumnDrop = targetKey => {
+  const dragged = draggedColumnKey.value;
+  draggedColumnKey.value = '';
+  if (!dragged || dragged === targetKey) return;
+  const order = boardKeys.value.filter(key => key !== dragged);
+  order.splice(order.indexOf(targetKey), 0, dragged);
+  persistBoardOrder(order);
 };
 
 // Ações em massa atualizam só os cards selecionados, sem recarregar
@@ -605,9 +959,9 @@ const bulkLocal = async (action, applyToCard, onlyIds = null) => {
 };
 
 const findCard = id =>
-  STATUSES.flatMap(status => columns.value[status]).find(
-    item => item.id === id
-  );
+  boardKeys.value
+    .flatMap(key => columns.value[key] || [])
+    .find(item => item.id === id);
 
 const onBulkUpdate = status => {
   // Resolver pode pular conversas sem atributo obrigatório; só as
@@ -627,6 +981,8 @@ const onBulkUpdate = status => {
     () => onUpdateConversations(status),
     () => ({
       status,
+      // Ação em massa de status tira da coluna personalizada.
+      lead_column_id: null,
       ...(status === 'resolved' ? { waiting_since: 0 } : {}),
     }),
     validIds
@@ -876,10 +1232,51 @@ const onBulkAssignTeam = team =>
       >
         {{ lastUpdatedLabel }}
       </span>
+      <div v-if="isAdministrator" class="relative ml-auto">
+        <button
+          type="button"
+          class="flex items-center gap-1 rounded-lg border border-violet-400 px-3 py-2 text-sm font-medium text-violet-700 hover:bg-violet-50 dark:border-violet-500 dark:text-violet-300 dark:hover:bg-violet-900"
+          @click="showNewColumn = !showNewColumn"
+        >
+          <span class="i-lucide-plus size-4 shrink-0" />
+          {{ t('KANBAN.CONVERSATION_KANBAN_NEW_COLUMN') }}
+        </button>
+        <form
+          v-if="showNewColumn"
+          class="absolute right-0 z-30 mt-1 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+          @submit.prevent="onCreateColumn"
+        >
+          <input
+            v-model="newColumnName"
+            type="text"
+            maxlength="60"
+            :placeholder="t('KANBAN.CONVERSATION_KANBAN_COLUMN_NAME')"
+            class="rounded-md border border-slate-300 px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+          />
+          <label
+            class="flex items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-300"
+          >
+            {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_COLOR') }}
+            <input
+              v-model="newColumnColor"
+              type="color"
+              class="h-8 w-12 cursor-pointer rounded-md border border-slate-300 dark:border-slate-600"
+            />
+          </label>
+          <button
+            type="submit"
+            :disabled="!newColumnName.trim()"
+            class="rounded-md bg-violet-500 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_CREATE') }}
+          </button>
+        </form>
+      </div>
       <button
         type="button"
         :disabled="isLoading"
-        class="ml-auto rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+        class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600 disabled:opacity-50"
+        :class="isAdministrator ? '' : 'ml-auto'"
         @click="onRefresh"
       >
         {{ t('KANBAN.CONVERSATION_KANBAN_REFRESH') }}
@@ -939,22 +1336,239 @@ const onBulkAssignTeam = team =>
     </div>
     <div v-else class="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
       <section
-        v-for="status in STATUSES"
+        v-for="status in boardKeys"
         :key="status"
         class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-xl border"
-        :class="columnStyle[status].column"
+        :class="
+          isCustomKey(status)
+            ? 'border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/40'
+            : columnStyle[status].column
+        "
+        @dragover.prevent
+        @drop="onColumnDrop(status)"
       >
         <header
           class="rounded-t-xl border-t-4 px-3 py-2.5"
-          :class="[columnStyle[status].header, columnStyle[status].bar]"
+          :class="
+            isCustomKey(status)
+              ? 'text-white'
+              : [columnStyle[status].header, columnStyle[status].bar]
+          "
+          :style="
+            isCustomKey(status)
+              ? {
+                  backgroundColor: columnDescriptor(status).custom?.color,
+                  borderTopColor: columnDescriptor(status).custom?.color,
+                }
+              : undefined
+          "
         >
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold">
-              {{ t(`KANBAN.CONVERSATION_KANBAN_${status.toUpperCase()}`) }}
+            <span
+              v-if="isAdministrator"
+              draggable="true"
+              :title="t('KANBAN.CONVERSATION_KANBAN_COLUMN_DRAG')"
+              class="i-lucide-grip-vertical size-4 shrink-0 cursor-grab opacity-70 active:cursor-grabbing"
+              @dragstart="onColumnDragStart(status, $event)"
+              @dragend="draggedColumnKey = ''"
+            />
+            <h2 class="min-w-0 truncate text-sm font-semibold">
+              {{
+                isCustomKey(status)
+                  ? columnDescriptor(status).custom?.name
+                  : t(`KANBAN.CONVERSATION_KANBAN_${status.toUpperCase()}`)
+              }}
             </h2>
+            <div
+              v-if="isAdministrator"
+              class="relative"
+              v-on-click-outside="() => (showColumnMenuFor = '')"
+              @keydown.esc="showColumnMenuFor = ''"
+            >
+              <button
+                type="button"
+                :title="t('KANBAN.CONVERSATION_KANBAN_COLUMN_MENU')"
+                class="flex size-7 items-center justify-center rounded-md bg-white/60 dark:bg-black/25"
+                @click="
+                  showColumnMenuFor =
+                    showColumnMenuFor === status ? '' : status
+                "
+              >
+                <span class="i-lucide-ellipsis-vertical size-4 shrink-0" />
+              </button>
+              <div
+                v-if="showColumnMenuFor === status"
+                class="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 font-normal shadow-lg dark:border-slate-700 dark:bg-slate-800"
+              >
+                <button
+                  type="button"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-700"
+                  :disabled="boardKeys.indexOf(status) === 0"
+                  @click="onMoveColumn(status, -1)"
+                >
+                  <span class="i-lucide-arrow-left size-4 shrink-0" />
+                  {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_MOVE_LEFT') }}
+                </button>
+                <button
+                  type="button"
+                  class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-700"
+                  :disabled="
+                    boardKeys.indexOf(status) === boardKeys.length - 1
+                  "
+                  @click="onMoveColumn(status, 1)"
+                >
+                  <span class="i-lucide-arrow-right size-4 shrink-0" />
+                  {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_MOVE_RIGHT') }}
+                </button>
+                <template v-if="isCustomKey(status)">
+                  <div
+                    class="border-t border-slate-200 px-3 py-2 dark:border-slate-700"
+                  >
+                    <form
+                      v-if="
+                        renamingColumnId === columnDescriptor(status).custom?.id
+                      "
+                      class="flex gap-1"
+                      @submit.prevent="
+                        onRenameColumn(columnDescriptor(status).custom)
+                      "
+                    >
+                      <input
+                        v-model="renameDraft"
+                        type="text"
+                        maxlength="60"
+                        class="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                      <button
+                        type="submit"
+                        class="rounded-md bg-violet-500 px-2 py-1.5 text-sm font-medium text-white"
+                      >
+                        {{ t('KANBAN.CONVERSATION_KANBAN_PERIOD_APPLY') }}
+                      </button>
+                    </form>
+                    <button
+                      v-else
+                      type="button"
+                      class="flex w-full items-center gap-2 text-left text-sm text-slate-700 dark:text-slate-200"
+                      @click="
+                        renamingColumnId =
+                          columnDescriptor(status).custom?.id;
+                        renameDraft =
+                          columnDescriptor(status).custom?.name || '';
+                      "
+                    >
+                      <span class="i-lucide-pencil size-4 shrink-0" />
+                      {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_RENAME') }}
+                    </button>
+                    <label
+                      class="mt-2 flex items-center justify-between gap-2 text-sm text-slate-700 dark:text-slate-200"
+                    >
+                      {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_COLOR') }}
+                      <input
+                        type="color"
+                        :value="columnDescriptor(status).custom?.color"
+                        class="h-8 w-12 cursor-pointer rounded-md border border-slate-300 dark:border-slate-600"
+                        @change="
+                          onRecolorColumn(
+                            columnDescriptor(status).custom,
+                            $event.target.value
+                          )
+                        "
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2 border-t border-slate-200 px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:hover:bg-rose-900/30"
+                    @click="onDeleteColumn(columnDescriptor(status).custom)"
+                  >
+                    <span class="i-lucide-trash-2 size-4 shrink-0" />
+                    {{ t('KANBAN.CONVERSATION_KANBAN_COLUMN_DELETE') }}
+                  </button>
+                </template>
+              </div>
+            </div>
+            <div
+              class="relative ml-auto"
+              v-on-click-outside="() => (showPeriodMenuFor = '')"
+              @keydown.esc="showPeriodMenuFor = ''"
+            >
+              <button
+                type="button"
+                :title="`${t('KANBAN.CONVERSATION_KANBAN_PERIOD_FILTER')}: ${periodLabel(status)}`"
+                class="relative flex size-7 items-center justify-center rounded-md bg-white/60 dark:bg-black/25"
+                @click="
+                  showPeriodMenuFor =
+                    showPeriodMenuFor === status ? '' : status
+                "
+              >
+                <span class="i-lucide-filter size-4 shrink-0" />
+                <span
+                  v-if="columnPeriods[status].value !== 'all'"
+                  class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-rose-500"
+                />
+              </button>
+              <div
+                v-if="showPeriodMenuFor === status"
+                class="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-slate-200 bg-white py-1 font-normal shadow-lg dark:border-slate-700 dark:bg-slate-800"
+              >
+                <ul>
+                  <li v-for="option in COLUMN_PERIODS" :key="option.value">
+                    <button
+                      type="button"
+                      class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                      @click="onSelectColumnPeriod(status, option.value)"
+                    >
+                      <span class="truncate">{{ t(option.labelKey) }}</span>
+                      <span
+                        v-if="columnPeriods[status].value === option.value"
+                        class="i-lucide-check size-4 shrink-0 text-rose-500"
+                      />
+                    </button>
+                  </li>
+                </ul>
+                <div
+                  v-if="columnPeriods[status].value === 'custom'"
+                  class="flex flex-col gap-2 border-t border-slate-200 px-3 py-2 dark:border-slate-700"
+                >
+                  <label
+                    class="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300"
+                  >
+                    {{ t('KANBAN.CONVERSATION_KANBAN_PERIOD_START') }}
+                    <input
+                      v-model="customPeriodDraft.start"
+                      type="date"
+                      class="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900"
+                    />
+                  </label>
+                  <label
+                    class="flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300"
+                  >
+                    {{ t('KANBAN.CONVERSATION_KANBAN_PERIOD_END') }}
+                    <input
+                      v-model="customPeriodDraft.end"
+                      type="date"
+                      class="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    class="rounded-md bg-rose-500 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                    :disabled="!customPeriodDraft.start || !customPeriodDraft.end"
+                    @click="onApplyCustomPeriod(status)"
+                  >
+                    {{ t('KANBAN.CONVERSATION_KANBAN_PERIOD_APPLY') }}
+                  </button>
+                </div>
+              </div>
+            </div>
             <span
               class="rounded-full px-2 py-0.5 text-xs font-semibold"
-              :class="columnStyle[status].badge"
+              :class="
+                isCustomKey(status)
+                  ? 'bg-white/25 text-white'
+                  : columnStyle[status].badge
+              "
             >
               {{ displayedConversations(status).length }}
             </span>
@@ -967,6 +1581,7 @@ const onBulkAssignTeam = team =>
           :disabled="isSearching"
           :delay="200"
           :delay-on-touch-only="true"
+          :touch-start-threshold="8"
           class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2"
           @change="onListChange(status, $event)"
           @scroll="onColumnScroll(status, $event)"
@@ -981,6 +1596,7 @@ const onBulkAssignTeam = team =>
               @open="onCardOpen"
               @long-press="onCardLongPress"
               @toggle-select="onToggleSelect"
+              @conversation-updated="applyConversationUpdate"
             />
           </template>
         </Draggable>

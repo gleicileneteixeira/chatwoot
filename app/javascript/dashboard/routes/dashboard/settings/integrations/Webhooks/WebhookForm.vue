@@ -21,6 +21,13 @@ const SUPPORTED_WEBHOOK_EVENTS = [
   'contact_updated',
   'conversation_typing_on',
   'conversation_typing_off',
+  'deal_created',
+  'deal_updated',
+  'deal_stage_changed',
+  'deal_won',
+  'deal_lost',
+  'deal_task_created',
+  'deal_task_completed',
 ];
 
 export default {

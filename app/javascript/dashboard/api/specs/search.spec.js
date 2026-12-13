@@ -9,6 +9,7 @@ describe('#SearchAPI', () => {
     expect(searchAPI).toHaveProperty('conversations');
     expect(searchAPI).toHaveProperty('messages');
     expect(searchAPI).toHaveProperty('articles');
+    expect(searchAPI).toHaveProperty('advanced');
   });
 
   describe('API calls', () => {
@@ -116,6 +117,19 @@ describe('#SearchAPI', () => {
       searchAPI.articles({ q: 'test', page: 1 });
       expect(axiosMock.get).toHaveBeenCalledWith('/api/v1/search/articles', {
         params: { q: 'test', page: 1, since: undefined, until: undefined },
+      });
+    });
+
+    it('#advanced drops empty filters', () => {
+      searchAPI.advanced({
+        q: 'maria',
+        page: 1,
+        deal_status: 'open',
+        pipeline_id: '',
+        task_status: null,
+      });
+      expect(axiosMock.get).toHaveBeenCalledWith('/api/v1/search/advanced', {
+        params: { q: 'maria', page: 1, deal_status: 'open' },
       });
     });
 

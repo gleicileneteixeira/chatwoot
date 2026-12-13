@@ -46,9 +46,13 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  showLogs: {
+    type: Boolean,
+    default: false,
+  },
 });
 
-const emit = defineEmits(['edit', 'delete', 'duplicate']);
+const emit = defineEmits(['edit', 'delete', 'duplicate', 'logs']);
 
 const { t } = useI18n();
 
@@ -58,7 +62,9 @@ const STATUS_PROCESSING = 'processing';
 const { formatMessage } = useMessageFormatter();
 
 const isActive = computed(() =>
-  props.isLiveChatType ? props.isEnabled : props.status !== STATUS_COMPLETED
+  props.isLiveChatType
+    ? props.isEnabled
+    : ![STATUS_COMPLETED, 'cancelled'].includes(props.status)
 );
 
 const statusTextColor = computed(() => ({
@@ -79,6 +85,14 @@ const campaignStatus = computed(() => {
 
   if (props.status === STATUS_PROCESSING) {
     return t('CAMPAIGN.SMS.CARD.STATUS.PROCESSING');
+  }
+
+  if (props.status === 'paused') {
+    return t('CAMPAIGN.SMS.CARD.STATUS.PAUSED');
+  }
+
+  if (props.status === 'cancelled') {
+    return t('CAMPAIGN.SMS.CARD.STATUS.CANCELLED');
   }
 
   return t('CAMPAIGN.SMS.CARD.STATUS.SCHEDULED');
@@ -127,7 +141,7 @@ const inboxIcon = computed(() => {
         />
       </div>
     </div>
-    <div class="flex items-center justify-end w-20 gap-2">
+    <div class="flex items-center justify-end gap-2">
       <Button
         v-if="isLiveChatType"
         variant="faded"
@@ -135,6 +149,14 @@ const inboxIcon = computed(() => {
         color="slate"
         icon="i-lucide-sliders-vertical"
         @click="emit('edit')"
+      />
+      <Button
+        v-if="showLogs"
+        variant="faded"
+        color="slate"
+        size="sm"
+        icon="i-lucide-list-checks"
+        @click="emit('logs')"
       />
       <Button
         v-if="showDuplicate"

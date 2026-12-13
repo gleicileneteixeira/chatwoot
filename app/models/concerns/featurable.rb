@@ -97,7 +97,9 @@ module Featurable
 
   def feature_enabled?(name)
     # Force-enable advanced search flags across all accounts.
-    return true if %w[advanced_search advanced_search_indexing].include?(name.to_s)
+    # Unread counts are force-enabled too: the sidebar always shows inbox
+    # and label counts, so they must not depend on a per-account switch.
+    return true if %w[advanced_search advanced_search_indexing conversation_unread_counts unread_count_for_filters].include?(name.to_s)
     return false unless known_feature?(name)
 
     send("feature_#{name}?")

@@ -101,6 +101,16 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     @conversation.status == 'open' && Current.user.is_a?(User) && Current.user&.agent?
   end
 
+  # Marca (ou limpa, sem lead_column_id) a coluna personalizada do
+  # kanban de Leads, sem mudar o status da conversa.
+  def lead_column
+    column = if params[:lead_column_id].present?
+               Current.account.lead_columns.find(params[:lead_column_id])
+             end
+    @conversation.update!(lead_column: column)
+    head :ok
+  end
+
   def toggle_priority
     @conversation.toggle_priority(params[:priority])
     head :ok
@@ -181,6 +191,8 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
 
   def set_conversation_status
     @conversation.status = params[:status]
+    # Foi para uma coluna de status do Leads: sai da personalizada.
+    @conversation.lead_column_id = nil
     @conversation.snoozed_until = parse_date_time(params[:snoozed_until].to_s) if params[:snoozed_until]
   end
 

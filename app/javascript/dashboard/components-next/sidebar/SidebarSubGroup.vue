@@ -20,6 +20,7 @@ const props = defineProps({
   sortOptions: { type: Array, default: () => [] },
   activeSort: { type: String, default: '' },
   collapsible: { type: Boolean, default: false },
+  defaultCollapsed: { type: Boolean, default: false },
   showTreeLine: { type: Boolean, default: false },
   endTreeLine: { type: Boolean, default: false },
 });
@@ -45,9 +46,12 @@ const minimizedSections = ref(getMinimizedSections());
 const storageKey = computed(() =>
   accountId.value ? `${accountId.value}:${props.name}` : props.name
 );
-const isSubGroupExpanded = computed(
-  () => !props.collapsible || !minimizedSections.value[storageKey.value]
-);
+const isSubGroupExpanded = computed(() => {
+  if (!props.collapsible) return true;
+  const stored = minimizedSections.value[storageKey.value];
+  // Absent entry means the section default; explicit true/false is her choice.
+  return stored === undefined ? !props.defaultCollapsed : !stored;
+});
 const hasActiveChild = computed(() =>
   props.children.some(child => child.name === props.activeChild?.name)
 );
@@ -84,6 +88,9 @@ const toggleSubGroup = () => {
 
   if (isSubGroupExpanded.value) {
     LocalStorage.updateJsonStore(minimizedSectionsKey, storageKey.value, true);
+  } else if (props.defaultCollapsed) {
+    // Explicit expanded choice must survive the collapsed default.
+    LocalStorage.updateJsonStore(minimizedSectionsKey, storageKey.value, false);
   } else {
     LocalStorage.deleteFromJsonStore(minimizedSectionsKey, storageKey.value);
   }
@@ -96,7 +103,11 @@ const expandSubGroupOnActiveChild = () => {
     return;
   }
 
-  LocalStorage.deleteFromJsonStore(minimizedSectionsKey, storageKey.value);
+  if (props.defaultCollapsed) {
+    LocalStorage.updateJsonStore(minimizedSectionsKey, storageKey.value, false);
+  } else {
+    LocalStorage.deleteFromJsonStore(minimizedSectionsKey, storageKey.value);
+  }
   minimizedSections.value = getMinimizedSections();
 };
 

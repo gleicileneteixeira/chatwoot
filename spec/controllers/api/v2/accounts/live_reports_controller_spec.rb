@@ -168,4 +168,32 @@ RSpec.describe 'Api::V2::Accounts::LiveReports', type: :request do
       end
     end
   end
+
+  describe 'GET /api/v2/accounts/{account.id}/live_reports/metrics_dashboard' do
+    it 'returns dashboard metrics for an authorized admin' do
+      conversation = create(:conversation, account: account, status: :open, assignee: admin)
+      create(:message, account: account, conversation: conversation, message_type: :incoming)
+
+      get "/api/v2/accounts/#{account.id}/live_reports/metrics_dashboard",
+          params: { since: 1.day.ago.iso8601, until: Time.current.iso8601, user_id: admin.id },
+          headers: admin.create_new_auth_token,
+          as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body.dig('overview', 'open')).to eq(1)
+      expect(response.parsed_body.dig('messages_received', 'total')).to eq(1)
+      expect(response.parsed_body.dig('deals', 'active', 'total')).to eq(0)
+    end
+
+    it 'rejects a user from another account' do
+      other_user = create(:user)
+
+      get "/api/v2/accounts/#{account.id}/live_reports/metrics_dashboard",
+          params: { user_id: other_user.id },
+          headers: admin.create_new_auth_token,
+          as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+  end
 end

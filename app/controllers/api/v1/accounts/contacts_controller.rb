@@ -13,7 +13,7 @@ class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController
 
   before_action :check_authorization
   before_action :set_current_page, only: [:index, :active, :search, :filter]
-  before_action :fetch_contact, only: [:show, :update, :destroy, :avatar, :contactable_inboxes, :destroy_custom_attributes]
+  before_action :fetch_contact, only: [:show, :hovercard, :update, :destroy, :avatar, :contactable_inboxes, :destroy_custom_attributes]
   before_action :set_include_contact_inboxes, only: [:index, :active, :search, :filter, :show, :update]
 
   def index
@@ -58,6 +58,50 @@ class Api::V1::Accounts::ContactsController < Api::V1::Accounts::BaseController
   end
 
   def show; end
+
+  # Cartãozinho do contato (hover no nome): uma busca leve só, com os
+  # dados básicos, os negócios abertos (etapa/valor) e as tarefas
+  # pendentes. Limites pequenos de propósito: é um resumo ao passar o
+  # mouse, não a página do contato.
+  def hovercard
+    # Negócios do contato: como principal ou como contato adicional.
+    open_deals = Current.account.deals.where(status: :open)
+                        .left_joins(:deal_contacts)
+                        .where('deals.contact_id = :id OR deal_contacts.contact_id = :id', id: @contact.id)
+                        .includes(:stage, :pipeline, :conversation)
+                        .order(updated_at: :desc).distinct
+    pending_tasks = @contact.events.where(kind: 'activity', done_at: nil, auto_done: false)
+                            .includes(:deal)
+                            .order(Arel.sql('scheduled_at ASC NULLS LAST'))
+    latest_conversation = @contact.conversations.order(last_activity_at: :desc).first
+    additional = @contact.additional_attributes || {}
+
+    render json: {
+      contact: {
+        id: @contact.id, name: @contact.name, email: @contact.email,
+        phone_number: @contact.phone_number, identifier: @contact.identifier,
+        city: additional['city'], country: additional['country'],
+        company_name: additional['company_name']
+      },
+      open_deals_count: open_deals.count,
+      open_deals: open_deals.limit(5).map do |deal|
+        {
+          id: deal.id, name: deal.name, amount_in_cents: deal.amount_in_cents,
+          stage_name: deal.stage&.name, pipeline_name: deal.pipeline&.name,
+          conversation_display_id: deal.conversation&.display_id
+        }
+      end,
+      pending_tasks_count: pending_tasks.count,
+      pending_tasks: pending_tasks.limit(5).map do |task|
+        {
+          id: task.id, title: task.title, scheduled_at: task.scheduled_at,
+          overdue: task.scheduled_at.present? && task.scheduled_at < Time.current,
+          deal_id: task.deal_id, deal_name: task.deal&.name
+        }
+      end,
+      latest_conversation_display_id: latest_conversation&.display_id
+    }
+  end
 
   def filter
     result = ::Contacts::FilterService.new(Current.account, Current.user, params.permit!).perform

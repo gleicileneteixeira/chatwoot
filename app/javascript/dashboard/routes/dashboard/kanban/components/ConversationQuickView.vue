@@ -1149,7 +1149,9 @@ const sendSticker = async sticker => {
 };
 
 onMounted(() => {
-  dialogRef.value?.open?.();
+  // Espera o diálogo entrar no documento (teleporte) antes de abrir,
+  // senão o showModal pode falhar e a janela nunca aparece.
+  nextTick(() => dialogRef.value?.open?.());
   loadDraft();
   // Lida ao abrir: a bolinha some do card na hora, sem recarregar.
   ConversationApi.markMessageRead({ id: props.conversation.id })
@@ -1406,12 +1408,13 @@ onUnmounted(() => {
           @remove-attachment="removeAttachment"
         />
 
-        <!-- Gravando: lixeira descarta, botão central pausa/continua/
-          toca a prévia, tempo, gravar de novo e enviar — igual ao
-          compositor compacto da tela de conversas. -->
+        <!-- Gravando: lixeira descarta, play/pause NO MEIO da barra
+          sobre a onda (igual ao WhatsApp oficial), tempo, gravar de
+          novo e enviar — igual ao compositor compacto da tela de
+          conversas. -->
         <div
           v-if="isRecordingAudio"
-          class="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-600 dark:bg-slate-800"
+          class="relative flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-600 dark:bg-slate-800"
         >
           <button
             type="button"
@@ -1423,7 +1426,7 @@ onUnmounted(() => {
           </button>
           <button
             type="button"
-            class="flex size-8 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+            class="absolute left-1/2 top-1/2 z-10 flex size-8 shrink-0 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             @click="toggleAudioRecorderPlayPause"
           >
             <span class="size-4" :class="audioActionIcon" />

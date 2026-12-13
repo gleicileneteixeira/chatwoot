@@ -23,6 +23,20 @@ class Api::V1::Accounts::ConversationFlowsController < Api::V1::Accounts::BaseCo
     head :ok
   end
 
+  # Histórico de execuções com log visível do que aconteceu.
+  def runs
+    runs = @flow.runs.order(created_at: :desc).limit(50)
+    render json: {
+      payload: runs.map do |run|
+        {
+          id: run.id, status: run.status, created_at: run.created_at, updated_at: run.updated_at,
+          conversation_id: run.conversation_id, deal_id: run.deal_id,
+          log: Array(run.data['log']), variables: run.data.except('log')
+        }
+      end
+    }
+  end
+
   private
 
   def fetch_flow
@@ -31,7 +45,7 @@ class Api::V1::Accounts::ConversationFlowsController < Api::V1::Accounts::BaseCo
 
   def permitted_params
     params.permit(
-      :name, :trigger_type, :inbox_id, :active,
+      :name, :trigger_type, :inbox_id, :active, { trigger_config: {} },
       steps_attributes: [
         :id, :block_type, :position, :_destroy,
         :next_step_id, :true_step_id, :false_step_id,

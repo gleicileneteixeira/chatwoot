@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useRoute, useRouter } from 'vue-router';
+import { useAdmin } from 'dashboard/composables/useAdmin';
 
 import ContactsDetailsLayout from 'dashboard/components-next/Contacts/ContactsDetailsLayout.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
@@ -16,6 +17,7 @@ import ContactMerge from 'dashboard/components-next/Contacts/ContactsSidebar/Con
 import ContactCustomAttributes from 'dashboard/components-next/Contacts/ContactsSidebar/ContactCustomAttributes.vue';
 
 const store = useStore();
+const { isAdmin } = useAdmin();
 const route = useRoute();
 const router = useRouter();
 
@@ -46,7 +48,11 @@ const CONTACT_TABS_OPTIONS = [
 ];
 
 const tabs = computed(() => {
-  return CONTACT_TABS_OPTIONS.map(tab => ({
+  // Mesclar apaga o contato duplicado: aba só para administrador.
+  const visibleTabs = isAdmin.value
+    ? CONTACT_TABS_OPTIONS
+    : CONTACT_TABS_OPTIONS.filter(tab => tab.value !== 'merge');
+  return visibleTabs.map(tab => ({
     label: t(`CONTACTS_LAYOUT.SIDEBAR.TABS.${tab.key}`),
     value: tab.value,
   }));
@@ -180,7 +186,6 @@ onMounted(() => {
             v-if="activeTab === 'merge'"
             ref="contactMergeRef"
             :selected-contact="selectedContact"
-            @go-to-contacts-list="goToContactsList"
             @reset-tab="handleTabChange(CONTACT_TABS_OPTIONS[0])"
           />
         </template>

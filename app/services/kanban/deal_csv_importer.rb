@@ -58,11 +58,14 @@ module Kanban
       @column_map = column_map(table.headers)
       imported = 0
       failed = []
-      table.each_with_index do |csv_row, index|
-        import_row(csv_row)
-        imported += 1
-      rescue ImportRowError => e
-        failed << Failure.new(row: index + 2, error: e.message)
+      # Importação em massa não dispara webhook de negócio (não inundar o n8n).
+      Deal.suppress_webhooks do
+        table.each_with_index do |csv_row, index|
+          import_row(csv_row)
+          imported += 1
+        rescue ImportRowError => e
+          failed << Failure.new(row: index + 2, error: e.message)
+        end
       end
       Result.new(imported: imported, failed: failed)
     end

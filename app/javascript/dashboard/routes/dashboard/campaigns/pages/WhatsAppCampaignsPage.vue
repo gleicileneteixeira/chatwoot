@@ -10,6 +10,7 @@ import CampaignList from 'dashboard/components-next/Campaigns/Pages/CampaignPage
 import WhatsAppCampaignDialog from 'dashboard/components-next/Campaigns/Pages/CampaignPage/WhatsAppCampaign/WhatsAppCampaignDialog.vue';
 import ConfirmDeleteCampaignDialog from 'dashboard/components-next/Campaigns/Pages/CampaignPage/ConfirmDeleteCampaignDialog.vue';
 import WhatsAppCampaignEmptyState from 'dashboard/components-next/Campaigns/EmptyState/WhatsAppCampaignEmptyState.vue';
+import CampaignLogsPanel from 'dashboard/components-next/Campaigns/Pages/CampaignPage/CampaignLogsPanel.vue';
 
 const { t } = useI18n();
 const getters = useStoreGetters();
@@ -17,6 +18,7 @@ const getters = useStoreGetters();
 const selectedCampaign = ref(null);
 const [showWhatsAppCampaignDialog, toggleWhatsAppCampaignDialog] = useToggle();
 const prefillCampaign = ref(null);
+const logsCampaign = ref(null);
 
 const uiFlags = useMapGetter('campaigns/getUIFlags');
 const isFetchingCampaigns = computed(() => uiFlags.value.isFetching);
@@ -57,6 +59,7 @@ const handleDuplicate = campaign => {
       campaign.interval_between_contacts_seconds ?? null,
     randomizeSender: campaign.randomize_sender || false,
     senderInboxIds: campaign.sender_inbox_ids || [],
+    sendWindow: campaign.send_window || {},
   };
   toggleWhatsAppCampaignDialog(true);
 };
@@ -93,12 +96,18 @@ const handleDialogClose = () => {
       show-duplicate
       @delete="handleDelete"
       @duplicate="handleDuplicate"
+      @logs="logsCampaign = $event"
     />
     <WhatsAppCampaignEmptyState
       v-else
       :title="t('CAMPAIGN.WHATSAPP.EMPTY_STATE.TITLE')"
       :subtitle="t('CAMPAIGN.WHATSAPP.EMPTY_STATE.SUBTITLE')"
       class="pt-14"
+    />
+    <CampaignLogsPanel
+      v-if="logsCampaign"
+      :campaign="logsCampaign"
+      @close="logsCampaign = null"
     />
     <ConfirmDeleteCampaignDialog
       ref="confirmDeleteCampaignDialogRef"

@@ -113,6 +113,8 @@ class Conversation < ApplicationRecord
   belongs_to :account
   belongs_to :inbox
   belongs_to :assignee, class_name: 'User', optional: true, inverse_of: :assigned_conversations
+  # Coluna personalizada do kanban de Leads: marca sem mudar o status.
+  belongs_to :lead_column, optional: true, inverse_of: :conversations
   belongs_to :assignee_agent_bot, class_name: 'AgentBot', optional: true
   belongs_to :contact
   belongs_to :contact_inbox

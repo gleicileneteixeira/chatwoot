@@ -40,6 +40,10 @@ class Deal < ApplicationRecord
   has_many :deal_notes, dependent: :destroy
   has_many :deal_products, dependent: :destroy
   has_many :products, through: :deal_products
+  has_many :deal_participants, dependent: :destroy
+  has_many :participants, through: :deal_participants, source: :user
+  has_many :deal_contacts, dependent: :destroy
+  has_many :additional_contacts, through: :deal_contacts, source: :contact
 
   # Restauração de backup cria o negócio sem disparar automação/mensagem.
   attr_accessor :skip_automations
@@ -67,14 +71,98 @@ class Deal < ApplicationRecord
 
   before_validation :assign_pipeline_and_stage, :assign_contact_from_conversation
   before_validation :assign_position, on: :create
+  before_validation :assign_position_on_stage_change, on: :update
   before_save :track_status_change
   before_save :sync_amount_from_products, if: -> { value_mode == 'products_sum' }
   after_update_commit :record_history_event, if: :saved_change_to_stage_id_or_status?
   after_update_commit :trigger_stage_automation, if: :saved_change_to_stage_id?
   after_create_commit :trigger_pipeline_automations_on_create
   after_update_commit :trigger_pipeline_automations_on_update
+  after_create_commit :dispatch_deal_created_webhook
+  after_update_commit :remove_assignee_from_participants, if: :saved_change_to_assignee_id?
+  after_update_commit :remove_primary_from_additional_contacts, if: :saved_change_to_contact_id?
+  after_update_commit :dispatch_deal_updated_webhooks
 
   scope :ordered, -> { order(:position) }
+
+  # Trava para importação em massa (CSV) e restauração de backup: dentro
+  # do bloco, nenhum webhook de negócio é disparado, para não inundar a
+  # integração (ex.: n8n) com centenas de avisos de uma vez.
+  def self.suppress_webhooks
+    previous = Thread.current[:deal_webhooks_suppressed]
+    Thread.current[:deal_webhooks_suppressed] = true
+    yield
+  ensure
+    Thread.current[:deal_webhooks_suppressed] = previous
+  end
+
+  def self.webhooks_suppressed?
+    Thread.current[:deal_webhooks_suppressed] == true
+  end
+
+  # Payload dos webhooks de negócio (Integrações → Webhook), no mesmo
+  # espírito dos demais: conta + entidade + vínculos, pronto para o n8n.
+  def webhook_data
+    {
+      account: account.webhook_data,
+      deal: {
+        id: id,
+        name: name,
+        amount_in_cents: amount_in_cents,
+        amount: amount_in_cents / 100.0,
+        status: status,
+        priority_level: priority_level,
+        source: source,
+        contact_type: contact_type,
+        value_mode: value_mode,
+        lost_reason: lost_reason,
+        custom_attributes: custom_attributes,
+        pipeline: { id: pipeline_id, name: pipeline&.name },
+        stage: { id: stage_id, name: stage&.name },
+        assignee: assignee&.webhook_data,
+        participants: participants.map(&:webhook_data),
+        additional_contacts: additional_contacts.map { |additional| additional.webhook_data.except(:account) },
+        creator: creator&.webhook_data,
+        contact_id: contact_id,
+        conversation_id: conversation_id,
+        won_at: won_at,
+        lost_at: lost_at,
+        created_at: created_at,
+        updated_at: updated_at
+      },
+      contact: contact&.webhook_data&.except(:account),
+      conversation: conversation && {
+        id: conversation.id,
+        display_id: conversation.display_id,
+        inbox_id: conversation.inbox_id,
+        status: conversation.status
+      }
+    }
+  end
+
+  # Quem responde pelo negócio: responsável principal (ou o criador,
+  # quando não há responsável) + participantes adicionais, sem repetir.
+  # Avisos e a visão "só meus" usam esta lista; métricas e ranking
+  # continuam contando só pelo principal, para não duplicar número.
+  def responsible_users
+    ([assignee || creator] + participants.to_a).compact.uniq { |user| user.id }
+  end
+
+  # Negócios visíveis para o atendente na visão "só meus": principal ou
+  # participante. Sem participantes, equivale ao responsável de antes.
+  scope :visible_to_user, lambda { |user|
+    left_joins(:deal_participants)
+      .where('deals.assignee_id = :user_id OR (deals.assignee_id IS NULL AND deals.creator_id = :user_id) OR deal_participants.user_id = :user_id',
+             user_id: user.id)
+      .distinct
+  }
+
+  # Todos os contatos do negócio: principal primeiro, adicionais
+  # depois, sem repetir. A conversa vinculada e a linha do tempo
+  # continuam sendo só as do principal.
+  def all_contacts
+    ([contact] + additional_contacts.to_a).compact.uniq { |item| item.id }
+  end
 
   def next_event_planned
     events.planned.first
@@ -139,6 +227,18 @@ class Deal < ApplicationRecord
 
   private
 
+  # Quem vira responsável principal sai dos participantes, para não
+  # aparecer duplicado no card nem receber aviso dobrado.
+  def remove_assignee_from_participants
+    deal_participants.where(user_id: assignee_id).destroy_all if assignee_id.present?
+  end
+
+  # Quem vira contato principal sai dos adicionais, para não aparecer
+  # duplicado no card nem no webhook.
+  def remove_primary_from_additional_contacts
+    deal_contacts.where(contact_id: contact_id).destroy_all if contact_id.present?
+  end
+
   # No modo soma, o valor do negócio é sempre a soma dos produtos; o campo
   # valor fica só leitura na tela. No modo manual nada muda.
   def sync_amount_from_products
@@ -160,6 +260,18 @@ class Deal < ApplicationRecord
     return if position_changed? || stage.blank?
 
     self.position = (stage.deals.maximum(:position) || 0) + 1
+  end
+
+  # Regra da fila: negócio que muda de etapa sem posição definida cai no
+  # fim da fila da etapa nova, sem passar na frente de quem já esperava.
+  # Vale para gaveta, automação e fluxo; o arrastar entre colunas já
+  # manda a posição do fim, e arrastar dentro da coluna manda a posição
+  # escolhida, então nenhum dos dois é sobrescrito aqui.
+  def assign_position_on_stage_change
+    return unless stage_id_changed?
+    return if position_changed? || stage.blank?
+
+    self.position = (stage.deals.where.not(id: id).maximum(:position) || 0) + 1
   end
 
   def stage_belongs_to_pipeline
@@ -206,6 +318,7 @@ class Deal < ApplicationRecord
     return if skip_automations || Kanban::PipelineAutomationRunner.running?
 
     Kanban::PipelineAutomationRunner.new(deal: self, trigger: 'deal_created').perform
+    ConversationFlows::TriggerService.deal_event(self, 'deal_created')
     Kanban::LeadScorer.new(self).recalculate!
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: account).capture_exception
@@ -218,11 +331,14 @@ class Deal < ApplicationRecord
       Kanban::PipelineAutomationRunner.new(
         deal: self, trigger: 'deal_moved_to_stage', context: { stage_id: stage_id }
       ).perform
+      ConversationFlows::TriggerService.deal_event(self, 'deal_moved_to_stage')
     end
     if saved_change_to_status?
       Kanban::PipelineAutomationRunner.new(
         deal: self, trigger: 'deal_status_changed', context: { status: status }
       ).perform
+      ConversationFlows::TriggerService.deal_event(self, 'deal_won') if won?
+      ConversationFlows::TriggerService.deal_event(self, 'deal_lost') if lost?
     end
     %w[amount_in_cents priority_level assignee_id].each do |field|
       next unless saved_change_to_attribute?(field)
@@ -238,6 +354,45 @@ class Deal < ApplicationRecord
        saved_change_to_attribute?('custom_attributes')
       Kanban::LeadScorer.new(self).recalculate!
     end
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: account).capture_exception
+  end
+
+  # Webhooks de integração (deal_created etc.). Reordenar o card na mesma
+  # coluna (só position) não avisa: é ruído para quem recebe.
+  WEBHOOK_IGNORED_CHANGES = %w[position updated_at].freeze
+
+  def dispatch_deal_created_webhook
+    dispatch_deal_webhook(Events::Types::DEAL_CREATED)
+  end
+
+  def dispatch_deal_updated_webhooks
+    changed = saved_changes.except(*WEBHOOK_IGNORED_CHANGES)
+    return if changed.blank?
+
+    dispatch_deal_webhook(Events::Types::DEAL_UPDATED, changed_attributes: changed)
+    if saved_change_to_stage_id?
+      previous_stage_id = saved_change_to_stage_id.first
+      previous_stage = previous_stage_id && Stage.find_by(id: previous_stage_id)
+      dispatch_deal_webhook(
+        Events::Types::DEAL_STAGE_CHANGED,
+        changed_attributes: changed,
+        previous_stage: previous_stage && { id: previous_stage.id, name: previous_stage.name }
+      )
+    end
+    return unless saved_change_to_status?
+
+    dispatch_deal_webhook(Events::Types::DEAL_WON, changed_attributes: changed) if won?
+    dispatch_deal_webhook(Events::Types::DEAL_LOST, changed_attributes: changed) if lost?
+  end
+
+  def dispatch_deal_webhook(event_name, changed_attributes: nil, previous_stage: nil)
+    return if self.class.webhooks_suppressed?
+
+    Rails.configuration.dispatcher.dispatch(
+      event_name, Time.zone.now,
+      deal: self, changed_attributes: changed_attributes, previous_stage: previous_stage
+    )
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: account).capture_exception
   end

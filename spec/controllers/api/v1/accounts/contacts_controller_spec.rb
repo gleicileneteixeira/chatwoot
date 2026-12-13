@@ -545,6 +545,55 @@ RSpec.describe 'Contacts API', type: :request do
     end
   end
 
+  describe 'GET /api/v1/accounts/{account.id}/contacts/:id/hovercard' do
+    let!(:contact) { create(:contact, account: account, email: 'maria@example.com') }
+    let(:agent) { create(:user, account: account, role: :agent) }
+
+    it 'returns unauthorized without auth' do
+      get "/api/v1/accounts/#{account.id}/contacts/#{contact.id}/hovercard"
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it 'returns contact summary with open deals and pending tasks only' do
+      pipeline = Pipeline.create!(account: account, name: 'Vendas')
+      stage = Stage.create!(account: account, pipeline: pipeline, name: 'Negociação')
+      open_deal = Deal.create!(account: account, pipeline: pipeline, stage: stage, contact: contact,
+                               name: 'Aberto', amount_in_cents: 150_000, creator: agent)
+      Deal.create!(account: account, pipeline: pipeline, stage: stage, contact: contact,
+                   name: 'Ganho', status: :won, creator: agent)
+      Event.create!(account: account, contact: contact, deal: open_deal, kind: 'activity',
+                    title: 'Ligar amanhã', scheduled_at: 1.day.from_now)
+      Event.create!(account: account, contact: contact, deal: open_deal, kind: 'activity',
+                    title: 'Já feita', scheduled_at: 1.day.ago, done_at: Time.current)
+
+      get "/api/v1/accounts/#{account.id}/contacts/#{contact.id}/hovercard",
+          headers: agent.create_new_auth_token,
+          as: :json
+
+      expect(response).to have_http_status(:success)
+      body = response.parsed_body
+      expect(body['contact']['email']).to eq('maria@example.com')
+      expect(body['open_deals_count']).to eq(1)
+      expect(body['open_deals'].first).to include(
+        'name' => 'Aberto', 'amount_in_cents' => 150_000,
+        'stage_name' => 'Negociação', 'pipeline_name' => 'Vendas'
+      )
+      expect(body['pending_tasks_count']).to eq(1)
+      expect(body['pending_tasks'].first['title']).to eq('Ligar amanhã')
+    end
+
+    it 'does not leak a contact from another account' do
+      other_contact = create(:contact, account: create(:account))
+
+      get "/api/v1/accounts/#{account.id}/contacts/#{other_contact.id}/hovercard",
+          headers: agent.create_new_auth_token,
+          as: :json
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe 'POST /api/v1/accounts/{account.id}/contacts' do
     let(:custom_attributes) { { test: 'test', test1: 'test1' } }
     let(:valid_params) { { name: 'test', custom_attributes: custom_attributes } }

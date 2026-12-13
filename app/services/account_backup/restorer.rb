@@ -52,9 +52,12 @@ module AccountBackup
         end
         restore_simple('products', Product) { |row| Product.where(account_id: @account.id).find_by(name: row['name']) }
         restore_pipelines_and_children
-        restore_deals
-        restore_deal_children
-        restore_events
+        # Restauração não dispara webhook de negócio/tarefa para fora.
+        Deal.suppress_webhooks do
+          restore_deals
+          restore_deal_children
+          restore_events
+        end
         restore_flows
         restore_settings
         @result['conversations']['skipped'] = rows('conversations').size

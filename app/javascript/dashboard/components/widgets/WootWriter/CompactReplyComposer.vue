@@ -407,15 +407,18 @@ export default {
           sm
           @click="$emit('cancelAudioRecorder')"
         />
-        <NextButton
-          :icon="audioActionIcon"
-          color="slate"
-          variant="outline"
-          sm
-          class="!rounded-full"
-          @click="$emit('toggleAudioRecorderPlayPause')"
-        />
       </div>
+      <!-- Play/pause no meio da barra, igual ao WhatsApp oficial: o
+        botão fica sobre a onda, centralizado, nos estados gravar,
+        pausado e prévia. -->
+      <NextButton
+        :icon="audioActionIcon"
+        color="slate"
+        variant="outline"
+        sm
+        class="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 !rounded-full bg-n-solid-1"
+        @click="$emit('toggleAudioRecorderPlayPause')"
+      />
       <div class="compact-composer__audio-wave">
         <slot name="audio" />
       </div>

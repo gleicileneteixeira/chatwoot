@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { dynamicTime, shortTimestamp } from 'shared/helpers/timeHelper';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
+import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
+import ConversationQuickReplyBar from './ConversationQuickReplyBar.vue';
 
 const props = defineProps({
   conversation: {
@@ -28,7 +30,12 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['open', 'toggle-select', 'long-press']);
+const emit = defineEmits([
+  'open',
+  'toggle-select',
+  'long-press',
+  'conversation-updated',
+]);
 
 const { t } = useI18n();
 
@@ -45,6 +52,14 @@ const lastMessage = computed(() => {
   }
   const last = conversation.messages?.[0];
   return last && last.message_type !== 2 ? last.content || '' : '';
+});
+// Mensagem grande cresce para baixo no card (a coluna não alarga):
+// mostra até 6 linhas e, se passar disso, corta com "Ler mais", que
+// abre a janela suspensa da conversa. A estimativa é pelo tamanho do
+// texto e pelas quebras de linha dele.
+const isLongMessage = computed(() => {
+  const text = lastMessage.value;
+  return text.length > 220 || text.split('\n').length > 6;
 });
 const assigneeName = computed(
   () =>
@@ -86,42 +101,39 @@ const labelColor = title => {
   return found?.color || '#94a3b8';
 };
 
-// O clique no card abre a conversa, mas um arraste não pode abrir: o
-// Sortable do vuedraggable suprime o clique depois de arrastar no
-// desktop, e no toque ele nem chega a disparar sem o delay do Draggable
-// (o quadro já usa :delay 200 só no toque). A guarda aqui é a segunda
-// camada: só abre quando o ponteiro quase não se moveu e não ficou
-// pressionado, ou seja, foi um toque/clique de verdade, não um arraste.
+// O clique no card abre a janela suspensa, mas um arraste não pode
+// abrir. A guarda antiga era rígida demais (8px somando os dois eixos,
+// medido pelo último pointermove): um clique normal de mouse/trackpad
+// se move mais que isso, o arrastar roubava o clique e a janela não
+// abria mais — só movia o card. Agora mede a distância real entre onde
+// apertou e onde soltou (coordenadas do próprio clique), com folga de
+// clique de verdade, e o botão de abrir no card é o caminho garantido.
+const CLICK_MAX_MOVE_PX = 14;
+const LONG_PRESS_MS = 650;
 const pointerStart = ref(null);
-const lastPointer = ref({ x: 0, y: 0 });
 const recordPointerStart = event => {
   pointerStart.value = {
     x: event.clientX,
     y: event.clientY,
     time: Date.now(),
   };
-  lastPointer.value = { x: event.clientX, y: event.clientY };
 };
-const recordPointerMove = event => {
-  lastPointer.value = { x: event.clientX, y: event.clientY };
-};
-const openIfClick = () => {
+const openIfClick = event => {
   const start = pointerStart.value;
   pointerStart.value = null;
   if (!start) {
     emit('open', props.conversation);
     return;
   }
-  const moved =
-    Math.abs(start.x - lastPointer.value.x) +
-    Math.abs(start.y - lastPointer.value.y);
+  const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
   const heldMs = Date.now() - start.time;
+  if (moved > CLICK_MAX_MOVE_PX) return;
   // Segurar parado (toque longo) não abre: entra no modo de seleção.
-  if (moved <= 8 && heldMs > 600) {
+  if (heldMs > LONG_PRESS_MS) {
     emit('long-press', props.conversation);
     return;
   }
-  if (moved <= 8 && heldMs <= 600) emit('open', props.conversation);
+  emit('open', props.conversation);
 };
 </script>
 
@@ -132,7 +144,6 @@ const openIfClick = () => {
     class="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
     :class="selected ? 'ring-2 ring-violet-400 dark:ring-violet-500' : ''"
     @pointerdown="recordPointerStart"
-    @pointermove="recordPointerMove"
     @click="openIfClick"
     @keydown.enter="emit('open', conversation)"
   >
@@ -157,11 +168,29 @@ const openIfClick = () => {
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
           <h4
-            class="truncate text-sm font-semibold text-slate-900 dark:text-white"
+            class="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-white"
           >
-            {{ contactName }}
+            <ContactHovercard
+              :contact-id="sender.id"
+              :contact-name="contactName"
+              :conversation-display-id="conversation.id"
+            >
+              <span class="truncate">{{ contactName }}</span>
+            </ContactHovercard>
           </h4>
           <div class="flex shrink-0 items-center gap-1.5">
+            <!-- Abrir e responder sem depender do clique no card inteiro:
+              o arrastar não rouba este botão. -->
+            <button
+              type="button"
+              class="flex size-9 items-center justify-center rounded-lg text-violet-500 transition hover:bg-violet-100 dark:text-violet-300 dark:hover:bg-violet-500/20"
+              :aria-label="t('KANBAN.OPEN_CONVERSATION')"
+              :title="t('KANBAN.OPEN_CONVERSATION')"
+              @pointerdown.stop
+              @click.stop="emit('open', conversation)"
+            >
+              <span class="i-lucide-message-circle text-lg" />
+            </button>
             <span
               v-if="(conversation.unread_count || 0) > 0"
               class="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-500 px-1.5 text-xs font-semibold text-white"
@@ -188,19 +217,30 @@ const openIfClick = () => {
         </div>
       </div>
     </div>
-    <!-- Parar o mouse mostra a última mensagem inteira (só ela, não o
-      histórico) para ler sem abrir o card. No toque não aparece e não
-      atrapalha o clique nem o toque longo de seleção. -->
-    <p
+    <!-- Mensagem grande cresce para baixo, nunca para o lado: até 6
+      linhas no card e, se for maior ainda, "Ler mais" abre a janela
+      suspensa. Sem dica de mouse com a mensagem inteira: ela virava
+      uma faixa horizontal gigante cobrindo a tela. -->
+    <div
       v-if="lastMessage"
-      v-tooltip.top="{
-        content: lastMessage,
-        delay: { show: 500, hide: 0 },
-      }"
-      class="mt-2.5 line-clamp-2 rounded-lg bg-slate-100 px-2.5 py-1.5 text-sm text-slate-600 dark:bg-slate-700/60 dark:text-slate-300"
+      class="mt-2.5 rounded-lg bg-slate-100 px-2.5 py-1.5 dark:bg-slate-700/60"
     >
-      {{ lastMessage }}
-    </p>
+      <p
+        class="line-clamp-6 whitespace-pre-line break-words text-sm text-slate-600 dark:text-slate-300"
+      >
+        {{ lastMessage }}
+      </p>
+      <button
+        v-if="isLongMessage"
+        type="button"
+        class="mt-1 flex min-h-9 items-center gap-1 text-sm font-semibold text-violet-600 hover:underline dark:text-violet-300"
+        @pointerdown.stop
+        @click.stop="emit('open', conversation)"
+      >
+        {{ t('KANBAN.READ_MORE_MESSAGE') }}
+        <span class="i-lucide-chevron-down text-base" />
+      </button>
+    </div>
     <div
       v-if="(conversation.labels || []).length > 0"
       class="mt-2 flex flex-wrap items-center gap-1.5"
@@ -236,5 +276,13 @@ const openIfClick = () => {
     >
       {{ assigneeName }}
     </p>
+    <!-- Resposta pequena direto do card, sem abrir a janela. No modo
+      de seleção ela some para não roubar o toque de selecionar. -->
+    <ConversationQuickReplyBar
+      v-if="!selectionMode"
+      :conversation="conversation"
+      :inbox="inbox"
+      @conversation-updated="emit('conversation-updated', $event)"
+    />
   </div>
 </template>

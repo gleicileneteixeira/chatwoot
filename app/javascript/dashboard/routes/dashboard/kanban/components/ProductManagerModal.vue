@@ -21,7 +21,15 @@ const isSaving = ref(false);
 const isLoading = ref(false);
 
 const editingId = ref(null);
-const form = ref({ name: '', amount: '', description: '', active: true });
+const form = ref({
+  name: '',
+  amount: '',
+  description: '',
+  active: true,
+  track_stock: false,
+  quantity_available: '',
+  low_stock_threshold: '',
+});
 const confirmTitle = ref('');
 const confirmDescription = ref('');
 const confirmAction = ref(null);
@@ -35,7 +43,15 @@ const formatPrice = cents => {
 
 const resetForm = () => {
   editingId.value = null;
-  form.value = { name: '', amount: '', description: '', active: true };
+  form.value = {
+    name: '',
+    amount: '',
+    description: '',
+    active: true,
+    track_stock: false,
+    quantity_available: '',
+    low_stock_threshold: '',
+  };
 };
 
 const startNew = () => {
@@ -49,6 +65,17 @@ const startEdit = product => {
     amount: product.amount ? String(product.amount / 100) : '',
     description: product.description || '',
     active: product.active !== false,
+    track_stock: product.track_stock === true,
+    quantity_available:
+      product.quantity_available === null ||
+      product.quantity_available === undefined
+        ? ''
+        : String(product.quantity_available),
+    low_stock_threshold:
+      product.low_stock_threshold === null ||
+      product.low_stock_threshold === undefined
+        ? ''
+        : String(product.low_stock_threshold),
   };
 };
 
@@ -57,11 +84,29 @@ const saveProduct = async () => {
     useAlert(t('KANBAN.PRODUCT_SAVE_ERROR'));
     return;
   }
+  const quantityAvailable =
+    form.value.quantity_available === ''
+      ? null
+      : Number(form.value.quantity_available);
+  const lowStockThreshold =
+    form.value.low_stock_threshold === ''
+      ? null
+      : Number(form.value.low_stock_threshold);
+  if (
+    (quantityAvailable !== null && quantityAvailable < 0) ||
+    (lowStockThreshold !== null && lowStockThreshold < 0)
+  ) {
+    useAlert(t('KANBAN.PRODUCT_STOCK_INVALID'));
+    return;
+  }
   const payload = {
     name: form.value.name.trim(),
     description: form.value.description.trim(),
     amount: Math.round(Number(form.value.amount || 0) * 100),
     active: form.value.active,
+    track_stock: form.value.track_stock,
+    quantity_available: quantityAvailable,
+    low_stock_threshold: lowStockThreshold,
   };
   isSaving.value = true;
   try {
@@ -161,9 +206,29 @@ onMounted(async () => {
                 >
                   {{ t('KANBAN.INACTIVE') }}
                 </span>
+                <span
+                  v-if="product.track_stock && product.out_of_stock"
+                  class="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/50 dark:text-red-200"
+                >
+                  {{ t('KANBAN.PRODUCT_STOCK_OUT') }}
+                </span>
+                <span
+                  v-else-if="product.track_stock && product.low_stock"
+                  class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/50 dark:text-amber-200"
+                >
+                  {{ t('KANBAN.PRODUCT_STOCK_LOW') }}
+                </span>
               </p>
               <p class="text-xs text-slate-500 dark:text-slate-400">
                 {{ formatPrice(product.amount) }}
+                <span v-if="product.track_stock">
+                  ·
+                  {{
+                    t('KANBAN.PRODUCT_STOCK_AVAILABLE', {
+                      count: product.quantity_available ?? 0,
+                    })
+                  }}
+                </span>
                 <span v-if="product.description"> · {{ product.description }}</span>
               </p>
             </div>
@@ -200,7 +265,7 @@ onMounted(async () => {
           :label="t('KANBAN.PRODUCT_NAME')"
           :placeholder="t('KANBAN.PRODUCT_NAME_PLACEHOLDER')"
         />
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
             v-model="form.amount"
             type="number"
@@ -215,6 +280,45 @@ onMounted(async () => {
               {{ t('KANBAN.PRODUCT_ACTIVE') }}
             </label>
             <Switch v-model="form.active" />
+          </div>
+        </div>
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <label
+              class="text-sm font-medium text-slate-700 dark:text-slate-200"
+            >
+              {{ t('KANBAN.PRODUCT_STOCK_TRACK') }}
+            </label>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              {{ t('KANBAN.PRODUCT_STOCK_TRACK_HELP') }}
+            </p>
+          </div>
+          <Switch v-model="form.track_stock" class="shrink-0" />
+        </div>
+        <div
+          v-if="form.track_stock"
+          class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        >
+          <Input
+            v-model="form.quantity_available"
+            type="number"
+            min="0"
+            step="1"
+            :label="t('KANBAN.PRODUCT_STOCK_QUANTITY')"
+            :placeholder="t('KANBAN.PRODUCT_STOCK_QUANTITY_PLACEHOLDER')"
+          />
+          <div>
+            <Input
+              v-model="form.low_stock_threshold"
+              type="number"
+              min="0"
+              step="1"
+              :label="t('KANBAN.PRODUCT_STOCK_LOW_THRESHOLD')"
+              :placeholder="t('KANBAN.PRODUCT_STOCK_LOW_THRESHOLD_PLACEHOLDER')"
+            />
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {{ t('KANBAN.PRODUCT_STOCK_LOW_THRESHOLD_HELP') }}
+            </p>
           </div>
         </div>
         <Input

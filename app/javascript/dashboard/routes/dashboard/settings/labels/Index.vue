@@ -77,6 +77,22 @@ const deleteLabel = async id => {
   }
 };
 
+const pinning = ref({});
+
+const toggleSidebarPin = async label => {
+  pinning.value[label.id] = true;
+  try {
+    await store.dispatch('labels/update', {
+      id: label.id,
+      show_on_sidebar: !label.show_on_sidebar,
+    });
+  } catch (error) {
+    useAlert(t('LABEL_MGMT.EDIT.API.ERROR_MESSAGE'));
+  } finally {
+    pinning.value[label.id] = false;
+  }
+};
+
 const confirmDeletion = () => {
   loading.value[selectedLabel.value.id] = true;
   closeDeletePopup();
@@ -164,6 +180,20 @@ onBeforeMount(() => {
 
               <BaseTableCell align="end">
                 <div class="flex gap-3 justify-end flex-shrink-0">
+                  <Button
+                    v-tooltip.top="
+                      label.show_on_sidebar
+                        ? $t('LABEL_MGMT.FORM.UNPIN_FROM_SIDEBAR')
+                        : $t('LABEL_MGMT.FORM.PIN_TO_SIDEBAR')
+                    "
+                    icon="i-lucide-pin"
+                    slate
+                    sm
+                    :class="{ 'text-n-brand': label.show_on_sidebar }"
+                    :aria-pressed="!!label.show_on_sidebar"
+                    :is-loading="pinning[label.id]"
+                    @click="toggleSidebarPin(label)"
+                  />
                   <Button
                     v-tooltip.top="$t('LABEL_MGMT.FORM.EDIT')"
                     icon="i-woot-edit-pen"

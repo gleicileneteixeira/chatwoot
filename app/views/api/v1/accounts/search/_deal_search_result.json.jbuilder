@@ -1,0 +1,13 @@
+json.id deal.id
+json.name deal.name
+json.status deal.status
+json.amount_in_cents deal.amount_in_cents
+json.pipeline_id deal.pipeline_id
+json.pipeline_name deal.pipeline&.name
+json.stage_id deal.stage_id
+json.stage_name deal.stage&.name
+json.assignee_id deal.assignee_id
+json.assignee_name deal.assignee&.available_name
+json.contact_id deal.contact_id
+json.contact_name deal.contact&.name
+json.updated_at deal.updated_at.to_i

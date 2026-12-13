@@ -142,6 +142,17 @@ const onListChange = (stageId, event) => {
   if (!change) return;
   const movedDealId = change.element?.id;
   if (!movedDealId) return;
+  if (event.added) {
+    // Regra da fila: card que muda de coluna cai no FIM da fila da coluna
+    // nova, sem passar na frente de quem já esperava. Só arrastar dentro
+    // da mesma coluna (moved) muda a posição de propósito.
+    const list = localDeals.value[stageId] || [];
+    const index = list.findIndex(deal => deal.id === movedDealId);
+    if (index > -1 && index < list.length - 1) {
+      const [deal] = list.splice(index, 1);
+      list.push(deal);
+    }
+  }
   emit('move-deal', {
     id: movedDealId,
     stageId,

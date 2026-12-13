@@ -70,7 +70,7 @@ describe('#actions', () => {
         ],
       ]);
 
-      expect(dispatch).toHaveBeenCalledWith('contactSearch', { q: 'test' });
+      expect(dispatch).toHaveBeenCalledWith('advancedSearch', { q: 'test' });
       expect(dispatch).toHaveBeenCalledWith('conversationSearch', {
         q: 'test',
       });
@@ -82,7 +82,7 @@ describe('#actions', () => {
       const payload = { q: 'test', since: 1700000000, until: 1732000000 };
       await actions.fullSearch({ commit, dispatch }, payload);
 
-      expect(dispatch).toHaveBeenCalledWith('contactSearch', payload);
+      expect(dispatch).toHaveBeenCalledWith('advancedSearch', payload);
       expect(dispatch).toHaveBeenCalledWith('conversationSearch', payload);
       expect(dispatch).toHaveBeenCalledWith('messageSearch', payload);
       expect(dispatch).toHaveBeenCalledWith('articleSearch', payload);
@@ -109,6 +109,59 @@ describe('#actions', () => {
       expect(commit.mock.calls).toEqual([
         [types.CONTACT_SEARCH_SET_UI_FLAG, { isFetching: true }],
         [types.CONTACT_SEARCH_SET_UI_FLAG, { isFetching: false }],
+      ]);
+    });
+  });
+
+  describe('#advancedSearch', () => {
+    it('should handle successful advanced search', async () => {
+      axios.get.mockResolvedValue({
+        data: {
+          payload: { contacts: [{ id: 1 }], deals: [{ id: 2 }], tasks: [] },
+          meta: { deals: { total_count: 1, page: 1, per_page: 15 } },
+        },
+      });
+
+      await actions.advancedSearch(
+        { commit },
+        { q: 'maria', deal_status: 'open' }
+      );
+      expect(axios.get).toHaveBeenCalledWith(
+        expect.stringContaining('/search/advanced'),
+        { params: { q: 'maria', deal_status: 'open', page: 1 } }
+      );
+      expect(commit.mock.calls).toContainEqual([
+        types.ADVANCED_SEARCH_SET,
+        {
+          payload: { contacts: [{ id: 1 }], deals: [{ id: 2 }], tasks: [] },
+          meta: { deals: { total_count: 1, page: 1, per_page: 15 } },
+          appendType: null,
+        },
+      ]);
+    });
+
+    it('should flag error visibly on failed advanced search', async () => {
+      axios.get.mockRejectedValue({});
+
+      await actions.advancedSearch({ commit }, { q: 'maria' });
+      expect(commit.mock.calls).toContainEqual([
+        types.ADVANCED_SEARCH_SET_UI_FLAG,
+        { hasError: true },
+      ]);
+    });
+
+    it('should append only the requested type on load more', async () => {
+      axios.get.mockResolvedValue({
+        data: { payload: { deals: [{ id: 3 }] }, meta: {} },
+      });
+
+      await actions.advancedSearch(
+        { commit },
+        { q: 'maria', page: 2, type: 'deals' }
+      );
+      expect(commit.mock.calls).toContainEqual([
+        types.ADVANCED_SEARCH_SET,
+        { payload: { deals: [{ id: 3 }] }, meta: {}, appendType: 'deals' },
       ]);
     });
   });

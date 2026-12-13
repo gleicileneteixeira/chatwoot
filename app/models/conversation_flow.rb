@@ -23,10 +23,14 @@ class ConversationFlow < ApplicationRecord
   has_many :steps, -> { order(:position) }, class_name: 'ConversationFlowStep', dependent: :destroy
   has_many :runs, dependent: :destroy
 
-  # Parte 1: gatilho de conversa (criação / primeira mensagem) e
-  # gatilho de webhook (requisição externa com o token do fluxo).
-  # O gatilho de kanban chega na parte 2.
-  TRIGGER_TYPES = %w[conversation_created webhook].freeze
+  # Automação robusta (136): conversa, mensagens, kanban e webhook
+  # de entrada (o banco avisando o sistema) no mesmo construtor.
+  TRIGGER_TYPES = %w[
+    conversation_created message_received message_sent
+    conversation_status_changed label_added
+    deal_created deal_moved_to_stage deal_won deal_lost
+    webhook
+  ].freeze
 
   validates :name, presence: true, uniqueness: { scope: :account_id }
   validates :trigger_type, inclusion: { in: TRIGGER_TYPES }
@@ -45,9 +49,31 @@ class ConversationFlow < ApplicationRecord
 
   def applies_to?(conversation)
     return false unless active?
-    return true if inbox_id.blank?
+    return true if inbox_id.blank? || conversation.blank?
 
     conversation.inbox_id == inbox_id
+  end
+
+  # Condições do gatilho (trigger_config): palavra-chave, só conversa
+  # sem atribuição, etapa/funil, etiqueta, status. Vazio = sempre.
+  def trigger_matches?(message: nil, conversation: nil, deal: nil, label: nil, status: nil)
+    config = trigger_config || {}
+    return false if config['only_unassigned'] && conversation&.assignee_id.present?
+    return false if config['stage_id'].present? && deal&.stage_id.to_i != config['stage_id'].to_i
+    return false if config['pipeline_id'].present? && deal&.pipeline_id.to_i != config['pipeline_id'].to_i
+    return false if config['label'].present? && label.to_s.downcase != config['label'].to_s.downcase
+    return false if config['status'].present? && status.to_s != config['status'].to_s
+    return true if message.blank?
+
+    keywords = Array(config['keywords']).map { |k| k.to_s.strip.downcase }.reject(&:blank?)
+    return true if keywords.empty?
+
+    content = message.content.to_s.downcase
+    case config['keyword_operator'].to_s
+    when 'equals' then keywords.include?(content.strip)
+    when 'starts_with' then keywords.any? { |k| content.strip.start_with?(k) }
+    else keywords.any? { |k| content.include?(k) }
+    end
   end
 
   private

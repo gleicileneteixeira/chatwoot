@@ -120,10 +120,19 @@ const toggleShortcutModalFn = show => {
 
 useSidebarKeyboardShortcuts(toggleShortcutModalFn);
 
-const expandedItem = ref(null);
+// Multiple groups can stay open at once, and Conversations starts open so
+// inboxes and labels are visible and clickable without extra clicks.
+// Opening another group (Kanban, Settings, ...) must not hide them.
+const expandedItems = ref(['Conversation']);
 
-const setExpandedItem = name => {
-  expandedItem.value = expandedItem.value === name ? null : name;
+const setExpandedItem = (name, expandOnly = false) => {
+  if (expandedItems.value.includes(name)) {
+    if (!expandOnly) {
+      expandedItems.value = expandedItems.value.filter(item => item !== name);
+    }
+  } else {
+    expandedItems.value = [...expandedItems.value, name];
+  }
 };
 
 const {
@@ -162,7 +171,7 @@ const startX = ref(0);
 const startWidth = ref(0);
 
 provideSidebarContext({
-  expandedItem,
+  expandedItems,
   setExpandedItem,
   isCollapsed: isEffectivelyCollapsed,
   sidebarWidth,
@@ -218,6 +227,7 @@ useEventListener(document, 'touchmove', onResizeMove, { passive: true });
 useEventListener(document, 'touchend', onResizeEnd);
 
 const labels = useMapGetter('labels/getLabelsOnSidebar');
+const allLabels = useMapGetter('labels/getLabels');
 const allUnreadCount = useMapGetter(
   'conversationUnreadCounts/getAllUnreadCount'
 );
@@ -327,13 +337,19 @@ const sortedInboxes = computed(() =>
   })
 );
 
-const sortedLabels = computed(() =>
-  sortSidebarItems(labels.value, {
+const sortedLabels = computed(() => {
+  const sorted = sortSidebarItems(allLabels.value, {
     sortBy: getSortForSection(SIDEBAR_SORT_SECTIONS.LABELS),
     labelKey: label => label.title,
     unreadCountKey: label => getLabelUnreadCount.value(label.id),
-  })
-);
+  });
+  // Pinned labels first in the list; with the section closed, no label
+  // shows in the sidebar, pinned or not.
+  return [
+    ...sorted.filter(label => label.show_on_sidebar),
+    ...sorted.filter(label => !label.show_on_sidebar),
+  ];
+});
 
 const closeMobileSidebar = () => {
   if (!props.isMobileSidebarOpen) return;
@@ -466,50 +482,65 @@ const menuItems = computed(() => {
             to: accountScopedRoute('team_conversations', { teamId: team.id }),
           })),
         },
+      ],
+    },
+    {
+      name: 'Inboxes',
+      label: t('SIDEBAR.INBOXES'),
+      icon: 'i-lucide-mailbox',
+      ...buildSortConfig(SIDEBAR_SORT_SECTIONS.CHANNELS),
+      // Own sidebar item: collapsed, hover/tap on its icon opens a
+      // flyout with the inboxes and counts; expanded, only the title
+      // with a chevron stays until clicked. Choice is remembered.
+      defaultCollapsed: true,
+      expandOnly: true,
+      persistKey: 'Conversation:Channels',
+      children: sortedInboxes.value.map(inbox => ({
+        name: `${inbox.name}-${inbox.id}`,
+        label: inbox.name,
+        badgeCount: getInboxUnreadCount.value(inbox.id),
+        icon: h(ChannelIcon, { inbox, class: 'size-[16px]' }),
+        to: accountScopedRoute('inbox_dashboard', { inbox_id: inbox.id }),
+        component: leafProps =>
+          h(ChannelLeaf, {
+            label: leafProps.label,
+            active: leafProps.active,
+            inbox,
+            badgeCount: leafProps.badgeCount,
+          }),
+      })),
+    },
+    {
+      name: 'Labels',
+      label: t('SIDEBAR.LABELS'),
+      icon: 'i-lucide-tag',
+      ...buildSortConfig(SIDEBAR_SORT_SECTIONS.LABELS),
+      // Same behaviour as inboxes; expanding shows create/edit on
+      // top, a divider, then the existing labels, pinned first.
+      defaultCollapsed: true,
+      expandOnly: true,
+      persistKey: 'Conversation:Labels',
+      children: [
         {
-          name: 'Channels',
-          label: t('SIDEBAR.CHANNELS'),
-          icon: 'i-lucide-mailbox',
-          activeOn: ['conversation_through_inbox'],
-          ...buildSortConfig(SIDEBAR_SORT_SECTIONS.CHANNELS),
-          collapsible: true,
-          showTreeLine: true,
-          children: sortedInboxes.value.map(inbox => ({
-            name: `${inbox.name}-${inbox.id}`,
-            label: inbox.name,
-            badgeCount: getInboxUnreadCount.value(inbox.id),
-            icon: h(ChannelIcon, { inbox, class: 'size-[16px]' }),
-            to: accountScopedRoute('inbox_dashboard', { inbox_id: inbox.id }),
-            component: leafProps =>
-              h(ChannelLeaf, {
-                label: leafProps.label,
-                active: leafProps.active,
-                inbox,
-                badgeCount: leafProps.badgeCount,
-              }),
-          })),
+          name: 'Manage labels',
+          label: t('SIDEBAR.MANAGE_LABELS'),
+          icon: 'i-lucide-pencil-line',
+          to: accountScopedRoute('labels_list'),
+          activeOn: ['labels_list'],
+          dividerAfter: true,
         },
-        {
-          name: 'Labels',
-          label: t('SIDEBAR.LABELS'),
-          icon: 'i-lucide-tag',
-          activeOn: ['conversations_through_label'],
-          ...buildSortConfig(SIDEBAR_SORT_SECTIONS.LABELS),
-          collapsible: true,
-          showTreeLine: true,
-          children: sortedLabels.value.map(label => ({
-            name: `${label.title}-${label.id}`,
+        ...sortedLabels.value.map(label => ({
+          name: `${label.title}-${label.id}`,
+          label: label.title,
+          badgeCount: getLabelUnreadCount.value(label.id),
+          icon: h('span', {
+            class: `size-[8px] rounded-sm`,
+            style: { backgroundColor: label.color },
+          }),
+          to: accountScopedRoute('label_conversations', {
             label: label.title,
-            badgeCount: getLabelUnreadCount.value(label.id),
-            icon: h('span', {
-              class: `size-[8px] rounded-sm`,
-              style: { backgroundColor: label.color },
-            }),
-            to: accountScopedRoute('label_conversations', {
-              label: label.title,
-            }),
-          })),
-        },
+          }),
+        })),
       ],
     },
     {

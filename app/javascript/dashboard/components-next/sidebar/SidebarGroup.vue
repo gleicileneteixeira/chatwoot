@@ -1,7 +1,11 @@
 <script setup>
 import { computed, onMounted, onUnmounted, watch, nextTick, ref } from 'vue';
+import { useEventListener } from '@vueuse/core';
 import { useSidebarContext, usePopoverState } from './provider';
 import { useRoute, useRouter } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
+import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
+import { LocalStorage } from 'shared/helpers/localStorage';
 import Policy from 'dashboard/components/policy.vue';
 import Icon from 'next/icon/Icon.vue';
 import SidebarGroupHeader from './SidebarGroupHeader.vue';
@@ -18,10 +22,18 @@ const props = defineProps({
   activeOn: { type: Array, default: () => [] },
   children: { type: Array, default: undefined },
   getterKeys: { type: Object, default: () => ({}) },
+  sortOptions: { type: Array, default: () => [] },
+  activeSort: { type: String, default: '' },
+  onSortChange: { type: Function, default: null },
+  // Inboxes/Labels: title only until clicked, no navigation on toggle,
+  // and the open/closed choice is remembered in the browser.
+  defaultCollapsed: { type: Boolean, default: false },
+  expandOnly: { type: Boolean, default: false },
+  persistKey: { type: String, default: '' },
 });
 
 const {
-  expandedItem,
+  expandedItems,
   setExpandedItem,
   resolvePath,
   resolvePermissions,
@@ -45,7 +57,43 @@ const navigableChildren = computed(() => {
 
 const route = useRoute();
 const router = useRouter();
-const isExpanded = computed(() => expandedItem.value === props.name);
+const accountId = useMapGetter('getCurrentAccountId');
+
+const minimizedSectionsKey = LOCAL_STORAGE_KEYS.SIDEBAR_MINIMIZED_SECTIONS;
+const getMinimizedSections = () => {
+  const minimizedSections = LocalStorage.get(minimizedSectionsKey);
+  return minimizedSections &&
+    typeof minimizedSections === 'object' &&
+    !Array.isArray(minimizedSections)
+    ? minimizedSections
+    : {};
+};
+const minimizedSections = ref(getMinimizedSections());
+const storageKey = computed(() =>
+  accountId.value ? `${accountId.value}:${props.persistKey}` : props.persistKey
+);
+
+const isExpanded = computed(() => {
+  if (!props.persistKey) return expandedItems.value.includes(props.name);
+  const stored = minimizedSections.value[storageKey.value];
+  // Absent entry means the section default; explicit true/false is her choice.
+  return stored === undefined ? !props.defaultCollapsed : !stored;
+});
+
+const setPersistedExpanded = expanded => {
+  LocalStorage.updateJsonStore(
+    minimizedSectionsKey,
+    storageKey.value,
+    !expanded
+  );
+  minimizedSections.value = getMinimizedSections();
+};
+
+useEventListener(window, 'storage', event => {
+  if (event.key === minimizedSectionsKey) {
+    minimizedSections.value = getMinimizedSections();
+  }
+});
 const isExpandable = computed(() => props.children);
 const hasChildren = computed(
   () => Array.isArray(props.children) && props.children.length > 0
@@ -198,13 +246,30 @@ const hasActiveChild = computed(() => {
 });
 
 const handleCollapsedClick = () => {
-  if (hasChildren.value && hasAccessibleChildren.value) {
-    const firstItem = accessibleItems.value[0];
-    router.push(firstItem.to);
+  if (!hasChildren.value || !hasAccessibleChildren.value) return;
+  // Inboxes/Labels: tap (no hover on touch) opens the same flyout the
+  // hover shows, instead of jumping into the first item.
+  if (props.expandOnly) {
+    cancelClose();
+    openPopover();
+    return;
   }
+  const firstItem = accessibleItems.value[0];
+  router.push(firstItem.to);
+};
+
+const expandGroup = () => {
+  if (props.persistKey) setPersistedExpanded(true);
+  else setExpandedItem(props.name, true);
 };
 
 const toggleTrigger = () => {
+  if (props.expandOnly) {
+    // Clicking the title/chevron only opens or closes the list.
+    if (props.persistKey) setPersistedExpanded(!isExpanded.value);
+    else setExpandedItem(props.name);
+    return;
+  }
   if (
     hasAccessibleChildren.value &&
     !isExpanded.value &&
@@ -220,7 +285,7 @@ const toggleTrigger = () => {
 onMounted(async () => {
   await nextTick();
   if (hasActiveChild.value) {
-    setExpandedItem(props.name);
+    expandGroup();
   }
   window.addEventListener('blur', handleWindowBlur);
   document.addEventListener('mouseleave', handleWindowBlur);
@@ -235,7 +300,7 @@ watch(
   hasActiveChild,
   hasNewActiveChild => {
     if (hasNewActiveChild && !isExpanded.value) {
-      setExpandedItem(props.name);
+      expandGroup();
     }
   },
   { once: true }
@@ -279,7 +344,10 @@ watch(
           :children="children"
           :active-child="activeChild"
           :trigger-rect="triggerRect"
+          :sort-options="sortOptions"
+          :active-sort="activeSort"
           @close="closePopover"
+          @sort="sortBy => onSortChange?.(sortBy)"
           @mouseenter="handlePopoverMouseEnter"
           @mouseleave="handlePopoverMouseLeave"
           @sort-toggle="handleSortToggle"
@@ -288,24 +356,36 @@ watch(
     </template>
     <!-- Expanded State -->
     <template v-else>
-      <SidebarGroupHeader
-        :icon
-        :name
-        :label
-        :to
-        :getter-keys="getterKeys"
-        :is-active="isActive"
-        :has-active-child="hasActiveChild"
-        :expandable="hasChildren"
-        :is-expanded="isExpanded"
-        @toggle="toggleTrigger"
-      />
+      <div class="group/sidebar-section min-w-0">
+        <SidebarGroupHeader
+          :icon
+          :name
+          :label
+          :to
+          :getter-keys="getterKeys"
+          :is-active="isActive"
+          :has-active-child="hasActiveChild"
+          :expandable="hasChildren"
+          :is-expanded="isExpanded"
+          :sort-options="sortOptions"
+          :active-sort="activeSort"
+          @toggle="toggleTrigger"
+          @update-sort="sortBy => onSortChange?.(sortBy)"
+        />
+      </div>
       <ul
         v-if="hasChildren"
-        v-show="isExpanded || hasActiveChild"
+        v-show="expandOnly ? isExpanded : isExpanded || hasActiveChild"
         class="grid m-0 list-none min-w-0"
+        :class="{
+          'max-h-60 overflow-y-auto no-scrollbar':
+            expandOnly && visibleChildren.length > 7,
+        }"
       >
-        <template v-for="child in visibleChildren" :key="child.name">
+        <template
+          v-for="(child, index) in visibleChildren"
+          :key="child.name"
+        >
           <SidebarSubGroup
             v-if="child.children"
             :name="`${name}:${child.name}`"
@@ -313,6 +393,7 @@ watch(
             :icon="child.icon"
             :children="child.children"
             :collapsible="child.collapsible"
+            :default-collapsed="child.defaultCollapsed"
             :show-tree-line="child.showTreeLine"
             :end-tree-line="child.showTreeLine && isLastVisibleChild(child)"
             :is-expanded="isExpanded"
@@ -321,12 +402,23 @@ watch(
             :active-sort="child.activeSort"
             @update-sort="child.onSortChange"
           />
-          <SidebarGroupLeaf
-            v-else-if="isAllowed(child.to)"
-            v-show="isExpanded || activeChild?.name === child.name"
-            v-bind="child"
-            :active="activeChild?.name === child.name"
-          />
+          <template v-else-if="isAllowed(child.to)">
+            <SidebarGroupLeaf
+              v-show="
+                expandOnly
+                  ? isExpanded
+                  : isExpanded || activeChild?.name === child.name
+              "
+              v-bind="child"
+              :active="activeChild?.name === child.name"
+            />
+            <li
+              v-if="child.dividerAfter && index < visibleChildren.length - 1"
+              v-show="isExpanded"
+              aria-hidden="true"
+              class="mx-3 my-1 border-t border-n-weak"
+            />
+          </template>
         </template>
       </ul>
       <ul v-else-if="isExpandable && isExpanded">

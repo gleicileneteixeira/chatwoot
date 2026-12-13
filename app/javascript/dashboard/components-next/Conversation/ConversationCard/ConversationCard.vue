@@ -9,6 +9,7 @@ import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import CardMessagePreview from './CardMessagePreview.vue';
 import CardMessagePreviewWithMeta from './CardMessagePreviewWithMeta.vue';
 import CardPriorityIcon from './CardPriorityIcon.vue';
+import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
 
 const props = defineProps({
   conversation: {
@@ -94,7 +95,13 @@ const onCardClick = e => {
     <div class="flex flex-col w-full gap-1 min-w-0">
       <div class="flex items-center justify-between h-6 gap-2">
         <h4 class="text-base font-medium truncate text-n-slate-12">
-          {{ currentContactName }}
+          <ContactHovercard
+            :contact-id="contact.id"
+            :contact-name="currentContactName"
+            :conversation-display-id="conversation.id"
+          >
+            <span class="truncate">{{ currentContactName }}</span>
+          </ContactHovercard>
         </h4>
         <div class="flex items-center gap-2">
           <CardPriorityIcon :priority="conversation.priority || null" />

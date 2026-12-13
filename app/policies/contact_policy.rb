@@ -39,6 +39,12 @@ class ContactPolicy < ApplicationPolicy
     true
   end
 
+  # Cartãozinho ao passar o mouse no nome do contato: mesma leitura do
+  # show, só um resumo leve (negócios abertos e tarefas pendentes).
+  def hovercard?
+    true
+  end
+
   def create?
     true
   end

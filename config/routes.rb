@@ -53,6 +53,7 @@ Rails.application.routes.draw do
 
         scope module: :accounts do
           namespace :actions do
+            get 'contact_merge/preview', to: 'contact_merges#preview'
             resource :contact_merge, only: [:create]
           end
           resource :bulk_actions, only: [:create]
@@ -139,6 +140,11 @@ Rails.application.routes.draw do
           end
           resources :campaigns, only: [:index, :create, :show, :update, :destroy] do
             post :duplicate, on: :member
+            post :pause, on: :member
+            post :resume, on: :member
+            post :cancel, on: :member
+            get :logs, on: :member
+            post :import_preview, on: :collection
           end
           resources :dashboard_apps, only: [:index, :show, :create, :update, :destroy]
           resources :pipelines, only: [:index, :show, :create, :update, :destroy] do
@@ -150,13 +156,23 @@ Rails.application.routes.draw do
           end
           # Construtor de fluxos (Typebot dentro do Chatwoot), parte 1:
           # construtor + blocos básicos + gatilho na conversa.
-          resources :conversation_flows, only: [:index, :show, :create, :update, :destroy]
+          resources :conversation_flows, only: [:index, :show, :create, :update, :destroy] do
+            member do
+              get :runs
+            end
+          end
           resources :stages, only: [:index, :show, :create, :update, :destroy] do
             member do
               post :bulk_message
             end
           end
           resources :deal_custom_field_definitions, only: [:index, :show, :create, :update, :destroy]
+          resources :deal_lost_reasons, only: [:index, :show, :create, :update, :destroy]
+          resources :lead_columns, only: [:index, :show, :create, :update, :destroy] do
+            collection do
+              post :reorder
+            end
+          end
           resources :schedules, only: [:index]
           resources :ai_hub_credentials, only: [:index, :show, :create, :update, :destroy] do
             member do
@@ -178,6 +194,7 @@ Rails.application.routes.draw do
               post :mark_as_lost
             end
             scope module: :deals do
+              resource :timeline, only: [:show]
               resources :events, only: [:index, :show, :create, :update, :destroy]
               resources :notes, only: [:index, :show, :create, :update, :destroy]
               resources :deal_products, only: [:index, :create, :destroy]
@@ -244,6 +261,7 @@ Rails.application.routes.draw do
               post :unmute
               post :transcript
               post :toggle_status
+              post :lead_column
               post :toggle_priority
               post :toggle_typing_status
               post :update_last_seen
@@ -265,6 +283,7 @@ Rails.application.routes.draw do
               get :messages
               get :contacts
               get :articles
+              get :advanced
             end
           end
 
@@ -295,6 +314,7 @@ Rails.application.routes.draw do
               post :export
             end
             member do
+              get :hovercard
               get :contactable_inboxes
               post :destroy_custom_attributes
               delete :avatar
@@ -632,6 +652,7 @@ Rails.application.routes.draw do
             collection do
               get :conversation_metrics
               get :grouped_conversation_metrics
+              get :metrics_dashboard
             end
           end
         end

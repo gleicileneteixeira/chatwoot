@@ -19,7 +19,10 @@ class Api::V1::Accounts::SchedulesController < Api::V1::Accounts::BaseController
                          .includes(deal: [:stage, :pipeline, :conversation], contact: {})
     # Permissões do atendente: tarefa de negócio segue "só os meus".
     if Current.account_user&.deal_visibility == 'mine'
-      tasks = tasks.joins(:deal).where(deals: { assignee_id: Current.user.id })
+      tasks = tasks.joins(:deal)
+                   .left_joins(deal: :deal_participants)
+                   .where('deals.assignee_id = :uid OR deal_participants.user_id = :uid', uid: Current.user.id)
+                   .distinct
     end
     tasks = filter_deal_tasks_by_status(tasks)
     tasks = filter_deal_tasks_by_query(tasks) if params[:q].present?

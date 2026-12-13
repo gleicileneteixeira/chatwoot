@@ -7,7 +7,7 @@ const handleSearch = query => {
 };
 
 const handleUpdate = value => {
-  console.log('Primary contact updated:', value);
+  console.log('Duplicate contact updated:', value);
 };
 </script>
 
@@ -19,24 +19,24 @@ const handleUpdate = value => {
     <Variant title="Default">
       <div class="p-6 border rounded-lg border-n-strong">
         <ContactMergeForm
-          :selected-contact="contactData"
-          :primary-contact-list="primaryContactList"
-          :primary-contact-id="null"
+          :primary-contact="contactData"
+          :duplicate-contact-list="primaryContactList"
+          :duplicate-contact-id="null"
           :is-searching="false"
-          @update:primary-contact-id="handleUpdate"
+          @update:duplicate-contact-id="handleUpdate"
           @search="handleSearch"
         />
       </div>
     </Variant>
 
-    <Variant title="With Selected Primary Contact">
+    <Variant title="With Selected Duplicate Contact">
       <div class="p-6 border rounded-lg border-n-strong">
         <ContactMergeForm
-          :selected-contact="contactData"
-          :primary-contact-list="primaryContactList"
-          :primary-contact-id="1"
+          :primary-contact="contactData"
+          :duplicate-contact-list="primaryContactList"
+          :duplicate-contact-id="1"
           :is-searching="false"
-          @update:primary-contact-id="handleUpdate"
+          @update:duplicate-contact-id="handleUpdate"
           @search="handleSearch"
         />
       </div>
@@ -45,26 +45,26 @@ const handleUpdate = value => {
     <Variant title="Error State">
       <div class="p-6 border rounded-lg border-n-strong">
         <ContactMergeForm
-          :selected-contact="contactData"
-          :primary-contact-list="primaryContactList"
-          :primary-contact-id="null"
+          :primary-contact="contactData"
+          :duplicate-contact-list="primaryContactList"
+          :duplicate-contact-id="null"
           :is-searching="false"
           has-error
-          error-message="Please select a primary contact"
-          @update:primary-contact-id="handleUpdate"
+          error-message="Please select the duplicate contact"
+          @update:duplicate-contact-id="handleUpdate"
           @search="handleSearch"
         />
       </div>
     </Variant>
 
-    <Variant title="Empty Primary Contact List">
+    <Variant title="Empty Duplicate Contact List">
       <div class="p-6 border rounded-lg border-n-strong">
         <ContactMergeForm
-          :selected-contact="contactData"
+          :primary-contact="contactData"
           :primary-contact-list="[]"
-          :primary-contact-id="null"
+          :duplicate-contact-id="null"
           :is-searching="false"
-          @update:primary-contact-id="handleUpdate"
+          @update:duplicate-contact-id="handleUpdate"
           @search="handleSearch"
         />
       </div>

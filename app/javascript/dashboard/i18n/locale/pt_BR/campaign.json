@@ -89,7 +89,9 @@
       "CARD": {
         "STATUS": {
           "COMPLETED": "Concluído",
-          "SCHEDULED": "Agendada"
+          "SCHEDULED": "Agendada",
+          "PAUSED": "Pausada",
+          "CANCELLED": "Cancelada"
         },
         "CAMPAIGN_DETAILS": {
           "SENT_FROM": "Enviado de",
@@ -229,12 +231,12 @@
             "PLACEHOLDER": "Um contato por linha: phone_number;name;identifier;email;value;due_at;scheduled_at;wait_for_seconds",
             "ERROR": "Selecione etiquetas ou informe a lista de Público"
           },
-      "MEDIA": {
-        "LABEL": "Midia (imagem ou video)",
-        "BUTTON": "Anexar midia",
-        "ERROR": "Apenas arquivos de imagem ou video sao suportados",
-        "UPLOAD_ERROR": "Nao foi possivel enviar a midia"
-      },
+          "MEDIA": {
+            "LABEL": "Midia (imagem ou video)",
+            "BUTTON": "Anexar midia",
+            "ERROR": "Apenas arquivos de imagem ou video sao suportados",
+            "UPLOAD_ERROR": "Nao foi possivel enviar a midia"
+          },
           "SCHEDULED_AT": {
             "LABEL": "Horário agendado",
             "PLACEHOLDER": "Por favor insira a hora",
@@ -247,6 +249,43 @@
           "API": {
             "SUCCESS_MESSAGE": "Campanha do WhatsApp criada com sucesso",
             "ERROR_MESSAGE": "Houve um erro. Por favor, tente novamente."
+          },
+          "SPREADSHEET": {
+            "LABEL": "Planilha de leads (CSV)",
+            "HELP": "Colunas nome e telefone; cada coluna extra vira variável na mensagem, ex.: #valor. Contato que já existe é reaproveitado pelo telefone, sem duplicar.",
+            "BUTTON": "Subir planilha",
+            "TEMPLATE": "Baixar modelo",
+            "CLEAR": "Limpar planilha",
+            "IMPORTING": "Lendo a planilha...",
+            "SUMMARY": "{VALID} válidos de {TOTAL} linhas · {EXISTING} já são contatos · {NEW} novos · {ERRORS} com erro · {DUPLICATES} duplicados",
+            "VARIABLES": "Variáveis da planilha: {VARIABLES}",
+            "LINE_ERROR": "Linha {LINE}: {REASON}",
+            "ERRORS": {
+              "invalid_phone": "telefone inválido",
+              "duplicate_phone": "telefone duplicado na planilha",
+              "missing_phone_column": "faltou a coluna telefone",
+              "too_many_rows": "planilha acima de 5.000 linhas",
+              "malformed_csv": "arquivo CSV inválido",
+              "missing_file": "nenhum arquivo enviado",
+              "file_too_large": "arquivo acima de 5 MB",
+              "generic": "não foi possível ler a planilha"
+            }
+          },
+          "SEND_WINDOW": {
+            "LABEL": "Só enviar em dias e horários permitidos",
+            "HELP": "Fora da janela a campanha pausa e retoma sozinha quando abrir, no fuso da caixa de entrada.",
+            "START": "Das",
+            "END": "Até",
+            "DAYS": [
+              "Dom",
+              "Seg",
+              "Ter",
+              "Qua",
+              "Qui",
+              "Sex",
+              "Sáb"
+            ],
+            "ERROR": "Escolha pelo menos um dia e um horário final depois do inicial."
           }
         },
         "DUPLICATE": {
@@ -263,6 +302,30 @@
         "SUCCESS_MESSAGE": "Campanha excluída com sucesso",
         "ERROR_MESSAGE": "Houve um erro. Por favor, tente novamente."
       }
+    },
+    "LOGS": {
+      "TITLE": "Registro por lead",
+      "BUTTON": "Ver registro",
+      "PAUSE": "Pausar",
+      "RESUME": "Retomar",
+      "CANCEL": "Cancelar envio",
+      "LOADING": "Carregando registro...",
+      "EMPTY": "Nenhum lead registrado nesta campanha.",
+      "COUNTS": "{SENT} enviados · {PENDING} aguardando · {FAILED} falharam · {SKIPPED} pulados",
+      "STATUS": {
+        "pending": "Aguardando",
+        "sent": "Enviado",
+        "failed": "Falhou",
+        "skipped": "Pulado"
+      },
+      "REASONS": {
+        "invalid_phone": "telefone inválido",
+        "duplicate_phone": "telefone duplicado",
+        "cancelled": "campanha cancelada"
+      },
+      "ALL": "Todos",
+      "LOAD_MORE": "Carregar mais",
+      "ACTION_ERROR": "Não foi possível concluir a ação. Tente de novo."
     }
   }
 }

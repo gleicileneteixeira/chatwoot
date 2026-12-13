@@ -13,6 +13,17 @@ class Api::V2::Accounts::LiveReportsController < Api::V1::Accounts::BaseControll
     }
   end
 
+  def metrics_dashboard
+    since = parse_time(params[:since]) || Time.current.beginning_of_month
+    until_time = parse_time(params[:until]) || Time.current
+    user_id = dashboard_user_id
+    return if performed?
+
+    render json: Reports::MetricsDashboard.new(
+      account: Current.account, since: since, until_time: until_time, user_id: user_id
+    ).perform
+  end
+
   def grouped_conversation_metrics
     count_by_group = @conversations.open.group(@group_scope).count
     unattended_by_group = @conversations.open.unattended.group(@group_scope).count
@@ -32,6 +43,20 @@ class Api::V2::Accounts::LiveReportsController < Api::V1::Accounts::BaseControll
   end
 
   private
+
+  def parse_time(value)
+    Time.zone.parse(value.to_s) if value.present?
+  rescue ArgumentError
+    nil
+  end
+
+  def dashboard_user_id
+    return nil if params[:user_id].blank?
+    return params[:user_id] if Current.account.users.exists?(id: params[:user_id])
+
+    render json: { error: 'invalid user_id' }, status: :unprocessable_entity
+    nil
+  end
 
   def check_authorization
     authorize :report, :view?

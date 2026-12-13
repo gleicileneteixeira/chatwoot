@@ -327,10 +327,14 @@ export const actions = {
     }
   },
 
-  getProducts: async function getProducts({ commit, state: _state }) {
+  getProducts: async function getProducts(
+    { commit, state: _state },
+    { force = false } = {}
+  ) {
     // Já carregado nesta sessão: as mutações mantêm a lista atualizada,
-    // buscar de novo a cada tela/modal é pedido à toa no servidor.
-    if (_state.products.length > 0) return _state.products;
+    // buscar de novo a cada tela/modal é pedido à toa no servidor. A exceção
+    // é vincular/desvincular produto, que muda o estoque no servidor.
+    if (!force && _state.products.length > 0) return _state.products;
     try {
       const response = await ProductsAPI.get();
       commit(types.SET_KANBAN_PRODUCTS, response.data || []);
@@ -372,12 +376,15 @@ export const actions = {
   // Vincula um produto ao negócio; o servidor devolve o negócio atualizado
   // (com os produtos e o valor já sincronizado quando o modo é soma).
   addDealProduct: async function addDealProduct(
-    { commit },
+    { commit, dispatch },
     { dealId, ...dealProductObj }
   ) {
     try {
       const response = await DealProductsAPI.create(dealId, dealProductObj);
       commit(types.EDIT_KANBAN_DEAL, response.data);
+      // O vínculo baixou o estoque no servidor; recarrega o catálogo para o
+      // selo/quantidade não ficarem velhos na tela.
+      dispatch('getProducts', { force: true }).catch(() => {});
       return response.data;
     } catch (error) {
       throw new Error(error?.response?.data?.message);
@@ -385,12 +392,14 @@ export const actions = {
   },
 
   removeDealProduct: async function removeDealProduct(
-    { commit },
+    { commit, dispatch },
     { dealId, id }
   ) {
     try {
       const response = await DealProductsAPI.delete(dealId, id);
       commit(types.EDIT_KANBAN_DEAL, response.data);
+      // Desvincular devolveu o estoque no servidor; idem recarregar.
+      dispatch('getProducts', { force: true }).catch(() => {});
       return response.data;
     } catch (error) {
       throw new Error(error?.response?.data?.message);

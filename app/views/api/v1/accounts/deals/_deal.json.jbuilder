@@ -18,6 +18,10 @@ json.products deal.deal_products.includes(:product) do |deal_product|
   json.quantity deal_product.quantity
   json.unit_amount_cents deal_product.unit_amount_cents
   json.line_total_cents deal_product.line_total_cents
+  json.track_stock deal_product.product&.track_stock || false
+  json.quantity_available deal_product.product&.quantity_available
+  json.low_stock deal_product.product&.low_stock? || false
+  json.out_of_stock deal_product.product&.out_of_stock? || false
 end
 json.custom_attributes deal.custom_attributes
 json.lost_reason deal.lost_reason
@@ -31,6 +35,19 @@ json.contact_id deal.contact_id
 json.conversation_id deal.conversation_id
 json.creator_id deal.creator_id
 json.assignee_id deal.assignee_id
+json.participant_ids deal.participants.map(&:id)
+json.participants deal.participants do |participant|
+  json.id participant.id
+  json.name participant.name
+  json.avatar_url participant.avatar_url
+end
+json.additional_contact_ids deal.additional_contacts.map(&:id)
+json.additional_contacts deal.additional_contacts do |additional_contact|
+  json.id additional_contact.id
+  json.name additional_contact.name
+  json.email additional_contact.email
+  json.phone_number additional_contact.phone_number
+end
 json.created_at deal.created_at
 json.updated_at deal.updated_at
 if deal.contact.present?
@@ -54,12 +71,14 @@ if deal.creator.present?
   json.creator do
     json.id deal.creator.id
     json.name deal.creator.name
+    json.avatar_url deal.creator.avatar_url
   end
 end
 if deal.assignee.present?
   json.assignee do
     json.id deal.assignee.id
     json.name deal.assignee.name
+    json.avatar_url deal.assignee.avatar_url
   end
 end
 next_event = deal.next_event_planned

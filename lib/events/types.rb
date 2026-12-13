@@ -46,6 +46,15 @@ module Events::Types
   CONTACT_MERGED = 'contact.merged'
   CONTACT_DELETED = 'contact.deleted'
 
+  # deal events (kanban de negócios; webhooks de integração, ex.: n8n)
+  DEAL_CREATED = 'deal.created'
+  DEAL_UPDATED = 'deal.updated'
+  DEAL_STAGE_CHANGED = 'deal.stage_changed'
+  DEAL_WON = 'deal.won'
+  DEAL_LOST = 'deal.lost'
+  DEAL_TASK_CREATED = 'deal.task_created'
+  DEAL_TASK_COMPLETED = 'deal.task_completed'
+
   # contact events
   INBOX_CREATED = 'inbox.created'
   INBOX_UPDATED = 'inbox.updated'

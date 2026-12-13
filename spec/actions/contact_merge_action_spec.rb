@@ -89,5 +89,73 @@ describe ContactMergeAction do
         end.to raise_error('contact does not belong to the account')
       end
     end
+    context 'when mergee contact has deals, tasks and labels' do
+      let!(:pipeline) { Pipeline.create!(account: account, name: 'Vendas') }
+      let!(:stage) { Stage.create!(account: account, pipeline: pipeline, name: 'Negociação') }
+      let!(:mergee_deal) do
+        Deal.create!(account: account, pipeline: pipeline, stage: stage, contact: mergee_contact, name: 'Negócio do duplicado')
+      end
+      let!(:shared_deal) do
+        Deal.create!(account: account, pipeline: pipeline, stage: stage, contact: base_contact, name: 'Negócio compartilhado')
+      end
+      let!(:other_deal) do
+        Deal.create!(account: account, pipeline: pipeline, stage: stage, contact: create(:contact, account: account),
+                     name: 'Negócio de terceiro')
+      end
+
+      before do
+        mergee_deal.additional_contacts << base_contact
+        shared_deal.additional_contacts << mergee_contact
+        other_deal.additional_contacts << mergee_contact
+        Event.create!(account: account, contact: mergee_contact, deal: mergee_deal, kind: 'activity', title: 'Ligar amanhã')
+        Event.create!(account: account, contact: mergee_contact, kind: 'note', title: 'Histórico do duplicado')
+        base_contact.update!(label_list: ['vip'])
+        mergee_contact.update!(label_list: %w[vip retorno])
+      end
+
+      it 'moves primary deals to base contact without duplicating it as additional' do
+        contact_merge
+        expect(mergee_deal.reload.contact_id).to eq(base_contact.id)
+        expect(mergee_deal.additional_contacts).to be_empty
+      end
+
+      it 'replaces mergee as additional contact and drops the row when base is already primary' do
+        contact_merge
+        expect(shared_deal.reload.additional_contacts).to be_empty
+        expect(other_deal.reload.additional_contacts.map(&:id)).to eq([base_contact.id])
+      end
+
+      it 'moves tasks and timeline events to base contact' do
+        contact_merge
+        expect(base_contact.events.where(kind: 'activity').pluck(:title)).to eq(['Ligar amanhã'])
+        expect(base_contact.events.count).to eq(2)
+      end
+
+      it 'unions labels without repeating' do
+        contact_merge
+        expect(base_contact.reload.label_list.sort).to eq(%w[retorno vip])
+      end
+
+      it 'preview counts what moves along' do
+        preview = described_class.new(account: account, base_contact: base_contact, mergee_contact: mergee_contact).preview
+        expect(preview[:conversations_count]).to eq(2)
+        expect(preview[:deals_count]).to eq(1)
+        expect(preview[:additional_deals_count]).to eq(2)
+        expect(preview[:tasks_count]).to eq(1)
+        expect(preview[:notes_count]).to eq(2)
+        expect(preview[:labels].sort).to eq(%w[retorno vip])
+      end
+    end
+
+    context 'when base custom attribute is blank and mergee has it filled' do
+      it 'fills the blank from mergee without overwriting filled base values' do
+        base_contact.update!(custom_attributes: { 'cidade' => '', 'plano' => 'anual' })
+        mergee_contact.update!(custom_attributes: { 'cidade' => 'BH', 'plano' => 'mensal' })
+        contact_merge
+        expect(base_contact.reload.custom_attributes).to eq('cidade' => 'BH', 'plano' => 'anual')
+      end
+    end
+
+
   end
 end

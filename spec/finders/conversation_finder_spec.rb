@@ -504,6 +504,59 @@ describe ConversationFinder do
       end
     end
 
+    context 'with resolved_period (kanban de Leads)' do
+      let(:params) { { status: 'resolved', assignee_type: 'all', resolved_period: 'today', time_zone: 'America/Sao_Paulo' } }
+
+      it 'returns only conversations resolved today in the given time zone' do
+        zone = ActiveSupport::TimeZone['America/Sao_Paulo']
+        resolved_today = create(:conversation, account: account, inbox: inbox, status: :resolved,
+                                               updated_at: zone.now.beginning_of_day + 1.hour)
+        create(:conversation, account: account, inbox: inbox, status: :resolved,
+                              updated_at: zone.now.beginning_of_day - 1.hour)
+        create(:conversation, account: account, inbox: inbox, status: :open,
+                              updated_at: zone.now.beginning_of_day + 1.hour)
+
+        result = conversation_finder.perform
+        expect(result[:conversations].map(&:id)).to eq([resolved_today.id])
+      end
+
+      it 'filters any column by column_period with a custom range' do
+        zone = ActiveSupport::TimeZone['America/Sao_Paulo']
+        params.merge!(status: 'open', column_period: 'custom',
+                      period_start: (zone.today - 7).iso8601, period_end: (zone.today - 1).iso8601)
+        params.delete(:resolved_period)
+        inside = create(:conversation, account: account, inbox: inbox, status: :open,
+                                       updated_at: zone.now.beginning_of_day - 2.days)
+        create(:conversation, account: account, inbox: inbox, status: :open,
+                              updated_at: zone.now.beginning_of_day + 1.hour)
+
+        result = conversation_finder.perform
+        expect(result[:conversations].map(&:id)).to eq([inside.id])
+      end
+
+      it 'filters custom lead column and excludes marked from status column' do
+        column = account.lead_columns.create!(name: 'Aguardando retorno')
+        marked = create(:conversation, account: account, inbox: inbox, status: :open, lead_column: column)
+        unmarked = create(:conversation, account: account, inbox: inbox, status: :open)
+
+        params.merge!(status: 'all', lead_column_id: column.id)
+        params.delete(:resolved_period)
+        expect(conversation_finder.perform[:conversations].map(&:id)).to eq([marked.id])
+
+        params.merge!(status: 'open', lead_column_id: 'none')
+        expect(conversation_finder.perform[:conversations].map(&:id)).to eq([unmarked.id])
+      end
+
+      it 'returns all resolved conversations with period all' do
+        params[:resolved_period] = 'all'
+        create_list(:conversation, 2, account: account, inbox: inbox, status: :resolved,
+                                      updated_at: 40.days.ago)
+
+        result = conversation_finder.perform
+        expect(result[:conversations].length).to be 2
+      end
+    end
+
     context 'with pagination' do
       let(:params) { { status: 'open', assignee_type: 'me', page: 1 } }
 

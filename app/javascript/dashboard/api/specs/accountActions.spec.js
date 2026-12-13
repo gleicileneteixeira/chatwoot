@@ -24,6 +24,19 @@ describe('#ContactsAPI', () => {
       window.axios = originalAxios;
     });
 
+    it('#previewMerge', () => {
+      accountActionsAPI.previewMerge(1, 2);
+      expect(axiosMock.get).toHaveBeenCalledWith(
+        '/api/v1/actions/contact_merge/preview',
+        {
+          params: {
+            base_contact_id: 1,
+            mergee_contact_id: 2,
+          },
+        }
+      );
+    });
+
     it('#merge', () => {
       accountActionsAPI.merge(1, 2);
       expect(axiosMock.post).toHaveBeenCalledWith(

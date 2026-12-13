@@ -17,12 +17,19 @@ const { t } = useI18n();
 const route = useRoute();
 
 const RECONNECTED_BANNER_TIMEOUT = 2000;
+// Quedas rápidas do websocket (deploy, troca de rede, aba acordando) se
+// resolvem sozinhas em segundos. A faixa só aparece se a desconexão for
+// contínua por este tempo; reconectar antes disso não mostra nada.
+const DISCONNECTED_BANNER_DELAY_MS = 2 * 60 * 1000;
 
-const showNotification = ref(!navigator.onLine);
+const showNotification = ref(false);
 const isDisconnected = ref(false);
+const isOffline = ref(!navigator.onLine);
 const isReconnecting = ref(false);
 const isReconnected = ref(false);
 let reconnectTimeout = null;
+let disconnectedBannerTimeout = null;
+let bannerDismissed = false;
 
 const bannerText = computed(() => {
   if (isReconnecting.value) return t('NETWORK.NOTIFICATION.RECONNECTING');
@@ -39,10 +46,49 @@ const refreshPage = () => {
   window.location.reload();
 };
 
+const isOutageOngoing = () => isDisconnected.value || isOffline.value;
+
+const cancelDisconnectedBanner = () => {
+  clearTimeout(disconnectedBannerTimeout);
+  disconnectedBannerTimeout = null;
+};
+
+const scheduleDisconnectedBanner = () => {
+  // Eventos repetidos da mesma queda não reiniciam a contagem: o que conta
+  // é o tempo contínuo desconectado desde a primeira queda.
+  if (disconnectedBannerTimeout || showNotification.value || bannerDismissed) {
+    return;
+  }
+
+  disconnectedBannerTimeout = setTimeout(() => {
+    disconnectedBannerTimeout = null;
+    if (isOutageOngoing() && !bannerDismissed) {
+      isReconnected.value = false;
+      showNotification.value = true;
+    }
+  }, DISCONNECTED_BANNER_DELAY_MS);
+};
+
+const startOutage = () => {
+  // Queda nova logo depois do "conectado": esconde a faixa e recomeça a
+  // contagem, em vez de trocar o texto na hora.
+  if (isReconnected.value) {
+    showNotification.value = false;
+  }
+  isReconnected.value = false;
+  clearTimeout(reconnectTimeout);
+  scheduleDisconnectedBanner();
+};
+
 const closeNotification = () => {
   showNotification.value = false;
   isReconnected.value = false;
   clearTimeout(reconnectTimeout);
+  // Fechar durante a queda silencia o aviso até a próxima desconexão.
+  if (isOutageOngoing()) {
+    bannerDismissed = true;
+    cancelDisconnectedBanner();
+  }
 };
 
 const isInAnyOfTheRoutes = routeName => {
@@ -55,41 +101,59 @@ const isInAnyOfTheRoutes = routeName => {
 
 const updateWebsocketStatus = () => {
   isDisconnected.value = true;
-  showNotification.value = true;
+  isReconnecting.value = false;
+  startOutage();
 };
 
 const handleReconnectionCompleted = () => {
   isDisconnected.value = false;
   isReconnecting.value = false;
+  cancelDisconnectedBanner();
+
+  if (isOffline.value) {
+    startOutage();
+    return;
+  }
+
+  bannerDismissed = false;
+
+  // Reconexão rápida: a faixa nunca apareceu, então nem o "conectado"
+  // aparece. O sucesso só é mostrado para quem viu o aviso de queda.
+  if (!showNotification.value) {
+    isReconnected.value = false;
+    return;
+  }
+
   isReconnected.value = true;
-  showNotification.value = true;
   reconnectTimeout = setTimeout(closeNotification, RECONNECTED_BANNER_TIMEOUT);
 };
 
 const handleReconnecting = () => {
+  // O websocket voltou e os dados estão sincronizando: a queda acabou,
+  // então a contagem para. A faixa de "reconectando" só aparece se o
+  // aviso de desconectado já estava na tela.
+  cancelDisconnectedBanner();
+
   if (isInAnyOfTheRoutes(route.name)) {
-    isReconnecting.value = true;
-    isReconnected.value = false;
-    showNotification.value = true;
+    if (showNotification.value) {
+      isReconnecting.value = true;
+      isReconnected.value = false;
+    }
   } else {
     handleReconnectionCompleted();
   }
 };
 
 const updateOnlineStatus = event => {
-  // Case: Websocket is not disconnected
-  // If the app goes offline, show the notification
-  // If the app goes online, close the notification
-
-  // Case: Websocket is disconnected
-  // If the app goes offline, show the notification
-  // If the app goes online but the websocket is disconnected, don't close the notification
-  // If the app goes online and the websocket is not disconnected, close the notification
-
   if (event.type === 'offline') {
-    showNotification.value = true;
-  } else if (event.type === 'online' && !isDisconnected.value) {
-    handleReconnectionCompleted();
+    isOffline.value = true;
+    startOutage();
+  } else if (event.type === 'online') {
+    isOffline.value = false;
+    // Se o websocket continua caído, a queda continua e a contagem segue.
+    if (!isDisconnected.value) {
+      handleReconnectionCompleted();
+    }
   }
 };
 
@@ -102,8 +166,13 @@ useEmitter(
 );
 useEmitter(BUS_EVENTS.WEBSOCKET_RECONNECT, handleReconnecting);
 
+if (isOffline.value) {
+  scheduleDisconnectedBanner();
+}
+
 onBeforeUnmount(() => {
   clearTimeout(reconnectTimeout);
+  cancelDisconnectedBanner();
 });
 </script>
 

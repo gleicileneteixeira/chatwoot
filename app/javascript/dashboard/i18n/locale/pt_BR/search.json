@@ -5,13 +5,17 @@
       "CONTACTS": "Contatos",
       "CONVERSATIONS": "Conversas",
       "MESSAGES": "Mensagens",
-      "ARTICLES": "Artigos"
+      "ARTICLES": "Artigos",
+      "DEALS": "Negócios",
+      "TASKS": "Tarefas"
     },
     "SECTION": {
       "CONTACTS": "Contatos",
       "CONVERSATIONS": "Conversas",
       "MESSAGES": "Messagem",
-      "ARTICLES": "Artigos"
+      "ARTICLES": "Artigos",
+      "DEALS": "Negócios",
+      "TASKS": "Tarefas"
     },
     "VIEW_MORE": "Ver mais",
     "LOAD_MORE": "Carregar mais",
@@ -63,6 +67,33 @@
       "NO_AGENTS": "Nenhum agente encontrado",
       "NO_CONTACTS": "Comece a pesquisar para ver os resultados",
       "NO_INBOXES": "Nenhuma caixa de entrada encontrada"
+    },
+    "ADVANCED": {
+      "CONTACT_FIELD": "Campo do contato",
+      "ALL_FIELDS": "Nome, email ou telefone",
+      "FIELD_NAME": "Nome",
+      "FIELD_EMAIL": "Email",
+      "FIELD_PHONE": "Telefone",
+      "PIPELINE": "Funil",
+      "ALL_PIPELINES": "Todos os funis",
+      "STAGE": "Etapa",
+      "ALL_STAGES": "Todas as etapas",
+      "DEAL_STATUS": "Status do negócio",
+      "ALL_STATUSES": "Todos os status",
+      "ALL_ASSIGNEES": "Todos os responsáveis",
+      "ASSIGNEE_MINE": "Meus",
+      "TASK_STATUS": "Status da tarefa",
+      "TASK_PENDING": "Pendente",
+      "TASK_OVERDUE": "Atrasada",
+      "TASK_DONE": "Concluída",
+      "TASK_NO_DUE": "Sem vencimento",
+      "DUE_FROM": "Vence de",
+      "DUE_TO": "Vence até",
+      "CLEAR_FILTERS": "Limpar filtros",
+      "ERROR": "Não foi possível carregar contatos, negócios e tarefas.",
+      "RETRY": "Tentar de novo",
+      "EMPTY_FILTERED": "Nada encontrado com esses filtros.",
+      "RECENT_HINT": "Busque contato, negócio e tarefa, ou use os filtros. Abaixo, os mais recentes."
     }
   }
 }

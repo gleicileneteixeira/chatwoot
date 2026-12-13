@@ -21,8 +21,9 @@ class DealNote < ApplicationRecord
   belongs_to :account
   belongs_to :deal
   belongs_to :user
+  has_many_attached :attachments
 
-  validates :body, presence: true
+  validates :body, presence: true, unless: -> { attachments.attached? }
   validate :deal_belongs_to_account
 
   scope :ordered, -> { order(created_at: :desc) }

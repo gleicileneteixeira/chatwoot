@@ -5,13 +5,17 @@
       "CONTACTS": "Contacts",
       "CONVERSATIONS": "Conversations",
       "MESSAGES": "Messages",
-      "ARTICLES": "Articles"
+      "ARTICLES": "Articles",
+      "DEALS": "Deals",
+      "TASKS": "Tasks"
     },
     "SECTION": {
       "CONTACTS": "Contacts",
       "CONVERSATIONS": "Conversations",
       "MESSAGES": "Messages",
-      "ARTICLES": "Articles"
+      "ARTICLES": "Articles",
+      "DEALS": "Deals",
+      "TASKS": "Tasks"
     },
     "VIEW_MORE": "View more",
     "LOAD_MORE": "Load more",
@@ -63,6 +67,33 @@
       "NO_AGENTS": "No agents found",
       "NO_CONTACTS": "Start by searching to see results",
       "NO_INBOXES": "No inboxes found"
+    },
+    "ADVANCED": {
+      "CONTACT_FIELD": "Contact field",
+      "ALL_FIELDS": "Name, email or phone",
+      "FIELD_NAME": "Name",
+      "FIELD_EMAIL": "Email",
+      "FIELD_PHONE": "Phone",
+      "PIPELINE": "Pipeline",
+      "ALL_PIPELINES": "All pipelines",
+      "STAGE": "Stage",
+      "ALL_STAGES": "All stages",
+      "DEAL_STATUS": "Deal status",
+      "ALL_STATUSES": "All statuses",
+      "ALL_ASSIGNEES": "All owners",
+      "ASSIGNEE_MINE": "Mine",
+      "TASK_STATUS": "Task status",
+      "TASK_PENDING": "Pending",
+      "TASK_OVERDUE": "Overdue",
+      "TASK_DONE": "Completed",
+      "TASK_NO_DUE": "No due date",
+      "DUE_FROM": "Due from",
+      "DUE_TO": "Due until",
+      "CLEAR_FILTERS": "Clear filters",
+      "ERROR": "Could not load contacts, deals and tasks.",
+      "RETRY": "Try again",
+      "EMPTY_FILTERED": "Nothing found with these filters.",
+      "RECENT_HINT": "Search contacts, deals and tasks, or use the filters. Recent items are shown below."
     }
   }
 }

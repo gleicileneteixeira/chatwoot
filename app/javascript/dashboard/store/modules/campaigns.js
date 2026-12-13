@@ -101,6 +101,18 @@ export const actions = {
       commit(types.SET_CAMPAIGN_UI_FLAG, { isDeleting: false });
     }
   },
+  pause: async ({ commit }, id) => {
+    const response = await CampaignsAPI.pause(id);
+    commit(types.EDIT_CAMPAIGN, response.data);
+  },
+  resume: async ({ commit }, id) => {
+    const response = await CampaignsAPI.resume(id);
+    commit(types.EDIT_CAMPAIGN, response.data);
+  },
+  cancel: async ({ commit }, id) => {
+    const response = await CampaignsAPI.cancel(id);
+    commit(types.EDIT_CAMPAIGN, response.data);
+  },
   duplicate: async ({ commit }, id) => {
     commit(types.SET_CAMPAIGN_UI_FLAG, { isDuplicating: true });
     try {

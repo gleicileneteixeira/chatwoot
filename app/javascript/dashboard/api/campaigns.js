@@ -9,7 +9,7 @@ const buildCampaignFormData = campaign => {
       formData.append('campaign[media]', value);
       return;
     }
-    if (['audience', 'template_params', 'trigger_rules', 'message_steps', 'sender_inbox_ids'].includes(key)) {
+    if (['audience', 'template_params', 'trigger_rules', 'message_steps', 'sender_inbox_ids', 'send_window'].includes(key)) {
       formData.append(`campaign[${key}]`, JSON.stringify(value));
       return;
     }
@@ -35,6 +35,30 @@ class CampaignsAPI extends ApiClient {
 
   duplicate(id) {
     return axios.post(`${this.url}/${id}/duplicate`);
+  }
+
+  importPreview(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return axios.post(`${this.url}/import_preview`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  }
+
+  logs(id, { status, page } = {}) {
+    return axios.get(`${this.url}/${id}/logs`, { params: { status, page } });
+  }
+
+  pause(id) {
+    return axios.post(`${this.url}/${id}/pause`);
+  }
+
+  resume(id) {
+    return axios.post(`${this.url}/${id}/resume`);
+  }
+
+  cancel(id) {
+    return axios.post(`${this.url}/${id}/cancel`);
   }
 }
 

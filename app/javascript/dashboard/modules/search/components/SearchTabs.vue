@@ -41,7 +41,7 @@ const onTabChange = selectedTab => {
 </script>
 
 <template>
-  <div class="flex items-center justify-between mt-7 mb-4">
+  <div class="flex items-center justify-between mt-7 mb-4 max-w-full overflow-x-auto pb-1">
     <TabBar
       :tabs="tabBarTabs"
       :initial-active-tab="activeTab"

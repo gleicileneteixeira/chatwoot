@@ -47,6 +47,7 @@ class Campaign < ApplicationRecord
   validate :prevent_completed_campaign_from_update, on: :update
   validate :sender_must_belong_to_account
   validate :inbox_must_belong_to_account
+  validate :validate_send_window
 
   belongs_to :account
   belongs_to :inbox
@@ -54,9 +55,10 @@ class Campaign < ApplicationRecord
 
   enum campaign_type: { ongoing: 0, one_off: 1 }
   # TODO : enabled attribute is unneccessary . lets move that to the campaign status with additional statuses like draft, disabled etc.
-  enum campaign_status: { active: 0, completed: 1, processing: 2 }
+  enum campaign_status: { active: 0, completed: 1, processing: 2, paused: 3, cancelled: 4 }
 
   has_many :conversations, dependent: :nullify, autosave: true
+  has_many :campaign_logs, dependent: :destroy
 
   before_validation :ensure_correct_campaign_attributes
   after_commit :set_display_id, unless: :display_id?
@@ -64,10 +66,97 @@ class Campaign < ApplicationRecord
 
   def trigger!
     return unless one_off?
+    return if paused? || cancelled?
     return unless feature_enabled?
+    return reschedule_to_next_window! if send_window_enabled? && !within_send_window?
     return unless mark_processing!
 
     execute_campaign
+  end
+
+  # Campaigns built from a spreadsheet (or with a send window) track one
+  # campaign_log per lead; plain campaigns keep the legacy behaviour.
+  def lead_tracking?
+    send_window_enabled? || Array(audience).any? { |entry| entry.is_a?(Hash) && entry['source'] == 'spreadsheet' }
+  end
+
+  def send_window_enabled?
+    window = send_window || {}
+    window['enabled'] == true && Array(window['days']).any? && window['start_time'].present? && window['end_time'].present?
+  end
+
+  def send_window_timezone
+    name = (send_window || {})['timezone'].presence || inbox&.timezone.presence || 'UTC'
+    ActiveSupport::TimeZone[name] || ActiveSupport::TimeZone['UTC']
+  end
+
+  def within_send_window?(time = Time.current)
+    return true unless send_window_enabled?
+
+    local = time.in_time_zone(send_window_timezone)
+    return false unless Array(send_window['days']).map(&:to_i).include?(local.wday)
+
+    minutes = (local.hour * 60) + local.min
+    minutes >= window_minutes(send_window['start_time']) && minutes < window_minutes(send_window['end_time'])
+  end
+
+  # Next moment the window opens, searching up to 8 days ahead.
+  def next_send_window_time(from = Time.current)
+    return from unless send_window_enabled?
+
+    zone = send_window_timezone
+    days = Array(send_window['days']).map(&:to_i)
+    start_minutes = window_minutes(send_window['start_time'])
+    (0..8).each do |offset|
+      date = from.in_time_zone(zone).to_date + offset
+      next unless days.include?(date.wday)
+
+      candidate = zone.local(date.year, date.month, date.day, start_minutes / 60, start_minutes % 60)
+      return candidate if candidate > from && within_send_window?(candidate)
+    end
+    from + 1.day
+  end
+
+  def pause!
+    return false unless active? || processing?
+
+    update!(campaign_status: :paused)
+  end
+
+  def resume!
+    return false unless paused?
+
+    if dispatch_started?
+      update!(campaign_status: :processing)
+    else
+      update!(campaign_status: :active)
+      Campaigns::TriggerOneoffCampaignJob.perform_later(self) if scheduled_at.blank? || scheduled_at <= Time.current
+    end
+    true
+  end
+
+  def cancel!
+    return false if completed? || cancelled?
+
+    transaction do
+      update!(campaign_status: :cancelled)
+      campaign_logs.pending.update_all(status: 'skipped', reason: 'cancelled', updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    end
+    true
+  end
+
+  def dispatch_started?
+    campaign_logs.where(status: %w[sent failed]).exists? ||
+      Array(audience).any? { |entry| entry.is_a?(Hash) && entry['status'] == 'scheduled' }
+  end
+
+  # Marks the campaign completed once every tracked lead reached a final
+  # state. Called by the sending job after each lead finishes.
+  def complete_if_all_leads_done!
+    return unless processing?
+    return if campaign_logs.pending.exists?
+
+    update!(campaign_status: :completed)
   end
 
   # Steps of the message sequence, as stored in message_steps. Falls back to
@@ -109,6 +198,34 @@ class Campaign < ApplicationRecord
   end
 
   private
+
+  def window_minutes(value)
+    hour, minute = value.to_s.split(':').map(&:to_i)
+    (hour * 60) + minute
+  end
+
+  def reschedule_to_next_window!
+    next_time = next_send_window_time
+    # rubocop:disable Rails/SkipsModelValidations
+    update_column(:scheduled_at, next_time)
+    # rubocop:enable Rails/SkipsModelValidations
+    Rails.logger.info("[Campaign #{id}] Outside send window, rescheduled to #{next_time}")
+    false
+  end
+
+  def validate_send_window
+    window = send_window || {}
+    return unless window['enabled'] == true
+
+    days = Array(window['days']).map { |day| Integer(day, exception: false) }
+    errors.add(:send_window, 'days are invalid') if days.empty? || days.any? { |day| day.nil? || day.negative? || day > 6 }
+    %w[start_time end_time].each do |key|
+      errors.add(:send_window, "#{key} is invalid") unless window[key].to_s.match?(/\A([01]\d|2[0-3]):[0-5]\d\z/)
+    end
+    return if errors[:send_window].any?
+
+    errors.add(:send_window, 'end_time must be after start_time') if window_minutes(window['end_time']) <= window_minutes(window['start_time'])
+  end
 
   def feature_enabled?
     inbox.inbox_type != 'Whatsapp' || account.feature_enabled?(:whatsapp_campaign)

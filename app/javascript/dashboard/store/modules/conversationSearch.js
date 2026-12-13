@@ -6,6 +6,9 @@ export const initialState = {
   conversationRecords: [],
   messageRecords: [],
   articleRecords: [],
+  dealRecords: [],
+  taskRecords: [],
+  advancedMeta: {},
   uiFlags: {
     isFetching: false,
     isSearchCompleted: false,
@@ -13,6 +16,7 @@ export const initialState = {
     conversation: { isFetching: false },
     message: { isFetching: false },
     article: { isFetching: false },
+    advanced: { isFetching: false, hasError: false },
   },
 };
 
@@ -31,6 +35,15 @@ export const getters = {
   },
   getArticleRecords(state) {
     return state.articleRecords;
+  },
+  getDealRecords(state) {
+    return state.dealRecords;
+  },
+  getTaskRecords(state) {
+    return state.taskRecords;
+  },
+  getAdvancedMeta(state) {
+    return state.advancedMeta;
   },
   getUIFlags(state) {
     return state.uiFlags;
@@ -58,8 +71,12 @@ export const actions = {
     }
   },
   async fullSearch({ commit, dispatch }, payload) {
-    const { q, ...filters } = payload;
-    if (!q && !Object.keys(filters).length) {
+    const { q, advancedFilters = {}, ...filters } = payload;
+    if (
+      !q &&
+      !Object.keys(filters).length &&
+      !Object.keys(advancedFilters).length
+    ) {
       return;
     }
     commit(types.FULL_SEARCH_SET_UI_FLAG, {
@@ -68,7 +85,12 @@ export const actions = {
     });
     try {
       await Promise.all([
-        dispatch('contactSearch', { q, ...filters }),
+        dispatch('advancedSearch', {
+          q,
+          ...(filters.since ? { since: filters.since } : {}),
+          ...(filters.until ? { until: filters.until } : {}),
+          ...advancedFilters,
+        }),
         dispatch('conversationSearch', { q, ...filters }),
         dispatch('messageSearch', { q, ...filters }),
         dispatch('articleSearch', { q, ...filters }),
@@ -130,6 +152,35 @@ export const actions = {
       commit(types.ARTICLE_SEARCH_SET_UI_FLAG, { isFetching: false });
     }
   },
+  // Busca avançada global (contatos/negócios/tarefas). Página 1 (ou
+  // busca de todos os tipos) substitui; "carregar mais" de um tipo
+  // acrescenta só aquele tipo. Erro fica visível na tela, com tentar
+  // de novo — nada de girar em silêncio.
+  async advancedSearch({ commit }, payload = {}) {
+    const { page = 1, type, ...searchParams } = payload;
+    commit(types.ADVANCED_SEARCH_SET_UI_FLAG, {
+      isFetching: true,
+      hasError: false,
+    });
+    commit(types.CONTACT_SEARCH_SET_UI_FLAG, { isFetching: true });
+    try {
+      const { data } = await SearchAPI.advanced({
+        ...searchParams,
+        page,
+        ...(type ? { type } : {}),
+      });
+      commit(types.ADVANCED_SEARCH_SET, {
+        payload: data.payload || {},
+        meta: data.meta || {},
+        appendType: page > 1 ? type : null,
+      });
+    } catch (error) {
+      commit(types.ADVANCED_SEARCH_SET_UI_FLAG, { hasError: true });
+    } finally {
+      commit(types.ADVANCED_SEARCH_SET_UI_FLAG, { isFetching: false });
+      commit(types.CONTACT_SEARCH_SET_UI_FLAG, { isFetching: false });
+    }
+  },
   async clearSearchResults({ commit }) {
     commit(types.CLEAR_SEARCH_RESULTS);
   },
@@ -169,11 +220,33 @@ export const mutations = {
   [types.ARTICLE_SEARCH_SET_UI_FLAG](state, uiFlags) {
     state.uiFlags.article = { ...state.uiFlags.article, ...uiFlags };
   },
+  [types.ADVANCED_SEARCH_SET](state, { payload, meta, appendType }) {
+    const recordsByType = {
+      contacts: 'contactRecords',
+      deals: 'dealRecords',
+      tasks: 'taskRecords',
+    };
+    Object.entries(recordsByType).forEach(([type, key]) => {
+      if (!payload[type]) return;
+      state[key] =
+        appendType === type
+          ? [...state[key], ...payload[type]]
+          : payload[type];
+    });
+    state.advancedMeta = { ...state.advancedMeta, ...meta };
+  },
+  [types.ADVANCED_SEARCH_SET_UI_FLAG](state, uiFlags) {
+    state.uiFlags.advanced = { ...state.uiFlags.advanced, ...uiFlags };
+  },
   [types.CLEAR_SEARCH_RESULTS](state) {
     state.contactRecords = [];
     state.conversationRecords = [];
     state.messageRecords = [];
     state.articleRecords = [];
+    state.dealRecords = [];
+    state.taskRecords = [];
+    state.advancedMeta = {};
+    state.uiFlags.advanced = { isFetching: false, hasError: false };
   },
 };
 

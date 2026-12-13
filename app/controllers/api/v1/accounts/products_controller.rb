@@ -35,6 +35,6 @@ class Api::V1::Accounts::ProductsController < Api::V1::Accounts::BaseController
   end
 
   def permitted_params
-    params.require(:product).permit(:name, :description, :amount, :active)
+    params.require(:product).permit(:name, :description, :amount, :active, :track_stock, :quantity_available, :low_stock_threshold)
   end
 end

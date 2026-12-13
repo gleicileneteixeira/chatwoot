@@ -19,7 +19,22 @@ class Api::V1::Accounts::SearchController < Api::V1::Accounts::BaseController
     @result = search('Article')
   end
 
+  # Busca avançada global: contato, negócio e tarefa num lugar só, com
+  # filtros básicos por tipo. Escopo e visibilidade ficam no serviço.
+  def advanced
+    @result = Search::AdvancedSearchService.new(
+      current_user: Current.user,
+      current_account: Current.account,
+      params: advanced_params
+    ).perform
+  end
+
   private
+
+  def advanced_params
+    params.permit(:q, :type, :page, :per_page, :contact_field, :pipeline_id, :stage_id,
+                  :deal_status, :assignee_id, :task_status, :due_from, :due_to, :since, :until)
+  end
 
   def search(search_type)
     SearchService.new(

@@ -39,6 +39,6 @@ class Api::V1::Accounts::Deals::NotesController < Api::V1::Accounts::BaseControl
   end
 
   def permitted_params
-    params.require(:deal_note).permit(:body)
+    params.require(:deal_note).permit(:body, attachments: [])
   end
 end

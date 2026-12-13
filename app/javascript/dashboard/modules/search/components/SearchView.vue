@@ -25,6 +25,9 @@ import SearchResultConversationsList from './SearchResultConversationsList.vue';
 import SearchResultMessagesList from './SearchResultMessagesList.vue';
 import SearchResultContactsList from './SearchResultContactsList.vue';
 import SearchResultArticlesList from './SearchResultArticlesList.vue';
+import SearchResultDealsList from './SearchResultDealsList.vue';
+import SearchResultTasksList from './SearchResultTasksList.vue';
+import SearchAdvancedFilters from './SearchAdvancedFilters.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -40,7 +43,30 @@ const pages = ref({
   conversations: 1,
   messages: 1,
   articles: 1,
+  deals: 1,
+  tasks: 1,
 });
+
+// Filtros básicos da busca avançada (contato/negócio/tarefa), lidos da
+// URL para o link da busca já vir filtrado.
+const ADVANCED_FILTER_KEYS = [
+  'contact_field',
+  'pipeline_id',
+  'stage_id',
+  'deal_status',
+  'assignee_id',
+  'task_status',
+  'due_from',
+  'due_to',
+];
+const advancedFilters = ref(
+  Object.fromEntries(
+    ADVANCED_FILTER_KEYS.map(key => [key, route.query[key] || ''])
+  )
+);
+const hasAdvancedFilters = computed(() =>
+  Object.values(advancedFilters.value).some(Boolean)
+);
 
 const contactRecords = useMapGetter('conversationSearch/getContactRecords');
 const conversationRecords = useMapGetter(
@@ -48,6 +74,9 @@ const conversationRecords = useMapGetter(
 );
 const messageRecords = useMapGetter('conversationSearch/getMessageRecords');
 const articleRecords = useMapGetter('conversationSearch/getArticleRecords');
+const dealRecords = useMapGetter('conversationSearch/getDealRecords');
+const taskRecords = useMapGetter('conversationSearch/getTaskRecords');
+const advancedMeta = useMapGetter('conversationSearch/getAdvancedMeta');
 const uiFlags = useMapGetter('conversationSearch/getUIFlags');
 
 const addTypeToRecords = (records, type) =>
@@ -65,6 +94,8 @@ const mappedMessages = computed(() =>
 const mappedArticles = computed(() =>
   addTypeToRecords(articleRecords, 'article')
 );
+const mappedDeals = computed(() => addTypeToRecords(dealRecords, 'deal'));
+const mappedTasks = computed(() => addTypeToRecords(taskRecords, 'task'));
 
 const isSelectedTabAll = computed(() => selectedTab.value === 'all');
 
@@ -80,6 +111,8 @@ const contacts = computed(() => sliceRecordsIfAllTab(mappedContacts));
 const conversations = computed(() => sliceRecordsIfAllTab(mappedConversations));
 const messages = computed(() => sliceRecordsIfAllTab(mappedMessages));
 const articles = computed(() => sliceRecordsIfAllTab(mappedArticles));
+const deals = computed(() => sliceRecordsIfAllTab(mappedDeals));
+const tasks = computed(() => sliceRecordsIfAllTab(mappedTasks));
 
 const filterByTab = tab =>
   computed(() => selectedTab.value === tab || isSelectedTabAll.value);
@@ -88,6 +121,8 @@ const filterContacts = filterByTab('contacts');
 const filterConversations = filterByTab('conversations');
 const filterMessages = filterByTab('messages');
 const filterArticles = filterByTab('articles');
+const filterDeals = filterByTab('deals');
+const filterTasks = filterByTab('tasks');
 
 const { shouldShow, isFeatureFlagEnabled } = usePolicy();
 
@@ -103,7 +138,18 @@ const TABS_CONFIG = {
   },
   contacts: {
     permissions: [...ROLES, CONTACT_PERMISSIONS],
-    count: () => mappedContacts.value.length,
+    count: () =>
+      advancedMeta.value.contacts?.total_count ?? mappedContacts.value.length,
+  },
+  deals: {
+    permissions: [...ROLES],
+    count: () =>
+      advancedMeta.value.deals?.total_count ?? mappedDeals.value.length,
+  },
+  tasks: {
+    permissions: [...ROLES],
+    count: () =>
+      advancedMeta.value.tasks?.total_count ?? mappedTasks.value.length,
   },
   conversations: {
     permissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
@@ -150,6 +196,10 @@ const totalSearchResultsCount = computed(() => {
       count: () => contacts.value.length,
     },
     {
+      permissions: [...ROLES],
+      count: () => deals.value.length + tasks.value.length,
+    },
+    {
       permissions: [...ROLES, ...CONVERSATION_PERMISSIONS],
       count: () => conversations.value.length + messages.value.length,
     },
@@ -184,34 +234,43 @@ const activeTabIndex = computed(() => {
 });
 
 const isFetchingAny = computed(() => {
-  const { contact, message, conversation, article, isFetching } = uiFlags.value;
+  const { contact, message, conversation, article, advanced, isFetching } =
+    uiFlags.value;
   return (
     isFetching ||
     contact.isFetching ||
     message.isFetching ||
     conversation.isFetching ||
-    article.isFetching
+    article.isFetching ||
+    advanced?.isFetching
   );
 });
+
+const advancedHasError = computed(() => uiFlags.value.advanced?.hasError);
 
 const showEmptySearchResults = computed(
   () =>
     totalSearchResultsCount.value === 0 &&
-    uiFlags.value.isSearchCompleted &&
     isSelectedTabAll.value &&
     !isFetchingAny.value &&
-    query.value
+    !advancedHasError.value &&
+    (query.value || hasAdvancedFilters.value)
 );
 
 const showResultsSection = computed(
   () =>
     (uiFlags.value.isSearchCompleted && totalSearchResultsCount.value !== 0) ||
     isFetchingAny.value ||
-    (!isSelectedTabAll.value && query.value && !isFetchingAny.value)
+    totalSearchResultsCount.value !== 0 ||
+    (!isSelectedTabAll.value && !isFetchingAny.value)
 );
 
 const showLoadMore = computed(() => {
-  if (!query.value || isFetchingAny.value || selectedTab.value === 'all')
+  if (isFetchingAny.value || selectedTab.value === 'all') return false;
+  if (
+    !query.value &&
+    !['contacts', 'deals', 'tasks'].includes(selectedTab.value)
+  )
     return false;
 
   const records = {
@@ -219,7 +278,12 @@ const showLoadMore = computed(() => {
     conversations: mappedConversations.value,
     messages: mappedMessages.value,
     articles: mappedArticles.value,
+    deals: mappedDeals.value,
+    tasks: mappedTasks.value,
   }[selectedTab.value];
+
+  const total = advancedMeta.value[selectedTab.value]?.total_count;
+  if (total !== undefined) return records.length < total;
 
   return (
     records?.length > 0 &&
@@ -234,6 +298,12 @@ const showViewMore = computed(() => ({
     mappedConversations.value?.length > 5 && isSelectedTabAll.value,
   messages: mappedMessages.value?.length > 5 && isSelectedTabAll.value,
   articles: mappedArticles.value?.length > 5 && isSelectedTabAll.value,
+  deals:
+    (advancedMeta.value.deals?.total_count ?? mappedDeals.value?.length) > 5 &&
+    isSelectedTabAll.value,
+  tasks:
+    (advancedMeta.value.tasks?.total_count ?? mappedTasks.value?.length) > 5 &&
+    isSelectedTabAll.value,
 }));
 
 const filters = ref({
@@ -243,7 +313,14 @@ const filters = ref({
 });
 
 const clearSearchResult = () => {
-  pages.value = { contacts: 1, conversations: 1, messages: 1, articles: 1 };
+  pages.value = {
+    contacts: 1,
+    conversations: 1,
+    messages: 1,
+    articles: 1,
+    deals: 1,
+    tasks: 1,
+  };
   store.dispatch('conversationSearch/clearSearchResults');
 };
 
@@ -278,6 +355,9 @@ const updateURL = () => {
 
   const queryParams = {
     ...(query.value?.trim() && { q: query.value.trim() }),
+    ...Object.fromEntries(
+      Object.entries(advancedFilters.value).filter(([, value]) => value)
+    ),
     ...generateURLParams(
       filters.value,
       isFeatureFlagEnabled(FEATURE_FLAGS.ADVANCED_SEARCH)
@@ -291,11 +371,40 @@ const onSearch = q => {
   query.value = q;
   clearSearchResult();
   updateURL();
-  if (!q) return;
+  if (!q) {
+    // Sem termo, a busca avançada lista os recentes (contatos,
+    // negócios e tarefas) e respeita os filtros; conversa/mensagem/
+    // artigo continuam precisando de termo.
+    store.dispatch('conversationSearch/advancedSearch', {
+      q: '',
+      ...advancedFilters.value,
+    });
+    return;
+  }
   useTrack(CONVERSATION_EVENTS.SEARCH_CONVERSATION);
 
   const searchPayload = buildSearchPayload({ q, page: 1 });
-  store.dispatch('conversationSearch/fullSearch', searchPayload);
+  store.dispatch('conversationSearch/fullSearch', {
+    ...searchPayload,
+    advancedFilters: advancedFilters.value,
+  });
+};
+
+const onAdvancedFilterChange = () => {
+  // Filtro só mexe em contato/negócio/tarefa: não refaz a busca de
+  // conversa/mensagem/artigo à toa.
+  pages.value.contacts = 1;
+  pages.value.deals = 1;
+  pages.value.tasks = 1;
+  updateURL();
+  retryAdvancedSearch();
+};
+
+const retryAdvancedSearch = () => {
+  store.dispatch('conversationSearch/advancedSearch', {
+    q: query.value,
+    ...advancedFilters.value,
+  });
 };
 
 const onFilterChange = () => {
@@ -313,7 +422,6 @@ const onBack = () => {
 
 const loadMore = () => {
   const SEARCH_ACTIONS = {
-    contacts: 'conversationSearch/contactSearch',
     conversations: 'conversationSearch/conversationSearch',
     messages: 'conversationSearch/messageSearch',
     articles: 'conversationSearch/articleSearch',
@@ -323,6 +431,16 @@ const loadMore = () => {
 
   const tab = selectedTab.value;
   pages.value[tab] += 1;
+
+  if (['contacts', 'deals', 'tasks'].includes(tab)) {
+    store.dispatch('conversationSearch/advancedSearch', {
+      q: query.value,
+      page: pages.value[tab],
+      type: tab,
+      ...advancedFilters.value,
+    });
+    return;
+  }
 
   const payload = buildSearchPayload(
     { q: query.value, page: pages.value[tab] },
@@ -340,6 +458,9 @@ const onTabChange = tab => {
 onMounted(() => {
   store.dispatch('conversationSearch/clearSearchResults');
   store.dispatch('agents/get');
+  if (!store.getters['kanban/getPipelines']?.length) {
+    store.dispatch('kanban/getPipelines').catch(() => {});
+  }
 });
 
 // Wait for the account before restoring URL filters: the ADVANCED_SEARCH flag
@@ -353,9 +474,7 @@ watch(
       route.query,
       isFeatureFlagEnabled(FEATURE_FLAGS.ADVANCED_SEARCH)
     );
-    if (route.query.q) {
-      onSearch(route.query.q);
-    }
+    onSearch(route.query.q || '');
   },
   { immediate: true }
 );
@@ -388,15 +507,42 @@ onUnmounted(() => {
             @filter-change="onFilterChange"
           />
           <SearchTabs
-            v-if="query"
             :tabs="tabs"
             :selected-tab="activeTabIndex"
             @tab-change="onTabChange"
           />
+          <SearchAdvancedFilters
+            v-model:filters="advancedFilters"
+            :tab="selectedTab"
+            @change="onAdvancedFilterChange"
+          />
+          <p
+            v-if="!query && isSelectedTabAll"
+            class="m-0 pb-2 text-sm text-n-slate-11"
+          >
+            {{ t('SEARCH.ADVANCED.RECENT_HINT') }}
+          </p>
         </div>
       </div>
       <div class="flex-grow w-full h-full overflow-y-auto">
         <div class="w-full max-w-5xl mx-auto px-4 pb-6">
+          <div
+            v-if="advancedHasError"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-n-ruby-2 px-4 py-3 mb-4"
+            role="alert"
+          >
+            <p class="m-0 text-sm text-n-ruby-11">
+              {{ t('SEARCH.ADVANCED.ERROR') }}
+            </p>
+            <NextButton
+              :label="t('SEARCH.ADVANCED.RETRY')"
+              icon="i-lucide-refresh-cw"
+              slate
+              sm
+              outline
+              @click="retryAdvancedSearch"
+            />
+          </div>
           <div v-if="showResultsSection">
             <Policy
               :permissions="[...ROLES, CONTACT_PERMISSIONS]"
@@ -422,11 +568,51 @@ onUnmounted(() => {
             </Policy>
 
             <Policy
+              :permissions="[...ROLES]"
+              class="flex flex-col justify-center"
+            >
+              <SearchResultDealsList
+                v-if="filterDeals"
+                :is-fetching="uiFlags.advanced.isFetching"
+                :deals="deals"
+                :query="query"
+                :show-title="isSelectedTabAll"
+                :class="searchResultSectionClass"
+              />
+              <NextButton
+                v-if="showViewMore.deals"
+                :label="t(`SEARCH.VIEW_MORE`)"
+                icon="i-lucide-eye"
+                slate
+                sm
+                outline
+                @click="selectedTab = 'deals'"
+              />
+              <SearchResultTasksList
+                v-if="filterTasks"
+                :is-fetching="uiFlags.advanced.isFetching"
+                :tasks="tasks"
+                :query="query"
+                :show-title="isSelectedTabAll"
+                :class="searchResultSectionClass"
+              />
+              <NextButton
+                v-if="showViewMore.tasks"
+                :label="t(`SEARCH.VIEW_MORE`)"
+                icon="i-lucide-eye"
+                slate
+                sm
+                outline
+                @click="selectedTab = 'tasks'"
+              />
+            </Policy>
+
+            <Policy
               :permissions="[...ROLES, ...CONVERSATION_PERMISSIONS]"
               class="flex flex-col justify-center"
             >
               <SearchResultMessagesList
-                v-if="filterMessages"
+                v-if="filterMessages && query"
                 :is-fetching="uiFlags.message.isFetching"
                 :messages="messages"
                 :query="query"
@@ -449,7 +635,7 @@ onUnmounted(() => {
               class="flex flex-col justify-center"
             >
               <SearchResultConversationsList
-                v-if="filterConversations"
+                v-if="filterConversations && query"
                 :is-fetching="uiFlags.conversation.isFetching"
                 :conversations="conversations"
                 :query="query"
@@ -474,7 +660,7 @@ onUnmounted(() => {
               class="flex flex-col justify-center"
             >
               <SearchResultArticlesList
-                v-if="filterArticles"
+                v-if="filterArticles && query"
                 :is-fetching="uiFlags.article.isFetching"
                 :articles="articles"
                 :query="query"
@@ -510,7 +696,11 @@ onUnmounted(() => {
           >
             <fluent-icon icon="info" size="16px" class="text-n-slate-11" />
             <p class="m-2 text-center text-n-slate-11">
-              {{ t('SEARCH.EMPTY_STATE_FULL', { query }) }}
+              {{
+                query
+                  ? t('SEARCH.EMPTY_STATE_FULL', { query })
+                  : t('SEARCH.ADVANCED.EMPTY_FILTERED')
+              }}
             </p>
           </div>
           <div

@@ -1,0 +1,15 @@
+json.id task.id
+json.title task.title
+json.content task.content
+json.scheduled_at task.scheduled_at&.to_i
+json.done_at task.done_at&.to_i
+json.done task.done?
+json.overdue task.overdue?
+json.deal_id task.deal_id
+json.deal_name task.deal&.name
+json.pipeline_id task.deal&.pipeline_id
+json.pipeline_name task.deal&.pipeline&.name
+json.stage_name task.deal&.stage&.name
+json.contact_id task.contact_id
+json.contact_name task.contact&.name
+json.updated_at task.updated_at.to_i

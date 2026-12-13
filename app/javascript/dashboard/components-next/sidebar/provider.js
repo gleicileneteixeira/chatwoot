@@ -6,8 +6,10 @@ import { useUISettings } from 'dashboard/composables/useUISettings';
 const SidebarControl = Symbol('SidebarControl');
 
 const MIN_WIDTH = 56;
-const DEFAULT_WIDTH = MIN_WIDTH;
 const EXPANDED_WIDTH = 200;
+// Sidebar starts expanded so inboxes, labels and their counts are visible
+// and clickable right away; collapsing is an explicit user choice.
+const DEFAULT_WIDTH = EXPANDED_WIDTH;
 const COLLAPSED_THRESHOLD = 160;
 const MAX_WIDTH = 320;
 

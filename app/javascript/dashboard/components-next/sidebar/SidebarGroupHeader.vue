@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store.js';
 import Icon from 'next/icon/Icon.vue';
+import SidebarSortMenu from './SidebarSortMenu.vue';
 
 const props = defineProps({
   to: { type: [Object, String], default: '' },
@@ -12,9 +13,11 @@ const props = defineProps({
   isActive: { type: Boolean, default: false },
   hasActiveChild: { type: Boolean, default: false },
   getterKeys: { type: Object, default: () => ({}) },
+  sortOptions: { type: Array, default: () => [] },
+  activeSort: { type: String, default: '' },
 });
 
-const emit = defineEmits(['toggle']);
+const emit = defineEmits(['toggle', 'update-sort']);
 
 const showBadge = useMapGetter(props.getterKeys.badge);
 const dynamicCount = useMapGetter(props.getterKeys.count);
@@ -29,6 +32,7 @@ const count = computed(() =>
     class="flex items-center gap-2 px-1.5 py-1 rounded-lg h-8 min-w-0"
     role="button"
     draggable="false"
+    :aria-expanded="expandable ? isExpanded : undefined"
     :to="to"
     :title="label"
     :class="{
@@ -64,11 +68,17 @@ const count = computed(() =>
         {{ count }}
       </span>
     </div>
+    <span v-if="sortOptions.length" @click.stop>
+      <SidebarSortMenu
+        :active-sort="activeSort"
+        :options="sortOptions"
+        @sort="sortBy => emit('update-sort', sortBy)"
+      />
+    </span>
     <span
       v-if="expandable"
-      v-show="isExpanded"
-      class="i-lucide-chevron-up size-3"
-      @click.stop="emit('toggle')"
+      class="size-3.5 flex-shrink-0 text-n-slate-10"
+      :class="isExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
     />
   </component>
 </template>

@@ -8,4 +8,6 @@ export const LOCAL_STORAGE_KEYS = {
   MESSAGE_REPLY_TO: 'messageReplyTo',
   RECENT_SEARCHES: 'recentSearches',
   SIDEBAR_MINIMIZED_SECTIONS: 'sidebarMinimizedSections',
+  LEADS_RESOLVED_PERIOD: 'leadsResolvedPeriod',
+  LEADS_COLUMN_PERIODS: 'leadsColumnPeriods',
 };

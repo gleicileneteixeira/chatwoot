@@ -11,6 +11,14 @@ class DealNotesAPI extends ApiClient {
   }
 
   create(dealId, data) {
+    if (data.attachments?.length) {
+      const formData = new FormData();
+      formData.append('deal_note[body]', data.body || '');
+      data.attachments.forEach(file =>
+        formData.append('deal_note[attachments][]', file)
+      );
+      return axios.post(`${this.url}/${dealId}/notes`, formData);
+    }
     return axios.post(`${this.url}/${dealId}/notes`, { deal_note: data });
   }
 

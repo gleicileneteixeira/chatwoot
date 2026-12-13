@@ -20,7 +20,9 @@ class Api::V1::Accounts::Deals::EventsController < Api::V1::Accounts::BaseContro
   end
 
   def update
+    previous_scheduled_at = @event.scheduled_at
     @event.update!(permitted_params)
+    record_task_postponed(previous_scheduled_at)
     trigger_task_automations
   end
 
@@ -47,6 +49,21 @@ class Api::V1::Accounts::Deals::EventsController < Api::V1::Accounts::BaseContro
     ).perform
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: Current.account).capture_exception
+  end
+
+  # Adiar a tarefa (mudar o vencimento para depois) entra na linha do
+  # tempo do negócio; editar título etc. não gera registro.
+  def record_task_postponed(previous_scheduled_at)
+    return unless @event.activity? && previous_scheduled_at.present? && @event.scheduled_at.present?
+    return unless @event.scheduled_at > previous_scheduled_at
+
+    @deal.events.create!(
+      account: Current.account, contact: @deal.contact, kind: 'deal_task_postponed',
+      title: I18n.t('deals.history.task_postponed', title: @event.title, default: @event.title),
+      content: @event.scheduled_at.iso8601
+    )
+  rescue StandardError => e
+    Rails.logger.error("[DealEvents] postponed record failed: #{e.message}")
   end
 
   def fetch_deal

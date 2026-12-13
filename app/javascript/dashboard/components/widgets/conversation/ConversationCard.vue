@@ -12,6 +12,7 @@ import UnreadBadge from 'dashboard/components-next/Conversation/ConversationCard
 import SLACardLabel from './components/SLACardLabel.vue';
 import VoiceCallStatus from './VoiceCallStatus.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
+import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
 
 const props = defineProps({
   chat: { type: Object, required: true },
@@ -195,7 +196,15 @@ watch(
         class="conversation--user text-sm my-0 mx-2 capitalize pt-0.5 text-ellipsis overflow-hidden whitespace-nowrap flex-1 min-w-0 ltr:pr-16 rtl:pl-16 text-n-slate-12"
         :class="hasUnread ? 'font-semibold' : 'font-medium'"
       >
-        {{ conversationTitle }}
+        <ContactHovercard
+          v-if="!chat.group"
+          :contact-id="currentContact.id"
+          :contact-name="currentContact.name"
+          :conversation-display-id="chat.id"
+        >
+          <span class="truncate">{{ conversationTitle }}</span>
+        </ContactHovercard>
+        <template v-else>{{ conversationTitle }}</template>
       </h4>
       <p
         v-if="chat.group && chat.group_contacts_count"

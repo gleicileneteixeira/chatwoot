@@ -5,10 +5,13 @@ class Whatsapp::OneoffUnoapiCampaignService
     raise "Invalid campaign #{campaign.id}" if inbox.inbox_type != 'Whatsapp' || channel.provider != 'unoapi' || !campaign.one_off?
     raise 'Completed Campaign' if campaign.completed?
 
-    # marks campaign completed so that other jobs won't pick it up
-    campaign.completed!
+    # Tracked campaigns (spreadsheet/send window) stay processing until every
+    # lead log reaches a final state; plain campaigns keep the legacy
+    # completed-right-away behaviour so other jobs won't pick them up.
+    campaign.completed! unless campaign.lead_tracking?
 
     process_audience(campaign.audience)
+    campaign.complete_if_all_leads_done! if campaign.lead_tracking?
   end
 
   private
@@ -27,8 +30,20 @@ class Whatsapp::OneoffUnoapiCampaignService
     processed_manual = manual_entries.map do |a|
       update_audience(a.symbolize_keys)
     end
+    lead_logs = campaign.lead_tracking? ? Campaigns::LeadLogBuilder.new(campaign: campaign).perform(full_audience) : {}
     full_audience.each do |a|
       aa = update_audience(a.symbolize_keys)
+      if campaign.lead_tracking?
+        phone = Campaigns::SpreadsheetImportService.normalize_phone(aa[:phone_number])
+        log = phone.present? ? lead_logs[phone] : nil
+        # Invalid/duplicate leads already sit in the log as skipped.
+        next if log.blank?
+
+        aa[:campaign_log_id] = log.id
+        aa[:phone_number] = phone
+        aa[:variables] = log.variables if aa[:variables].blank?
+        aa[:status] = :scheduled
+      end
       interval = schedule_job(campaign, aa, interval) if aa[:status] == :scheduled
     end
     # rubocop:disable Rails/SkipsModelValidations

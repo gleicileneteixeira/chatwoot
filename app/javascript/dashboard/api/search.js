@@ -59,6 +59,17 @@ class SearchAPI extends ApiClient {
       },
     });
   }
+
+  // Busca avançada global: contatos, negócios e tarefas com filtros
+  // básicos por tipo. Parâmetro vazio não vai para o servidor.
+  advanced(params = {}) {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(
+        ([, value]) => value !== '' && value !== null && value !== undefined
+      )
+    );
+    return axios.get(`${this.url}/advanced`, { params: cleanParams });
+  }
 }
 
 export default new SearchAPI();

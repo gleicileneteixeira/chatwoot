@@ -266,15 +266,17 @@ module Kanban
     # Notificação do Chatwoot para o responsável, na conversa do negócio.
     # Sem conversa no negócio não há onde ancorar a notificação.
     def notify_assignee
-      assignee = @deal.assignee
-      return 'sem responsável' if assignee.blank?
+      users = @deal.responsible_users
+      return 'sem responsável' if users.empty?
       return 'sem conversa' if @deal.conversation.blank?
 
-      NotificationBuilder.new(
-        notification_type: 'conversation_mention', user: assignee,
-        account: @deal.account, primary_actor: @deal.conversation
-      ).perform
-      "responsável notificado"
+      users.each do |user|
+        NotificationBuilder.new(
+          notification_type: 'conversation_mention', user: user,
+          account: @deal.account, primary_actor: @deal.conversation
+        ).perform
+      end
+      'responsáveis notificados'
     end
 
     def describe_action(action, result)

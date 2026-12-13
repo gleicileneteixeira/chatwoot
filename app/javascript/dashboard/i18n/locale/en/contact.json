@@ -267,7 +267,7 @@
   },
   "MERGE_CONTACTS": {
     "TITLE": "Merge contacts",
-    "DESCRIPTION": "Merge contacts to combine two profiles into one, including all attributes and conversations. In case of conflict, the Primary contact’s attributes will take precedence.",
+    "DESCRIPTION": "This contact stays as the primary one. Choose the duplicate to absorb, including conversations, deals, tasks and attributes.",
     "PRIMARY": {
       "TITLE": "Primary contact",
       "HELP_LABEL": "To be deleted"
@@ -558,23 +558,38 @@
         }
       },
       "MERGE": {
-        "TITLE": "Merge contact",
-        "DESCRIPTION": "Combine two profiles into one, including all attributes and conversations. In case of conflict, the primary contact’s attributes will take precedence.",
+        "TITLE": "Merge duplicate contact",
+        "DESCRIPTION": "This contact stays as the primary one. Choose the duplicate to absorb: its conversations, deals, tasks, notes and labels move here. Filled fields of the primary contact are never overwritten.",
         "PRIMARY": "Primary contact",
-        "PRIMARY_HELP_LABEL": "To be saved",
-        "PRIMARY_REQUIRED_ERROR": "Please select a contact to merge with before proceeding",
-        "PARENT": "To be merged",
-        "PARENT_HELP_LABEL": "To be deleted",
+        "PRIMARY_HELP_LABEL": "Stays",
+        "DUPLICATE": "Duplicate contact",
+        "DUPLICATE_HELP_LABEL": "Will be absorbed",
+        "DUPLICATE_REQUIRED_ERROR": "Please select the duplicate contact before proceeding",
         "EMPTY_STATE": "No contacts found",
-        "PLACEHOLDER": "Search for primary contact",
+        "PLACEHOLDER": "Search for the duplicate contact",
         "SEARCH_PLACEHOLDER": "Search for a contact",
         "SEARCH_ERROR_MESSAGE": "Could not search for contacts. Please try again later.",
-        "SUCCESS_MESSAGE": "Contact merged successfully",
+        "PREVIEW_ERROR_MESSAGE": "Could not load what will move along. Please try again.",
+        "SUCCESS_MESSAGE": "Contacts merged successfully",
         "ERROR_MESSAGE": "Could not merge contacts, try again!",
         "IS_SEARCHING": "Searching...",
+        "LOADING_PREVIEW": "Loading what will move along...",
+        "CONFIRM_TITLE": "Confirmation",
+        "CONFIRM_DESCRIPTION": "{duplicateName} will be absorbed by {primaryName} and deleted. This is what moves along:",
+        "NOTHING_TO_MOVE": "Nothing to move: the duplicate has no conversations, deals, tasks or notes.",
+        "IRREVERSIBLE_WARNING": "This cannot be undone.",
+        "COUNTS": {
+          "CONVERSATIONS": "Conversations",
+          "DEALS": "Deals",
+          "ADDITIONAL_DEALS": "Deals as additional contact",
+          "TASKS": "Tasks",
+          "NOTES": "Notes",
+          "SCHEDULED_MESSAGES": "Scheduled messages",
+          "LABELS": "Labels"
+        },
         "BUTTONS": {
           "CANCEL": "Cancel",
-          "CONFIRM": "Merge contact"
+          "CONFIRM": "Merge contacts"
         }
       },
       "NOTES": {

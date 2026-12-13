@@ -55,9 +55,27 @@ const deleteFlow = async flow => {
 };
 
 const triggerLabel = flow =>
-  flow.trigger_type === 'webhook'
-    ? t('CONVERSATION_FLOW.LIST.TRIGGER_WEBHOOK')
-    : t('CONVERSATION_FLOW.LIST.TRIGGER_CONVERSATION');
+  t(`CONVERSATION_FLOW.TRIGGERS.${(flow.trigger_type || 'conversation_created').toUpperCase()}`);
+
+const runsByFlow = ref({});
+const openRunsId = ref(null);
+const toggleRuns = async flow => {
+  if (openRunsId.value === flow.id) {
+    openRunsId.value = null;
+    return;
+  }
+  openRunsId.value = flow.id;
+  if (!runsByFlow.value[flow.id]) {
+    try {
+      const { data } = await ConversationFlowsAPI.runs(flow.id);
+      runsByFlow.value[flow.id] = data.payload || [];
+    } catch {
+      runsByFlow.value[flow.id] = [];
+      useAlert(t('CONVERSATION_FLOW.LIST.RUNS_ERROR'));
+    }
+  }
+};
+const runStatusLabel = status => t(`CONVERSATION_FLOW.RUN_STATUS.${status.toUpperCase()}`);
 
 onMounted(loadFlows);
 </script>
@@ -119,10 +137,30 @@ onMounted(loadFlows);
           @click="openFlow(flow)"
         />
         <Button
+          variant="secondary"
+          :label="t('CONVERSATION_FLOW.LIST.RUNS')"
+          @click="toggleRuns(flow)"
+        />
+        <Button
           variant="destructive"
           :label="t('CONVERSATION_FLOW.LIST.DELETE')"
           @click="deleteFlow(flow)"
         />
+        <div v-if="openRunsId === flow.id" class="w-full rounded-xl bg-n-alpha-2 p-3">
+          <p v-if="!(runsByFlow[flow.id] || []).length" class="text-xs text-n-slate-11">
+            {{ t('CONVERSATION_FLOW.LIST.RUNS_EMPTY') }}
+          </p>
+          <div v-for="run in runsByFlow[flow.id] || []" :key="run.id" class="mb-3 last:mb-0">
+            <p class="text-xs font-semibold text-n-slate-12">
+              #{{ run.id }} · {{ runStatusLabel(run.status) }} · {{ new Date(run.created_at).toLocaleString() }}
+            </p>
+            <ul class="mt-1 space-y-0.5">
+              <li v-for="(line, index) in run.log || []" :key="index" class="break-words text-xs text-n-slate-11">
+                {{ line.entry }}
+              </li>
+            </ul>
+          </div>
+        </div>
       </div>
     </div>
   </SettingsLayout>

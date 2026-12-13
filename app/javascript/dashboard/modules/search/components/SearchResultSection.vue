@@ -51,7 +51,11 @@ const titleCase = computed(() => props.title.toLowerCase());
         class="text-n-slate-11 size-4 flex-shrink-0 mt-[3px]"
       />
       <p class="mx-2 my-0 text-center text-n-slate-11">
-        {{ $t('SEARCH.EMPTY_STATE', { item: titleCase, query }) }}
+        {{
+          query
+            ? $t('SEARCH.EMPTY_STATE', { item: titleCase, query })
+            : $t('SEARCH.ADVANCED.EMPTY_FILTERED')
+        }}
       </p>
     </div>
   </section>

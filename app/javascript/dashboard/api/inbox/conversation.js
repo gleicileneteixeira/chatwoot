@@ -16,8 +16,14 @@ class ConversationApi extends ApiClient {
     teamId,
     conversationType,
     attentionFilter,
+    resolvedPeriod,
+    columnPeriod,
+    periodStart,
+    periodEnd,
+    timeZone,
     sortBy,
     updatedWithin,
+    leadColumnId,
   }) {
     return axios.get(this.url, {
       params: {
@@ -30,8 +36,14 @@ class ConversationApi extends ApiClient {
         labels,
         conversation_type: conversationType,
         attention_filter: attentionFilter,
+        resolved_period: resolvedPeriod,
+        column_period: columnPeriod,
+        period_start: periodStart,
+        period_end: periodEnd,
+        time_zone: timeZone,
         sort_by: sortBy,
         updated_within: updatedWithin,
+        lead_column_id: leadColumnId,
       },
     });
   }
@@ -57,6 +69,13 @@ class ConversationApi extends ApiClient {
     return axios.post(`${this.url}/${conversationId}/toggle_status`, {
       status,
       snoozed_until: snoozedUntil,
+    });
+  }
+
+  // Marca/limpa a coluna personalizada do Leads, sem mudar o status.
+  setLeadColumn({ conversationId, leadColumnId }) {
+    return axios.post(`${this.url}/${conversationId}/lead_column`, {
+      lead_column_id: leadColumnId,
     });
   }
 

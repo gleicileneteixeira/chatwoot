@@ -7,6 +7,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Switch from 'dashboard/components-next/switch/Switch.vue';
 import KanbanConditionRow from './KanbanConditionRow.vue';
+import DealLostReasonsAPI from 'dashboard/api/dealLostReasons';
 
 // Construtor de regra de automação do funil: gatilho → condições → ações.
 // Usado nas Configurações do funil e na sugestão do funil de repescagem.
@@ -45,14 +46,14 @@ const store = useStore();
 const dialogRef = ref(null);
 const isSaving = ref(false);
 
-const LOST_REASON_OPTIONS = [
+const lostReasonNames = ref([
   'Não aprovado',
   'Desistiu',
   'Fechou com outro banco',
   'Sem margem',
   'Documento incompleto',
-  'Outro',
-];
+]);
+const LOST_REASON_OPTIONS = computed(() => [...lostReasonNames.value, 'Outro']);
 
 const triggerOptions = [
   'deal_moved_to_stage',
@@ -183,9 +184,15 @@ const initForm = () => {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
   initForm();
   dialogRef.value?.open?.();
+  try {
+    const { data } = await DealLostReasonsAPI.get({ active: true });
+    lostReasonNames.value = (data.payload || []).map(reason => reason.name);
+  } catch {
+    // Mantém os padrões enquanto o cadastro não responde.
+  }
 });
 
 // Variáveis da mensagem (mesmas da automação de etapa).

@@ -267,7 +267,7 @@
   },
   "MERGE_CONTACTS": {
     "TITLE": "Mesclar contatos",
-    "DESCRIPTION": "Mescle contatos para combinar dois perfis em um, incluindo todos os atributos e conversas. Em caso de conflito, os atributos do contato principal terão prioridade.",
+    "DESCRIPTION": "Este contato fica como principal. Escolha o duplicado para absorver, incluindo conversas, negócios, tarefas e atributos.",
     "PRIMARY": {
       "TITLE": "Contato principal",
       "HELP_LABEL": "Para ser excluído"
@@ -557,20 +557,35 @@
         }
       },
       "MERGE": {
-        "TITLE": "Mesclar contatos",
-        "DESCRIPTION": "Mescle contatos para combinar dois perfis em um, incluindo todos os atributos e conversas. Em caso de conflito, os atributos do contato principal terão prioridade.",
+        "TITLE": "Mesclar contato duplicado",
+        "DESCRIPTION": "Este contato fica como principal. Escolha o duplicado para absorver: conversas, negócios, tarefas, notas e etiquetas dele vêm para cá. Campo preenchido do principal nunca é sobrescrito.",
         "PRIMARY": "Contato principal",
-        "PRIMARY_HELP_LABEL": "A ser salvo",
-        "PRIMARY_REQUIRED_ERROR": "Por favor, selecione um contato para mesclar com este antes de prosseguir",
-        "PARENT": "Para ser mesclado",
-        "PARENT_HELP_LABEL": "Para ser excluído",
+        "PRIMARY_HELP_LABEL": "Fica",
+        "DUPLICATE": "Contato duplicado",
+        "DUPLICATE_HELP_LABEL": "Será absorvido",
+        "DUPLICATE_REQUIRED_ERROR": "Selecione o contato duplicado antes de continuar",
         "EMPTY_STATE": "Nenhum contato encontrado",
-        "PLACEHOLDER": "Pesquisar contato principal",
+        "PLACEHOLDER": "Pesquisar o contato duplicado",
         "SEARCH_PLACEHOLDER": "Pesquisar um contato",
-        "SEARCH_ERROR_MESSAGE": "Não foi possível pesquisar pelo contato. Por favor, tente mais tarde.",
-        "SUCCESS_MESSAGE": "Contato mesclado com sucesso",
-        "ERROR_MESSAGE": "Não foi possível mesclar contatos, tente novamente!",
+        "SEARCH_ERROR_MESSAGE": "Não foi possível pesquisar contatos. Tente novamente mais tarde.",
+        "PREVIEW_ERROR_MESSAGE": "Não foi possível carregar o que vai junto. Tente novamente.",
+        "SUCCESS_MESSAGE": "Contatos mesclados com sucesso",
+        "ERROR_MESSAGE": "Não foi possível mesclar os contatos, tente novamente!",
         "IS_SEARCHING": "Pesquisando...",
+        "LOADING_PREVIEW": "Carregando o que vai junto...",
+        "CONFIRM_TITLE": "Confirmação",
+        "CONFIRM_DESCRIPTION": "{duplicateName} será absorvido por {primaryName} e excluído. Isto é o que vai junto:",
+        "NOTHING_TO_MOVE": "Nada para mover: o duplicado não tem conversas, negócios, tarefas nem notas.",
+        "IRREVERSIBLE_WARNING": "Isso não pode ser desfeito.",
+        "COUNTS": {
+          "CONVERSATIONS": "Conversas",
+          "DEALS": "Negócios",
+          "ADDITIONAL_DEALS": "Negócios como contato adicional",
+          "TASKS": "Tarefas",
+          "NOTES": "Notas",
+          "SCHEDULED_MESSAGES": "Mensagens agendadas",
+          "LABELS": "Etiquetas"
+        },
         "BUTTONS": {
           "CANCEL": "Cancelar",
           "CONFIRM": "Mesclar contatos"

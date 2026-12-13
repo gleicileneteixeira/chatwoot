@@ -154,6 +154,53 @@ describe('SidebarSubGroup', () => {
     expect(wrapper.find('.sidebar-leaf').isVisible()).toBe(false);
   });
 
+  it('keeps a non-collapsible section visible even if it was stored minimized', () => {
+    window.localStorage.setItem(
+      LOCAL_STORAGE_KEYS.SIDEBAR_MINIMIZED_SECTIONS,
+      JSON.stringify({ '1:Conversation:Labels': true })
+    );
+
+    const wrapper = mountSubGroup({
+      name: 'Conversation:Labels',
+      label: 'Labels',
+      collapsible: false,
+    });
+
+    expect(wrapper.find('.sidebar-leaf').isVisible()).toBe(true);
+  });
+
+  it('starts collapsed when defaultCollapsed and nothing is stored', () => {
+    const wrapper = mountSubGroup({ defaultCollapsed: true });
+
+    expect(wrapper.find('button').attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('.sidebar-leaf').isVisible()).toBe(false);
+  });
+
+  it('expands a defaultCollapsed section on click and remembers the choice', async () => {
+    const wrapper = mountSubGroup({ defaultCollapsed: true });
+
+    await wrapper.find('button').trigger('click');
+
+    const storedSections = JSON.parse(
+      window.localStorage.getItem(LOCAL_STORAGE_KEYS.SIDEBAR_MINIMIZED_SECTIONS)
+    );
+    expect(wrapper.find('button').attributes('aria-expanded')).toBe('true');
+    expect(wrapper.find('.sidebar-leaf').isVisible()).toBe(true);
+    expect(storedSections).toEqual({ '1:Conversation:Teams': false });
+  });
+
+  it('keeps a defaultCollapsed section expanded when stored as expanded', () => {
+    window.localStorage.setItem(
+      LOCAL_STORAGE_KEYS.SIDEBAR_MINIMIZED_SECTIONS,
+      JSON.stringify({ '1:Conversation:Teams': false })
+    );
+
+    const wrapper = mountSubGroup({ defaultCollapsed: true });
+
+    expect(wrapper.find('button').attributes('aria-expanded')).toBe('true');
+    expect(wrapper.find('.sidebar-leaf').isVisible()).toBe(true);
+  });
+
   it('expands a stored minimized section when one of its children is active', () => {
     window.localStorage.setItem(
       LOCAL_STORAGE_KEYS.SIDEBAR_MINIMIZED_SECTIONS,

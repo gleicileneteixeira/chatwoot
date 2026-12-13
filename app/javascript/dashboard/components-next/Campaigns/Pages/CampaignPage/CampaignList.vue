@@ -16,11 +16,12 @@ defineProps({
   },
 });
 
-const emit = defineEmits(['edit', 'delete', 'duplicate']);
+const emit = defineEmits(['edit', 'delete', 'duplicate', 'logs']);
 
 const handleEdit = campaign => emit('edit', campaign);
 const handleDelete = campaign => emit('delete', campaign);
 const handleDuplicate = campaign => emit('duplicate', campaign);
+const handleLogs = campaign => emit('logs', campaign);
 </script>
 
 <template>
@@ -37,9 +38,11 @@ const handleDuplicate = campaign => emit('duplicate', campaign);
       :scheduled-at="campaign.scheduled_at"
       :is-live-chat-type="isLiveChatType"
       :show-duplicate="showDuplicate"
+      :show-logs="campaign.lead_tracking"
       @edit="handleEdit(campaign)"
       @delete="handleDelete(campaign)"
       @duplicate="handleDuplicate(campaign)"
+      @logs="handleLogs(campaign)"
     />
   </div>
 </template>

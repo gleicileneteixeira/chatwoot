@@ -10,6 +10,7 @@ import {
   setDirectUploadAuthHeaders,
 } from 'dashboard/helper/directUploadsHelper';
 import ConversationFlowsAPI from 'dashboard/api/conversationFlows';
+import PipelinesAPI from 'dashboard/api/pipelines';
 import SettingsLayout from '../SettingsLayout.vue';
 import BaseSettingsHeader from '../components/BaseSettingsHeader.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -44,6 +45,20 @@ const BLOCK_DEFS = [
   { type: 'ai_agent', icon: 'i-lucide-bot', chip: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300', strip: 'bg-violet-500' },
   { type: 'wait_reply', icon: 'i-lucide-hourglass', chip: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300', strip: 'bg-yellow-500' },
   { type: 'capture_input', icon: 'i-lucide-keyboard', chip: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300', strip: 'bg-pink-500' },
+  { type: 'move_deal_stage', icon: 'i-lucide-kanban-square', chip: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300', strip: 'bg-orange-500' },
+  { type: 'create_deal', icon: 'i-lucide-handshake', chip: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300', strip: 'bg-emerald-600' },
+  { type: 'add_contact_labels', icon: 'i-lucide-user-tag', chip: 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/40 dark:text-fuchsia-300', strip: 'bg-fuchsia-600' },
+  { type: 'remove_contact_labels', icon: 'i-lucide-user-x', chip: 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300', strip: 'bg-pink-600' },
+  { type: 'notify_agent', icon: 'i-lucide-bell-ring', chip: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300', strip: 'bg-red-500' },
+  { type: 'send_audio', icon: 'i-lucide-audio-lines', chip: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300', strip: 'bg-sky-600' },
+  { type: 'set_variable', icon: 'i-lucide-variable', chip: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300', strip: 'bg-violet-600' },
+];
+
+const TRIGGER_TYPES = [
+  'conversation_created', 'message_received', 'message_sent',
+  'conversation_status_changed', 'label_added',
+  'deal_created', 'deal_moved_to_stage', 'deal_won', 'deal_lost',
+  'webhook',
 ];
 
 const blockDef = type => BLOCK_DEFS.find(def => def.type === type) || BLOCK_DEFS[0];
@@ -53,6 +68,7 @@ const flow = ref({
   id: null,
   name: '',
   trigger_type: 'conversation_created',
+  trigger_config: { keywords: [], keyword_operator: 'contains', only_unassigned: false, stage_id: '', pipeline_id: '', label: '', status: '' },
   inbox_id: null,
   active: true,
   webhook_token: '',
@@ -67,6 +83,18 @@ const inboxes = computed(() => store.getters['inboxes/getInboxes'] || []);
 const agents = computed(() => store.getters['agents/getAgents'] || []);
 const teams = computed(() => store.getters['teams/getTeams'] || []);
 const labels = computed(() => store.getters['labels/getLabels'] || []);
+const pipelines = ref([]);
+const allStages = computed(() =>
+  pipelines.value.flatMap(pipeline =>
+    (pipeline.stages || []).map(stage => ({ ...stage, pipelineName: pipeline.name }))
+  )
+);
+const keywordsText = computed({
+  get: () => (flow.value.trigger_config.keywords || []).join(', '),
+  set: value => {
+    flow.value.trigger_config.keywords = value.split(',').map(k => k.trim()).filter(Boolean);
+  },
+});
 
 const selectedStep = computed(() =>
   steps.value.find(step => step.uid === selectedUid.value)
@@ -111,6 +139,19 @@ const defaultConfig = type => {
       return { timeout_minutes: 30, timeout_action: 'resolve', timeout_message: '', timeout_next_step_id: '' };
     case 'capture_input':
       return { field: 'resposta', timeout_minutes: 30, timeout_action: 'resolve', timeout_message: '', timeout_next_step_id: '' };
+    case 'move_deal_stage':
+      return { stage_id: '', next_stage: false };
+    case 'create_deal':
+      return { pipeline_id: '', stage_id: '', name: '{{contato.nome}}', amount: 0, avoid_duplicate: true };
+    case 'add_contact_labels':
+    case 'remove_contact_labels':
+      return { labels: [] };
+    case 'notify_agent':
+      return { agent_id: '', message: '' };
+    case 'send_audio':
+      return { media_type: 'audio', blob_signed_id: '', file_name: '', caption: '' };
+    case 'set_variable':
+      return { field: '', value: '' };
     default:
       return {};
   }
@@ -249,6 +290,7 @@ const loadFlow = async () => {
       id: payload.id,
       name: payload.name,
       trigger_type: payload.trigger_type,
+      trigger_config: { keywords: [], keyword_operator: 'contains', only_unassigned: false, stage_id: '', pipeline_id: '', label: '', status: '', ...(payload.trigger_config || {}) },
       inbox_id: payload.inbox_id,
       active: payload.active,
       webhook_token: payload.webhook_token,
@@ -317,6 +359,7 @@ const saveFlow = async () => {
     const basePayload = {
       name: flow.value.name,
       trigger_type: flow.value.trigger_type,
+      trigger_config: flow.value.trigger_config,
       inbox_id: flow.value.inbox_id || null,
       active: flow.value.active,
       steps_attributes: buildStepsPayload({}, false),
@@ -378,6 +421,7 @@ onMounted(async () => {
   if (!agents.value.length) store.dispatch('agents/get').catch(() => {});
   if (!teams.value.length) store.dispatch('teams/get').catch(() => {});
   if (!labels.value.length) store.dispatch('labels/get').catch(() => {});
+  PipelinesAPI.get().then(({ data }) => { pipelines.value = data.payload || []; }).catch(() => {});
   loadFlow();
 });
 </script>
@@ -432,13 +476,54 @@ onMounted(async () => {
           v-model="flow.trigger_type"
           class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12"
         >
-          <option value="conversation_created">{{ t('CONVERSATION_FLOW.BUILDER.TRIGGER_CONVERSATION') }}</option>
-          <option value="webhook">{{ t('CONVERSATION_FLOW.BUILDER.TRIGGER_WEBHOOK') }}</option>
+          <option v-for="trigger in TRIGGER_TYPES" :key="trigger" :value="trigger">
+            {{ t(`CONVERSATION_FLOW.TRIGGERS.${trigger.toUpperCase()}`) }}
+          </option>
         </select>
       </label>
       <label class="flex cursor-pointer items-center gap-2 pb-2 text-xs text-n-slate-11">
         <input v-model="flow.active" type="checkbox" class="h-4 w-4 accent-n-brand" />
         {{ t('CONVERSATION_FLOW.BUILDER.ACTIVE') }}
+      </label>
+    </div>
+
+    <div class="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-n-strong bg-n-background p-4">
+      <label v-if="['message_received', 'message_sent'].includes(flow.trigger_type)" class="min-w-56 flex-1">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.KEYWORDS') }}</span>
+        <input v-model="keywordsText" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.KEYWORDS_PLACEHOLDER')" />
+      </label>
+      <label v-if="['message_received', 'message_sent'].includes(flow.trigger_type)" class="min-w-40">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.KEYWORD_OPERATOR') }}</span>
+        <select v-model="flow.trigger_config.keyword_operator" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+          <option value="contains">{{ t('CONVERSATION_FLOW.BUILDER.OP_CONTAINS') }}</option>
+          <option value="equals">{{ t('CONVERSATION_FLOW.BUILDER.OP_EQUALS') }}</option>
+          <option value="starts_with">{{ t('CONVERSATION_FLOW.BUILDER.OP_STARTS_WITH') }}</option>
+        </select>
+      </label>
+      <label v-if="flow.trigger_type === 'deal_moved_to_stage'" class="min-w-56 flex-1">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.STAGE') }}</span>
+        <select v-model="flow.trigger_config.stage_id" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+          <option value="">{{ t('CONVERSATION_FLOW.BUILDER.ANY_STAGE') }}</option>
+          <option v-for="stage in allStages" :key="stage.id" :value="stage.id">{{ stage.pipelineName }} · {{ stage.name }}</option>
+        </select>
+      </label>
+      <label v-if="flow.trigger_type === 'label_added'" class="min-w-56 flex-1">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.LABEL') }}</span>
+        <input v-model="flow.trigger_config.label" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+      </label>
+      <label v-if="flow.trigger_type === 'conversation_status_changed'" class="min-w-48 flex-1">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.NEW_STATUS') }}</span>
+        <select v-model="flow.trigger_config.status" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+          <option value="">{{ t('CONVERSATION_FLOW.BUILDER.ANY_STATUS') }}</option>
+          <option value="open">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_OPEN') }}</option>
+          <option value="pending">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_PENDING') }}</option>
+          <option value="resolved">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_RESOLVED') }}</option>
+          <option value="snoozed">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_SNOOZED') }}</option>
+        </select>
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 pb-2 text-xs text-n-slate-11">
+        <input v-model="flow.trigger_config.only_unassigned" type="checkbox" class="h-4 w-4 accent-n-brand" />
+        {{ t('CONVERSATION_FLOW.BUILDER.ONLY_UNASSIGNED') }}
       </label>
     </div>
 
@@ -719,6 +804,66 @@ onMounted(async () => {
                 <option v-for="step in steps" :key="step.uid" :value="step.uid">{{ stepTitle(step) }}</option>
               </select>
             </template>
+          </template>
+
+          <template v-if="selectedStep.block_type === 'move_deal_stage'">
+            <label class="mb-2 flex cursor-pointer items-center gap-2 text-xs text-n-slate-11">
+              <input v-model="selectedStep.config.next_stage" type="checkbox" class="h-4 w-4 accent-n-brand" />
+              {{ t('CONVERSATION_FLOW.BUILDER.NEXT_STAGE') }}
+            </label>
+            <template v-if="!selectedStep.config.next_stage">
+              <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.STAGE') }}</label>
+              <select v-model="selectedStep.config.stage_id" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+                <option value="">{{ t('CONVERSATION_FLOW.BUILDER.CHOOSE') }}</option>
+                <option v-for="stage in allStages" :key="stage.id" :value="stage.id">{{ stage.pipelineName }} · {{ stage.name }}</option>
+              </select>
+            </template>
+          </template>
+
+          <template v-if="selectedStep.block_type === 'create_deal'">
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.PIPELINE') }}</label>
+            <select v-model="selectedStep.config.pipeline_id" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+              <option value="">{{ t('CONVERSATION_FLOW.BUILDER.FIRST_PIPELINE') }}</option>
+              <option v-for="pipeline in pipelines" :key="pipeline.id" :value="pipeline.id">{{ pipeline.name }}</option>
+            </select>
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.DEAL_NAME') }}</label>
+            <input v-model="selectedStep.config.name" type="text" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            <label class="flex cursor-pointer items-center gap-2 text-xs text-n-slate-11">
+              <input v-model="selectedStep.config.avoid_duplicate" type="checkbox" class="h-4 w-4 accent-n-brand" />
+              {{ t('CONVERSATION_FLOW.BUILDER.AVOID_DUPLICATE') }}
+            </label>
+          </template>
+
+          <template v-if="selectedStep.block_type === 'add_contact_labels' || selectedStep.block_type === 'remove_contact_labels'">
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.LABELS') }}</label>
+            <input :value="labelsText(selectedStep)" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.LABELS_PLACEHOLDER')" @input="onLabelsInput(selectedStep, $event)" />
+            <div class="mt-2 flex flex-wrap gap-1">
+              <button v-for="label in labels" :key="label.id" type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="selectedStep.config.labels = [...new Set([...(selectedStep.config.labels || []), label.title])]">{{ label.title }}</button>
+            </div>
+          </template>
+
+          <template v-if="selectedStep.block_type === 'notify_agent'">
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AGENT') }}</label>
+            <select v-model="selectedStep.config.agent_id" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+              <option value="">{{ t('CONVERSATION_FLOW.BUILDER.ASSIGNEE') }}</option>
+              <option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.name }}</option>
+            </select>
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.MESSAGE') }}</label>
+            <textarea v-model="selectedStep.config.message" rows="3" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+          </template>
+
+          <template v-if="selectedStep.block_type === 'send_audio'">
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.FILE') }}</label>
+            <input type="file" accept="audio/*" class="w-full text-sm" @change="onFileSelected(selectedStep, $event)" />
+            <p v-if="selectedStep.config.file_name" class="mt-2 text-xs text-n-slate-11">{{ selectedStep.config.file_name }}</p>
+            <p v-if="uploading" class="mt-2 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.UPLOADING') }}</p>
+          </template>
+
+          <template v-if="selectedStep.block_type === 'set_variable'">
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CAPTURE_FIELD') }}</label>
+            <input v-model="selectedStep.config.field" type="text" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.VARIABLE_VALUE') }}</label>
+            <input v-model="selectedStep.config.value" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
           </template>
 
           <p v-if="['start', 'unassign_agent', 'unassign_team', 'resolve_conversation', 'reopen_conversation'].includes(selectedStep.block_type)" class="text-xs text-n-slate-11">

@@ -13,6 +13,8 @@ const props = defineProps({
   component: { type: Function, default: null },
   badgeCount: { type: [Number, String], default: 0 },
   hideTreeLine: { type: Boolean, default: false },
+  // Rendered by the parent group as a separator after this leaf.
+  dividerAfter: { type: Boolean, default: false },
   thinTreeLine: { type: Boolean, default: false },
 });
 
