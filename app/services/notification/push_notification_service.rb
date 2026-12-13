@@ -49,6 +49,8 @@ class Notification::PushNotificationService
       tag: "conversation_#{conversation.account_id}_#{conversation.display_id}",
       renotify: true,
       unread_count: unread_count,
+      account_id: conversation.account_id,
+      conversation_id: conversation.display_id,
       url: push_url
     }
   end

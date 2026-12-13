@@ -182,9 +182,28 @@ class Notification < ApplicationRecord
 
     if content.present?
       transform_user_mention_content(content.truncate_words(10))
+    elsif attachments.present?
+      attachment_preview(actor, attachments.first)
     else
-      attachments.present? ? I18n.t('notifications.attachment') : I18n.t('notifications.no_content')
+      localized { I18n.t('notifications.no_content') }
     end
+  end
+
+  # Prévia por tipo de mídia, no idioma da usuária/conta: áudio vira
+  # "Áudio", não "Attachment" genérico em inglês.
+  def attachment_preview(actor, attachment)
+    type = actor.try(:content_type).to_s == 'sticker' ? 'sticker' : attachment.file_type.to_s
+    localized do
+      I18n.t("notifications.attachment_types.#{type}", default: I18n.t('notifications.attachment'))
+    end
+  end
+
+  def localized(&)
+    locale = user&.ui_settings&.dig('locale').presence || account&.locale
+    available = I18n.available_locales.map(&:to_s)
+    safe = available.include?(locale.to_s) ? locale.to_s : locale.to_s.split('_').first
+    safe = I18n.default_locale.to_s unless available.include?(safe)
+    I18n.with_locale(safe, &)
   end
 
   def process_notification_delivery

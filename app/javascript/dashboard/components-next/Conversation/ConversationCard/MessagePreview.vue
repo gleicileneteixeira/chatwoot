@@ -65,7 +65,26 @@ const attachmentIcon = computed(() => {
 });
 
 const attachmentMessageContent = computed(() => {
-  return `CHAT_LIST.ATTACHMENTS.${lastMessageFileType.value}.CONTENT`;
+  const known = [
+    'image',
+    'audio',
+    'video',
+    'file',
+    'location',
+    'fallback',
+    'share',
+    'story_mention',
+    'contact',
+    'ig_reel',
+    'ig_post',
+    'ig_story',
+    'embed',
+    'sticker',
+  ];
+  const type = known.includes(lastMessageFileType.value)
+    ? lastMessageFileType.value
+    : 'file';
+  return `CHAT_LIST.ATTACHMENTS.${type}.CONTENT`;
 });
 
 const isMessageSticker = computed(() => {
@@ -127,7 +146,7 @@ const isMessageSticker = computed(() => {
         class="inline-grid grid-flow-col auto-cols-max items-center gap-1"
       >
         <Icon icon="i-lucide-image" class="size-3.5" />
-        {{ $t('CHAT_LIST.ATTACHMENTS.image.CONTENT') }}
+        {{ $t('CHAT_LIST.ATTACHMENTS.sticker.CONTENT') }}
       </span>
 
       <template v-else-if="message.content">

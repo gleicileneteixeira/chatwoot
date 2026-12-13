@@ -83,6 +83,14 @@ class Conversation < ApplicationRecord
   enum status: { open: 0, resolved: 1, pending: 2, snoozed: 3 }
   enum priority: { low: 0, medium: 1, high: 2, urgent: 3 }
 
+  # Posição estável do card no kanban de Leads: responder ou chegar
+  # mensagem mexe no last_activity_at, mas não nesta posição. Só
+  # arrastar manualmente (ou mudar de coluna, que vai para o fim da
+  # fila) muda a ordem.
+  scope :sort_on_lead_position, lambda { |_direction|
+    order(Arel.sql('conversations.lead_position ASC NULLS LAST'))
+      .order(last_activity_at: :desc, id: :desc)
+  }
   scope :unassigned, -> { where(assignee_id: nil) }
   scope :assigned, -> { where.not(assignee_id: nil) }
   scope :assigned_to, ->(agent) { where(assignee_id: agent.id) }
@@ -133,8 +141,10 @@ class Conversation < ApplicationRecord
   has_many :additional_contacts, through: :group_contacts, source: :contact
 
   before_save :ensure_snooze_until_reset
+  before_save :assign_lead_position_at_queue_end
   before_create :determine_conversation_status
   before_create :ensure_waiting_since
+  before_create :assign_lead_position_at_top
 
   after_update_commit :execute_after_update_commit_callbacks
   after_create_commit :notify_conversation_creation
@@ -143,6 +153,19 @@ class Conversation < ApplicationRecord
   after_destroy_commit :notify_conversation_deletion
 
   delegate :auto_resolve_after, to: :account
+
+  LEAD_POSITION_STEP = 1024.0
+
+  # Escopo da coluna do Leads onde o card mora: personalizada manda;
+  # sem marca, vale a coluna do status.
+  def lead_board_scope(status_value = status, lead_column_id_value = lead_column_id)
+    scope = self.class.where(account_id: account_id).where.not(id: id)
+    if lead_column_id_value.present?
+      scope.where(lead_column_id: lead_column_id_value)
+    else
+      scope.where(lead_column_id: nil, status: self.class.statuses[status_value.to_s])
+    end
+  end
 
   def can_reply?
     Conversations::MessageWindowService.new(self).can_reply?
@@ -301,6 +324,29 @@ class Conversation < ApplicationRecord
 
   def ensure_snooze_until_reset
     self.snoozed_until = nil unless snoozed?
+  end
+
+  # Conversa nova entra no topo da coluna dela no Leads, como antes.
+  def assign_lead_position_at_top
+    return if lead_position.present?
+
+    minimum = lead_board_scope.minimum(:lead_position)
+    self.lead_position = minimum ? minimum - LEAD_POSITION_STEP : LEAD_POSITION_STEP
+  end
+
+  # Mudou de coluna no Leads (status ou personalizada): fim da fila
+  # da coluna nova. Responder, receber mensagem ou qualquer outra
+  # atualização não passa por aqui e não reordena o card. Arrastar
+  # dentro da coluna grava lead_position direto e também não passa.
+  def assign_lead_position_at_queue_end
+    return if new_record? || lead_position_changed?
+
+    old_key = lead_column_id_was.present? ? "custom:#{lead_column_id_was}" : status_was.to_s
+    new_key = lead_column_id.present? ? "custom:#{lead_column_id}" : status.to_s
+    return if old_key == new_key
+
+    maximum = lead_board_scope.maximum(:lead_position)
+    self.lead_position = maximum ? maximum + LEAD_POSITION_STEP : LEAD_POSITION_STEP
   end
 
   def ensure_waiting_since

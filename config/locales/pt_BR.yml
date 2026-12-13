@@ -225,6 +225,14 @@ pt_BR:
       sla_missed_next_response: 'Meta de SLA de Próxima Resposta não alcançada para a conversa (#%{display_id})'
       sla_missed_resolution: 'Meta de SLA de Resolução não alcançada para a conversa (#%{display_id})'
     attachment: 'Anexo'
+    attachment_types:
+      audio: 'Áudio'
+      image: 'Imagem'
+      video: 'Vídeo'
+      file: 'Arquivo'
+      location: 'Localização'
+      contact: 'Contato'
+      sticker: 'Figurinha'
     no_content: 'Sem conteúdo'
   conversations:
     captain:

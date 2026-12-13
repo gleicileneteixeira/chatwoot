@@ -132,6 +132,21 @@
       },
       "embed": {
         "CONTENT": "Conteúdo incorporado"
+      },
+      "sticker": {
+        "CONTENT": "Figurinha"
+      },
+      "share": {
+        "CONTENT": "Mensagem compartilhada"
+      },
+      "story_mention": {
+        "CONTENT": "Menção em story"
+      },
+      "ig_post": {
+        "CONTENT": "Publicação do Instagram"
+      },
+      "ig_story": {
+        "CONTENT": "Story do Instagram"
       }
     },
     "CHAT_SORT_BY_FILTER": {

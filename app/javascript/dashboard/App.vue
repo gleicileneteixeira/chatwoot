@@ -24,6 +24,7 @@ import { useUISettings } from 'dashboard/composables/useUISettings';
 import NativeShareInbox from '../native/components/NativeShareInbox.vue';
 import NativePushPrompt from '../native/components/NativePushPrompt.vue';
 import PushNotificationBanner from './components/PushNotificationBanner.vue';
+import NotificationQuickReply from './components/NotificationQuickReply.vue';
 
 export default {
   name: 'App',
@@ -39,6 +40,7 @@ export default {
     NativeShareInbox,
     NativePushPrompt,
     PushNotificationBanner,
+    NotificationQuickReply,
   },
   setup() {
     const router = useRouter();
@@ -201,6 +203,7 @@ export default {
       </transition>
     </router-view>
     <WootSnackbarBox />
+    <NotificationQuickReply v-if="!isNativeApp" />
     <NetworkNotification />
     <NativeShareInbox v-if="isNativeApp" />
     <NativePushPrompt v-if="isNativeApp" />

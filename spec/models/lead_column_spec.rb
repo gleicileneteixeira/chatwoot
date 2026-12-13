@@ -13,6 +13,37 @@ describe LeadColumn do
     expect(conversation.lead_column).to eq(column)
   end
 
+  it 'posição do card é estável: atividade não reordena, arrastar grava e mudar de coluna vai para o fim' do
+    first = create(:conversation, account: account, status: 'open')
+    second = create(:conversation, account: account, status: 'open')
+    # Conversa nova entra no topo.
+    expect(second.lead_position).to be < first.lead_position
+
+    # Responder/receber mensagem mexe na atividade, não na posição.
+    position = second.lead_position
+    second.update!(last_activity_at: Time.current)
+    expect(second.reload.lead_position).to eq(position)
+
+    # Arrastar dentro da coluna grava a posição manual.
+    second.update!(lead_position: first.lead_position + 512)
+    expect(second.reload.lead_position).to eq(first.lead_position + 512)
+
+    # Mudar de coluna: fim da fila da coluna nova.
+    pending_card = create(:conversation, account: account, status: 'pending')
+    second.update!(status: 'pending')
+    expect(second.reload.lead_position).to be > pending_card.lead_position
+
+    # Marcar numa personalizada também é fim da fila dela; mudar o
+    # status com a marca continua na mesma coluna e não reordena.
+    column = account.lead_columns.create!(name: 'Follow-up')
+    marked = create(:conversation, account: account, status: 'open', lead_column: column)
+    second.update!(lead_column: column)
+    expect(second.reload.lead_position).to be > marked.lead_position
+    position = second.lead_position
+    second.update!(status: 'resolved')
+    expect(second.reload.lead_position).to eq(position)
+  end
+
   it 'excluir a coluna devolve o card para a coluna do status' do
     column = account.lead_columns.create!(name: 'Follow-up')
     conversation = create(:conversation, account: account, status: 'pending', lead_column: column)

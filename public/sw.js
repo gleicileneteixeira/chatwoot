@@ -58,8 +58,28 @@ self.addEventListener('push', event => {
             renotify: hasVisibleClient
               ? false
               : Boolean(notification.renotify),
+            // Botão Responder: onde dá para digitar na notificação
+            // (Android/ChromeOS) o texto vem no clique; no Chrome de
+            // computador o clique abre a caixinha flutuante na aba.
+            actions:
+              notification.conversation_id &&
+              self.Notification.maxActions > 0
+                ? [
+                    {
+                      action: 'reply',
+                      type: 'text',
+                      title: 'Responder',
+                      placeholder: 'Digite sua resposta',
+                    },
+                    { action: 'open', title: 'Abrir conversa' },
+                  ].slice(0, self.Notification.maxActions)
+                : undefined,
             data: {
               url: notification.url || '/',
+              accountId: notification.account_id,
+              conversationId: notification.conversation_id,
+              title: notification.title || '',
+              body: notification.body || '',
             },
           }
         );
@@ -67,23 +87,49 @@ self.addEventListener('push', event => {
   );
 });
 
+// Envia a resposta digitada na própria notificação (onde o navegador
+// aceita texto nela). A autenticação da API vai nos cabeçalhos guardados
+// no cookie cw_d_session_info; o service worker lê esse cookie pela
+// Cookie Store API do Chromium. Se qualquer passo falhar, quem chamou
+// abre a caixinha flutuante com o texto já preenchido — nada se perde.
+const sendReplyFromNotification = async (data, content) => {
+  const cookie = await self.cookieStore.get('cw_d_session_info');
+  if (!cookie?.value) throw new Error('no_session_cookie');
+  const auth = JSON.parse(decodeURIComponent(cookie.value));
+  const response = await fetch(
+    `/api/v1/accounts/${data.accountId}/conversations/${data.conversationId}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'access-token': auth['access-token'],
+        'token-type': auth['token-type'],
+        client: auth.client,
+        expiry: auth.expiry,
+        uid: auth.uid,
+      },
+      body: JSON.stringify({ content, private: false }),
+    }
+  );
+  if (!response.ok) throw new Error(`reply_failed_${response.status}`);
+};
+
 self.addEventListener('notificationclick', event => {
   let notification = event.notification;
   notification.close();
 
-  const targetUrl = new URL(
-    notification.data.url || '/',
-    self.location.origin
-  ).href;
+  const data = notification.data || {};
+  const targetUrl = new URL(data.url || '/', self.location.origin).href;
+  const replyText = (event.reply || '').trim();
 
-  event.waitUntil(
+  const focusOrOpen = url =>
     clients
       .matchAll({ type: 'window', includeUncontrolled: true })
       .then(windowClients => {
         // Reaproveita uma aba já aberta do app: foca e navega para a
         // conversa, em vez de abrir aba nova a cada clique.
         const appClient =
-          windowClients.find(client => client.url === targetUrl) ||
+          windowClients.find(client => client.url === url) ||
           windowClients.find(client =>
             client.url.startsWith(`${self.location.origin}/app/`)
           ) ||
@@ -94,9 +140,9 @@ self.addEventListener('notificationclick', event => {
         if (appClient) {
           return appClient.focus().then(focusedClient => {
             const client = focusedClient || appClient;
-            if (client.url !== targetUrl && 'navigate' in client) {
-              return client.navigate(targetUrl).catch(() => {
-                if (clients.openWindow) return clients.openWindow(targetUrl);
+            if (client.url !== url && 'navigate' in client) {
+              return client.navigate(url).catch(() => {
+                if (clients.openWindow) return clients.openWindow(url);
                 return undefined;
               });
             }
@@ -104,9 +150,63 @@ self.addEventListener('notificationclick', event => {
           });
         }
         if (clients.openWindow) {
-          return clients.openWindow(targetUrl);
+          return clients.openWindow(url);
         }
         return undefined;
-      })
-  );
+      });
+
+  // Responder: não sai da tela atual. Com aba aberta, foca a aba e pede
+  // para ela abrir a caixinha flutuante por cima do que estiver aberto.
+  // Sem aba, abre o app já com a caixinha por cima da primeira tela.
+  const openQuickReply = draft =>
+    clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then(windowClients => {
+        const appClient =
+          windowClients.find(client =>
+            client.url.startsWith(`${self.location.origin}/app/`)
+          ) ||
+          windowClients.find(client =>
+            client.url.startsWith(self.location.origin)
+          );
+        if (appClient) {
+          return appClient.focus().then(focusedClient => {
+            (focusedClient || appClient).postMessage({
+              type: 'notification-quick-reply',
+              conversationId: data.conversationId,
+              title: data.title,
+              body: data.body,
+              draft: draft || '',
+            });
+          });
+        }
+        const params = new URLSearchParams({
+          quick_reply: String(data.conversationId),
+          quick_reply_title: data.title || '',
+          quick_reply_body: data.body || '',
+          quick_reply_draft: draft || '',
+        });
+        if (clients.openWindow) {
+          return clients.openWindow(
+            `${self.location.origin}/app?${params.toString()}`
+          );
+        }
+        return undefined;
+      });
+
+  if (event.action === 'reply' && data.conversationId) {
+    if (replyText) {
+      event.waitUntil(
+        sendReplyFromNotification(data, replyText).catch(error => {
+          console.error('Reply from notification failed:', error);
+          return openQuickReply(replyText);
+        })
+      );
+    } else {
+      event.waitUntil(openQuickReply(''));
+    }
+    return;
+  }
+
+  event.waitUntil(focusOrOpen(targetUrl));
 });

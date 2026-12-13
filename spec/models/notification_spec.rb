@@ -107,7 +107,7 @@ has been assigned to you"
       message.save!
       notification = create(:notification, notification_type: 'assigned_conversation_new_message', primary_actor: conversation,
                                            secondary_actor: message)
-      expect(notification.push_message_body).to eq "#{message.sender.name}: Attachment"
+      expect(notification.push_message_body).to eq "#{message.sender.name}: Image"
     end
 
     it 'returns appropriate body suited for the notification type participating_conversation_new_message having multple mention' do

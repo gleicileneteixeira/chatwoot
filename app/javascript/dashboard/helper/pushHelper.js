@@ -158,7 +158,10 @@ const showViaServiceWorker = async (title, options) => {
 // responde. No Chrome de computador funciona com a permissão concedida;
 // onde o construtor é proibido (Android), lança e quem chamou mostra o erro.
 const showDirectNotification = (title, options) => {
-  const notification = new Notification(title, options);
+  // O construtor direto não aceita botões de ação (lança erro): aqui vai
+  // sem ações, e o clique abre a conversa como antes.
+  const { actions, ...directOptions } = options;
+  const notification = new Notification(title, directOptions);
   notification.onclick = () => {
     window.focus();
     if (options.data?.url) {
@@ -258,8 +261,10 @@ export const showLocalNotification = async notification => {
     conversation.group_title ||
     notification.push_message_title ||
     'Nova mensagem';
+  const body =
+    notification.browser_push_body || notification.push_message_body || '';
   const options = {
-    body: notification.browser_push_body || notification.push_message_body || '',
+    body,
     icon: '/favicon-512x512.png',
     badge: '/favicon-96x96.png',
     tag:
@@ -270,7 +275,23 @@ export const showLocalNotification = async notification => {
     // O push do servidor, ao chegar com aba visível, substitui esta sem
     // renotify (ver sw.js), então não toca duas vezes pela mesma mensagem.
     renotify: true,
-    data: { url },
+    // Botão Responder na janelinha: onde o navegador aceita digitar na
+    // própria notificação (Android/ChromeOS), o texto vem no clique;
+    // onde não aceita (Chrome de computador), o clique abre a caixinha
+    // flutuante de resposta rápida por cima da tela atual (ver sw.js).
+    actions:
+      accountId && conversationId && Notification.maxActions > 0
+        ? [
+            {
+              action: 'reply',
+              type: 'text',
+              title: 'Responder',
+              placeholder: 'Digite sua resposta',
+            },
+            { action: 'open', title: 'Abrir conversa' },
+          ].slice(0, Notification.maxActions)
+        : undefined,
+    data: { url, accountId, conversationId, title, body },
   };
 
   try {

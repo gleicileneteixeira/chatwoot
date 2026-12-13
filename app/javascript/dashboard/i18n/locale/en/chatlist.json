@@ -129,6 +129,21 @@
       },
       "embed": {
         "CONTENT": "Embedded content"
+      },
+      "sticker": {
+        "CONTENT": "Sticker"
+      },
+      "share": {
+        "CONTENT": "Shared message"
+      },
+      "story_mention": {
+        "CONTENT": "Story mention"
+      },
+      "ig_post": {
+        "CONTENT": "Instagram post"
+      },
+      "ig_story": {
+        "CONTENT": "Instagram story"
       }
     },
     "CHAT_SORT_BY_FILTER": {

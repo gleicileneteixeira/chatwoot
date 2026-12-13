@@ -562,6 +562,21 @@ describe ConversationFinder do
         expect(conversation_finder.perform[:conversations].map(&:id)).to eq([snoozed_today.id])
       end
 
+      it 'ordena pela posição estável do Leads, sem responder fazer o card subir' do
+        params.merge!(status: 'open', lead_column_id: 'none', sort_by: 'lead_position')
+        params.delete(:resolved_period)
+        first = create(:conversation, account: account, inbox: inbox, status: :open,
+                                      lead_position: 1024, last_activity_at: 2.days.ago)
+        second = create(:conversation, account: account, inbox: inbox, status: :open,
+                                       lead_position: 2048, last_activity_at: 1.day.ago)
+
+        # Responder atualiza a atividade, mas não a posição.
+        second.update!(last_activity_at: Time.current)
+
+        ids = conversation_finder.perform[:conversations].map(&:id)
+        expect(ids.index(first.id)).to be < ids.index(second.id)
+      end
+
       it 'returns all resolved conversations with period all' do
         params[:resolved_period] = 'all'
         create_list(:conversation, 2, account: account, inbox: inbox, status: :resolved,

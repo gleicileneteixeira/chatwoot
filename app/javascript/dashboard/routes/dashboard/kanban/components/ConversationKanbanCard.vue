@@ -46,11 +46,23 @@ const contactName = computed(() => sender.value.name || '');
 // messages[0] só serve se não for atividade (message_type 2).
 const lastMessage = computed(() => {
   const conversation = props.conversation;
-  if (conversation.last_non_activity_message?.content) {
-    return conversation.last_non_activity_message.content;
+  const message =
+    conversation.last_non_activity_message ||
+    (conversation.messages?.[0]?.message_type !== 2
+      ? conversation.messages[0]
+      : null);
+  if (!message) return '';
+  if (message.content) return message.content;
+  // Última mensagem é mídia: prévia mostra o tipo em português
+  // ("Mensagem de áudio"), igual à lista de Conversas.
+  if (message.content_type === 'sticker') {
+    return t('CHAT_LIST.ATTACHMENTS.sticker.CONTENT');
   }
-  const last = conversation.messages?.[0];
-  return last && last.message_type !== 2 ? last.content || '' : '';
+  const fileType = message.attachments?.[0]?.file_type;
+  if (!fileType) return '';
+  const key = `CHAT_LIST.ATTACHMENTS.${fileType}.CONTENT`;
+  const label = t(key);
+  return label === key ? t('CHAT_LIST.ATTACHMENTS.file.CONTENT') : label;
 });
 // Mensagem grande cresce para baixo no card (a coluna não alarga):
 // mostra até 6 linhas e, se passar disso, corta com "Ler mais", que

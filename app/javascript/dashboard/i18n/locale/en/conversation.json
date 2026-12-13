@@ -474,6 +474,14 @@
       "REJECT_CALL": "Reject",
       "JOIN_CALL": "Join call",
       "END_CALL": "End call"
+    },
+    "NOTIFICATION_QUICK_REPLY": {
+      "TITLE": "Reply",
+      "CLOSE": "Close",
+      "CANCEL": "Cancel",
+      "SENDING": "Sending...",
+      "SENT": "Reply sent",
+      "ERROR": "Could not send. Open the conversation and try again."
     }
   },
   "EMAIL_TRANSCRIPT": {

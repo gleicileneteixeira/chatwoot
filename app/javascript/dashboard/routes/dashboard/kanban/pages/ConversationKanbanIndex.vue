@@ -498,8 +498,10 @@ const appliedLabelsForSelection = computed(() => {
 
 // Lista de conversas pela API que a lista de conversas já usa:
 // GET /api/v1/accounts/:id/conversations?status=&inbox_id=&page=1&per_page=15
-// (ConversationApi.get). 15 por coluna, as mais recentes primeiro; o
-// resto vem rolando a coluna (loadMore).
+// (ConversationApi.get). 15 por coluna, na posição estável do card
+// (lead_position): responder ou chegar mensagem não faz o card
+// subir; só arrastar pelo nome muda a posição. O resto vem rolando
+// a coluna (loadMore).
 const loadColumn = async (status, page = 1) => {
   ensureColumnState(status);
   const { data } = await ConversationApi.get({
@@ -517,6 +519,7 @@ const loadColumn = async (status, page = 1) => {
     periodEnd: columnPeriods.value[status].end || undefined,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     labels: labelFilter.value ? [labelFilter.value] : undefined,
+    sortBy: 'lead_position',
     page,
     perPage: PAGE_SIZE,
   });
@@ -915,18 +918,60 @@ const persistMove = async (status, conversationId, snoozedUntil = null) => {
   }
 };
 
+// Posição fracionária entre os vizinhos, para gravar o arrastar
+// manual sem renumerar a coluna inteira.
+const leadPositionBetween = (previous, next) => {
+  const toPosition = card =>
+    card?.lead_position === null || card?.lead_position === undefined
+      ? NaN
+      : Number(card.lead_position);
+  const previousPosition = toPosition(previous);
+  const nextPosition = toPosition(next);
+  if (Number.isFinite(previousPosition) && Number.isFinite(nextPosition)) {
+    return (previousPosition + nextPosition) / 2;
+  }
+  if (Number.isFinite(nextPosition)) return nextPosition - 1024;
+  if (Number.isFinite(previousPosition)) return previousPosition + 1024;
+  return 1024;
+};
+
 const onListChange = async (status, event) => {
+  // Arrastar dentro da mesma coluna: fica onde ela soltou e a
+  // posição manual é gravada, para continuar ali ao recarregar.
+  if (event.moved?.element?.id) {
+    const list = columns.value[status];
+    const index = list.findIndex(item => item.id === event.moved.element.id);
+    if (index < 0) return;
+    const position = leadPositionBetween(list[index - 1], list[index + 1]);
+    list[index].lead_position = position;
+    try {
+      await ConversationApi.setLeadPosition({
+        conversationId: event.moved.element.id,
+        leadPosition: position,
+      });
+      lastUpdatedAt.value = new Date();
+    } catch (error) {
+      useAlert(t('KANBAN.CONVERSATION_KANBAN_MOVE_ERROR'));
+      await loadBoard();
+    }
+    return;
+  }
   const change = event.added;
   if (!change?.element?.id) return;
   const conversationId = change.element.id;
   // Regra da fila: arrastado para outra coluna, o card cai no fim da
-  // fila dela, sem passar na frente de quem já esperava. Arrastar
-  // dentro da mesma coluna fica onde ela soltou (moved, sem chamada).
+  // fila dela, sem passar na frente de quem já esperava. O servidor
+  // grava essa posição de fim de fila ao mudar de coluna; aqui a
+  // tela já mostra o card no fim, com a posição correspondente.
   const list = columns.value[status];
   const index = list.findIndex(item => item.id === conversationId);
   if (index > -1 && index < list.length - 1) {
     const [movedCard] = list.splice(index, 1);
     list.push(movedCard);
+  }
+  const movedCard = list[list.length - 1];
+  if (movedCard?.id === conversationId) {
+    movedCard.lead_position = leadPositionBetween(list[list.length - 2], null);
   }
   if (status === 'snoozed') {
     pendingSnoozeConversationId.value = conversationId;

@@ -79,6 +79,13 @@ class ConversationApi extends ApiClient {
     });
   }
 
+  // Posição manual do card no Leads (arrastar dentro da coluna).
+  setLeadPosition({ conversationId, leadPosition }) {
+    return axios.post(`${this.url}/${conversationId}/lead_position`, {
+      lead_position: leadPosition,
+    });
+  }
+
   togglePriority({ conversationId, priority }) {
     return axios.post(`${this.url}/${conversationId}/toggle_priority`, {
       priority,

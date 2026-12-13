@@ -111,6 +111,16 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     head :ok
   end
 
+  # Arrastar o card dentro da coluna do Leads grava a posição
+  # manual; responder ou receber mensagem nunca muda essa posição.
+  def lead_position
+    position = Float(params[:lead_position])
+    @conversation.update!(lead_position: position)
+    render json: { lead_position: @conversation.lead_position }
+  rescue ArgumentError, TypeError
+    render json: { error: 'lead_position inválida' }, status: :unprocessable_entity
+  end
+
   def toggle_priority
     @conversation.toggle_priority(params[:priority])
     head :ok
