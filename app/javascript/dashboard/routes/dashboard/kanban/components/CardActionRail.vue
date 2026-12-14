@@ -5,9 +5,10 @@ import { useI18n } from 'vue-i18n';
 // Gavetinha do card: os ícones abrem na HORIZONTAL, a partir do
 // cantinho direito do card (quase na linha de divisão). Não abre
 // só de passar o mouse em qualquer lugar do card: só parando um
-// pouco no cantinho ou clicando nele. A barra cabe dentro do card
-// (quebra em duas linhas horizontais se o card for estreito) e
-// cada ícone mostra o nome ao passar o mouse.
+// pouco no cantinho ou clicando nele. O cantinho é invisível, sem
+// nenhum desenho — só a área clicável. A barra cabe dentro do
+// card (quebra em duas linhas horizontais se o card for estreito)
+// e cada ícone mostra o nome ao passar o mouse.
 defineProps({
   actions: {
     type: Array,
@@ -87,20 +88,17 @@ onBeforeUnmount(clearTimer);
         </span>
       </button>
     </div>
-    <!-- Cantinho: encostado na divisão direita do card. É só aqui
-         que a gavetinha abre (parando o mouse ou clicando). -->
+    <!-- Cantinho invisível: encostado na divisão direita do card,
+         sem nenhum desenho. É só aqui que a gavetinha abre
+         (parando o mouse ou clicando). -->
     <button
       type="button"
-      class="pointer-events-auto flex h-10 w-5 shrink-0 items-center justify-center rounded-l-lg bg-white/70 text-slate-400 shadow-sm ring-1 ring-slate-200 transition hover:text-violet-600 dark:bg-slate-800/70 dark:ring-slate-600"
-      :class="open ? 'text-violet-600 opacity-100' : 'opacity-60 hover:opacity-100'"
+      class="pointer-events-auto h-10 w-5 shrink-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
       :aria-label="t('KANBAN.MORE_ACTIONS')"
-      :title="t('KANBAN.MORE_ACTIONS')"
       :aria-expanded="open"
       @mouseenter="onTriggerEnter"
       @click.stop="onTriggerClick"
       @focus="open = true"
-    >
-      <span class="i-lucide-ellipsis-vertical text-sm" />
-    </button>
+    />
   </div>
 </template>
