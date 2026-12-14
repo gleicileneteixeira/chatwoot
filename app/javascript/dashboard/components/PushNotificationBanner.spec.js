@@ -75,6 +75,12 @@ describe('PushNotificationBanner', () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain('CHAT_LIST.PUSH_NOTIFICATIONS.DISABLED');
+    // Flutuante e compacto perto do chat, fora do fluxo: não ocupa a
+    // largura toda nem empurra a conversa.
+    const banner = wrapper.get('[role="status"]');
+    expect(banner.classes()).toContain('fixed');
+    expect(banner.classes()).toContain('max-w-md');
+    expect(banner.classes()).not.toContain('mx-2');
   });
 
   it('dismisses the warning and keeps it dismissed across browser sessions', async () => {

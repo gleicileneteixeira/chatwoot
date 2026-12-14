@@ -23,6 +23,7 @@ const isDismissed = ref(false);
 const isActivating = ref(false);
 const activationFailed = ref(false);
 let verifiedSubscription = false;
+let isSyncingPushState = false;
 
 const dismissalKey = computed(
   () => `push-notification-banner-dismissed-${props.accountId || 'global'}`
@@ -50,6 +51,21 @@ const shouldShow = computed(
 );
 
 const syncPushState = async () => {
+  // O foco da janela chama de novo: sem trava, cada foco registrava o
+  // service worker e tentava assinar outra vez, e os registros
+  // simultâneos se abortavam na troca de versão. Já verificado com
+  // sucesso nesta abertura não precisa repetir; falha tenta de novo
+  // no próximo foco.
+  if (isSyncingPushState || verifiedSubscription) return;
+  isSyncingPushState = true;
+  try {
+    await checkPushState();
+  } finally {
+    isSyncingPushState = false;
+  }
+};
+
+const checkPushState = async () => {
   if (!isPushSupported.value) {
     isCheckingPushState.value = false;
     return;
@@ -72,9 +88,9 @@ const syncPushState = async () => {
       // Permissão já concedida: refazer a inscrição que falta e, uma vez
       // por abertura, confirmar que ela está salva no servidor (inscrição
       // só no navegador, sem linha no servidor, nunca recebe push).
-      verifiedSubscription = true;
       requestPushPermissions({
         onSuccess: () => {
+          verifiedSubscription = true;
           hasPushSubscription.value = true;
           activationFailed.value = false;
         },
@@ -167,19 +183,21 @@ onUnmounted(() => window.removeEventListener('focus', syncPushState));
 </script>
 
 <template>
+  <!-- Aviso flutuante compacto perto do chat: fora do fluxo da página,
+       para não ocupar a largura toda nem empurrar a conversa para baixo. -->
   <div class="contents">
     <div
       v-if="shouldShow"
       role="status"
       aria-live="polite"
-      class="mx-2 mt-1.5 mb-0.5 flex min-h-9 items-center gap-2 rounded-xl border border-n-brand/20 bg-n-brand/10 px-2.5 py-1 text-n-slate-12 dark:bg-n-brand/15"
+      class="fixed inset-x-3 bottom-24 z-50 mx-auto flex min-h-9 max-w-md items-center gap-2 rounded-xl border border-n-brand/30 bg-n-solid-1 px-2.5 py-1.5 text-n-slate-12 shadow-lg sm:inset-x-auto sm:right-4 sm:bottom-20 sm:mx-0 sm:w-96"
     >
       <span
         class="i-lucide-bell-off size-4 flex-shrink-0 text-n-brand"
         aria-hidden="true"
       />
       <div class="flex min-w-0 flex-1 items-center gap-2 text-xs leading-4">
-        <p class="m-0 font-medium">
+        <p class="m-0 min-w-0 font-medium">
           {{
             $t(
               activationFailed
@@ -190,7 +208,7 @@ onUnmounted(() => window.removeEventListener('focus', syncPushState));
         </p>
         <button
           type="button"
-          class="font-semibold text-n-brand hover:underline disabled:cursor-wait disabled:opacity-60"
+          class="shrink-0 font-semibold whitespace-nowrap text-n-brand hover:underline disabled:cursor-wait disabled:opacity-60"
           :disabled="isActivating"
           @click="activate"
         >
@@ -199,7 +217,7 @@ onUnmounted(() => window.removeEventListener('focus', syncPushState));
       </div>
       <button
         type="button"
-        class="grid size-6 flex-shrink-0 place-items-center rounded-md text-n-slate-11 transition-colors hover:bg-n-brand/10 hover:text-n-brand"
+        class="grid size-7 flex-shrink-0 place-items-center rounded-md text-n-slate-11 transition-colors hover:bg-n-brand/10 hover:text-n-brand"
         :aria-label="$t('CHAT_LIST.PUSH_NOTIFICATIONS.CLOSE')"
         @click="dismiss"
       >

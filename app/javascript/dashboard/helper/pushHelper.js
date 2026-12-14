@@ -7,8 +7,64 @@ import auth from '../api/auth';
 // velha do service worker por horas e a janelinha nunca mudava.
 const SERVICE_WORKER_OPTIONS = { updateViaCache: 'none' };
 
-export const registerServiceWorker = () =>
-  navigator.serviceWorker.register('/sw.js', SERVICE_WORKER_OPTIONS);
+// Registro único por abertura da página. Antes, App, faixa de ativação,
+// inscrição push e janelinha chamavam register() ao mesmo tempo; com
+// updateViaCache 'none', cada chamada busca o sw.js e, na troca de
+// versão, os registros simultâneos se abortavam ("Operation has been
+// aborted") e a inscrição caía em "no active Service Worker". Quem
+// chama junto agora espera o mesmo registro; a próxima abertura da
+// página confere atualização de novo. Falha limpa o cache para a
+// próxima tentativa poder registrar de verdade.
+let registrationPromise = null;
+
+export const registerServiceWorker = () => {
+  if (!registrationPromise) {
+    registrationPromise = navigator.serviceWorker
+      .register('/sw.js', SERVICE_WORKER_OPTIONS)
+      .catch(error => {
+        registrationPromise = null;
+        throw error;
+      });
+  }
+  return registrationPromise;
+};
+
+// register() resolve com o registro, não com o worker ativo: na troca
+// de versão o antigo já saiu e o novo ainda está instalando, e assinar
+// push nesse intervalo lança "no active Service Worker" mesmo depois
+// de serviceWorker.ready. Espera o worker ativar (o sw.js usa
+// skipWaiting + clients.claim, então é rápido) antes de assinar/mostrar.
+const waitForActiveWorker = (registration, timeoutMs = 10000) => {
+  if (!registration || registration.active || !('active' in registration)) {
+    return Promise.resolve(registration);
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('service_worker_timeout')),
+      timeoutMs
+    );
+    const check = () => {
+      if (registration.active) {
+        clearTimeout(timer);
+        resolve(registration);
+        return true;
+      }
+      return false;
+    };
+    const watch = worker => {
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'activated') check();
+      });
+    };
+    watch(registration.installing);
+    watch(registration.waiting);
+    registration.addEventListener?.('updatefound', () =>
+      watch(registration.installing)
+    );
+    check();
+  });
+};
 
 export const verifyServiceWorkerExistence = (callback = () => {}) => {
   if (window.chatwootConfig?.isNativeApp) return;
@@ -78,12 +134,14 @@ const sameApplicationServerKey = (subscription, vapidPublicKey) => {
 // VAPID (InvalidStateError), service worker ainda não registrado ou erro
 // ao salvar no servidor. Agora cada causa é tratada ou reportada com o
 // motivo certo para a tela mostrar em português.
-const subscribeToPush = async () => {
+const doSubscribeToPush = async () => {
   const vapidPublicKey = window.chatwootConfig.vapidPublicKey;
-  // Garante o service worker registrado antes de esperar por ele: sem
-  // registro, serviceWorker.ready nunca resolve e nada acontece.
-  await registerServiceWorker();
-  const registration = await navigator.serviceWorker.ready;
+  // Garante o service worker registrado E ativo antes de assinar: sem
+  // registro nada acontece, e no meio da troca de versão o registro
+  // existe mas ainda não tem worker ativo.
+  const registration = await waitForActiveWorker(
+    await registerServiceWorker()
+  );
 
   const existing = await registration.pushManager.getSubscription();
   if (existing && sameApplicationServerKey(existing, vapidPublicKey)) {
@@ -101,6 +159,15 @@ const subscribeToPush = async () => {
       applicationServerKey: vapidPublicKey,
     });
   } catch (error) {
+    if (error?.name === 'AbortError') {
+      // Troca de versão bem na hora de assinar: espera o worker novo
+      // ativar e tenta uma vez mais, em vez de falhar a ativação.
+      await waitForActiveWorker(registration);
+      return registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidPublicKey,
+      });
+    }
     if (error?.name !== 'InvalidStateError') throw error;
     const stale = await registration.pushManager.getSubscription();
     await stale?.unsubscribe();
@@ -109,6 +176,19 @@ const subscribeToPush = async () => {
       applicationServerKey: vapidPublicKey,
     });
   }
+};
+
+// Inscrição única em andamento: App e faixa de ativação pedem ao mesmo
+// tempo na abertura, e duas assinaturas simultâneas se atrapalham.
+let subscriptionPromise = null;
+
+const subscribeToPush = () => {
+  if (!subscriptionPromise) {
+    subscriptionPromise = doSubscribeToPush().finally(() => {
+      subscriptionPromise = null;
+    });
+  }
+  return subscriptionPromise;
 };
 
 export const registerSubscription = (
@@ -139,15 +219,8 @@ export const getNotificationPermission = () => {
 // serviceWorker.ready nunca resolve se o service worker não estiver
 // registrado/ativo: sem prazo, o botão de testar ficava mudo para sempre.
 // Registra antes e desiste com erro nomeado depois de 5 segundos.
-const readyRegistration = async () => {
-  await registerServiceWorker();
-  return Promise.race([
-    navigator.serviceWorker.ready,
-    new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('service_worker_timeout')), 5000);
-    }),
-  ]);
-};
+const readyRegistration = async () =>
+  waitForActiveWorker(await registerServiceWorker(), 5000);
 
 // Botões da janelinha (Responder + Abrir conversa), iguais nos dois
 // caminhos: aba aberta (aqui) e push do servidor (sw.js). Antes, cada

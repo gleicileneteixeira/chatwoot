@@ -49,8 +49,7 @@ describe('pushHelper notification actions', () => {
     Object.defineProperty(window.navigator, 'serviceWorker', {
       configurable: true,
       value: {
-        register: vi.fn().mockResolvedValue({}),
-        ready: Promise.resolve({ showNotification }),
+        register: vi.fn().mockResolvedValue({ showNotification }),
       },
     });
 
@@ -59,5 +58,67 @@ describe('pushHelper notification actions', () => {
     expect(
       showNotification.mock.calls[1][1].actions.map(action => action.action)
     ).toEqual(['reply', 'open']);
+  });
+
+  it('shares one registration between concurrent callers', async () => {
+    vi.resetModules();
+    const register = vi.fn().mockResolvedValue({ active: {} });
+    Object.defineProperty(window.navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register },
+    });
+    const { registerServiceWorker } = await import('../pushHelper');
+
+    await Promise.all([
+      registerServiceWorker(),
+      registerServiceWorker(),
+      registerServiceWorker(),
+    ]);
+    expect(register).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the worker to activate before subscribing', async () => {
+    vi.resetModules();
+    window.chatwootConfig = { vapidPublicKey: new Uint8Array([1, 2, 3]) };
+    const listeners = {};
+    const installing = {
+      state: 'installing',
+      addEventListener: (event, callback) => {
+        listeners[event] = callback;
+      },
+    };
+    const registration = {
+      active: null,
+      installing,
+      waiting: null,
+      addEventListener: vi.fn(),
+      pushManager: {
+        getSubscription: vi.fn().mockResolvedValue(null),
+        subscribe: vi.fn(async () => {
+          if (!registration.active) {
+            const error = new Error('no active Service Worker');
+            error.name = 'AbortError';
+            throw error;
+          }
+          return { endpoint: 'https://push.example/1' };
+        }),
+      },
+    };
+    Object.defineProperty(window.navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register: vi.fn().mockResolvedValue(registration) },
+    });
+    const { registerSubscription } = await import('../pushHelper');
+
+    const result = new Promise((resolve, reject) =>
+      registerSubscription(resolve, reject)
+    );
+    await vi.waitFor(() => expect(listeners.statechange).toBeDefined());
+    registration.active = installing;
+    installing.state = 'activated';
+    listeners.statechange();
+
+    await expect(result).resolves.toBeUndefined();
+    expect(registration.pushManager.subscribe).toHaveBeenCalledTimes(1);
   });
 });
