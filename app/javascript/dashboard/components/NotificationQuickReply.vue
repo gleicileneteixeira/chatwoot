@@ -65,6 +65,10 @@ const onServiceWorkerMessage = event => {
   }
 };
 
+// Reserva sem service worker (pushHelper): o clique na notificação
+// direta dispara este evento na própria aba para abrir a mesma caixinha.
+const onQuickReplyEvent = event => open(event.detail);
+
 const onKeydown = event => {
   if (event.key === 'Escape' && visible.value) close();
 };
@@ -75,6 +79,7 @@ onMounted(() => {
     onServiceWorkerMessage
   );
   document.addEventListener('keydown', onKeydown);
+  window.addEventListener('notification-quick-reply', onQuickReplyEvent);
   const params = new URLSearchParams(window.location.search);
   const quickReplyId = params.get('quick_reply');
   if (quickReplyId) {
@@ -103,6 +108,7 @@ onBeforeUnmount(() => {
     onServiceWorkerMessage
   );
   document.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('notification-quick-reply', onQuickReplyEvent);
 });
 </script>
 

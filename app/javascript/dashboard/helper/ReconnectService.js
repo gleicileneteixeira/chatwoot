@@ -84,12 +84,25 @@ class ReconnectService {
     }
   };
 
+  // Conversa aberta na tela: na rota de conversas o parâmetro é
+  // conversation_id; na tela de notificações é id. Sem isso, ao
+  // reconectar a conversa aberta nas notificações ficava atrasada,
+  // sem as mensagens que chegaram durante a queda.
+  openConversationId = () => {
+    const { name, params } = this.router.currentRoute.value;
+    const routeId =
+      params.conversation_id ||
+      (isAInboxViewRoute(name, true) ? params.id : null);
+    const selectedId = this.store.getters.getSelectedChat?.id;
+    const conversationId = routeId || selectedId;
+    return conversationId ? Number(conversationId) : null;
+  };
+
   fetchConversationMessagesOnReconnect = async () => {
-    const { conversation_id: conversationId } =
-      this.router.currentRoute.value.params;
+    const conversationId = this.openConversationId();
     if (conversationId) {
       await this.store.dispatch('syncActiveConversationMessages', {
-        conversationId: Number(conversationId),
+        conversationId,
       });
     }
   };
@@ -118,17 +131,21 @@ class ReconnectService {
       await this.fetchNotificationsOnReconnect(
         this.store.getters['notifications/getNotificationFilters']
       );
+      await this.fetchConversationMessagesOnReconnect();
     } else if (isNotificationRoute(currentRoute)) {
       await this.fetchNotificationsOnReconnect();
+    } else {
+      // Outras telas com conversa aberta (ex.: janela flutuante do
+      // Leads): ressincroniza as mensagens dela também.
+      await this.fetchConversationMessagesOnReconnect();
     }
   };
 
   setConversationLastMessageId = async () => {
-    const { conversation_id: conversationId } =
-      this.router.currentRoute.value.params;
+    const conversationId = this.openConversationId();
     if (conversationId) {
       await this.store.dispatch('setConversationLastMessageId', {
-        conversationId: Number(conversationId),
+        conversationId,
       });
     }
   };

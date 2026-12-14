@@ -18,6 +18,10 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  showLabel: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['select']);
@@ -114,6 +118,7 @@ const handleToggleDropdown = () => {
   <div ref="containerRef" class="relative">
     <Button
       v-tooltip="$t('BULK_ACTION.ASSIGN_AGENT_TOOLTIP')"
+      :label="showLabel ? $t('BULK_ACTION.ASSIGN_AGENT_TOOLTIP') : ''"
       icon="i-lucide-user-round-check"
       slate
       xs

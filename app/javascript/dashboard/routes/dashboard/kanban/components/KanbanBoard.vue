@@ -308,6 +308,9 @@ const confirmRenameStage = stage => {
               :card-display="cardDisplay"
               :custom-field-definitions="customFieldDefinitions"
               @open-tasks="$emit('open-tasks', $event)"
+              @mark-as-won="$emit('mark-as-won', $event)"
+              @request-lost="$emit('request-lost', $event)"
+              @request-delete="$emit('request-delete', $event)"
             />
           </div>
         </template>

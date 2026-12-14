@@ -192,6 +192,33 @@ has been assigned to you"
     end
   end
 
+  context 'when preview_message_body is called' do
+    it 'shows the last real message of the conversation, while push keeps the incoming one' do
+      contact = create(:contact)
+      conversation = create(:conversation, contact: contact)
+      incoming = create(:message, sender: contact, content: 'Pergunta do contato', conversation: conversation)
+      notification = create(:notification, notification_type: 'assigned_conversation_new_message', primary_actor: conversation,
+                                           secondary_actor: incoming)
+      agent = create(:user)
+      create(:message, sender: agent, content: 'Resposta enviada depois', message_type: :outgoing, conversation: conversation)
+
+      expect(notification.preview_message_body).to eq "#{agent.name}: Resposta enviada depois"
+      expect(notification.push_message_body).to eq "#{contact.name}: Pergunta do contato"
+      expect(notification.browser_push_body).to eq 'Pergunta do contato'
+    end
+
+    it 'keeps the mention text for mention notifications' do
+      conversation = create(:conversation)
+      mention = create(:message, sender: create(:user), content: 'Hey [@John](mention://user/1/john), check this?',
+                                 conversation: conversation, private: true)
+      notification = create(:notification, notification_type: 'conversation_mention', primary_actor: conversation,
+                                           secondary_actor: mention)
+      create(:message, sender: create(:user), content: 'Mensagem posterior', message_type: :outgoing, conversation: conversation)
+
+      expect(notification.preview_message_body).to eq notification.push_message_body
+    end
+  end
+
   context 'when fcm push data' do
     it 'returns correct data for primary actor conversation' do
       notification = create(:notification, notification_type: 'conversation_creation')

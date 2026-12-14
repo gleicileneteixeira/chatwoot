@@ -2,12 +2,14 @@
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { vOnClickOutside } from '@vueuse/components';
 import { useAlert } from 'dashboard/composables';
 import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
+import CardActionRail from './CardActionRail.vue';
+import { canDeleteDeals } from 'dashboard/helper/agentPermissions';
 
 const props = defineProps({
   deal: {
@@ -24,11 +26,17 @@ const props = defineProps({
   },
 });
 
-defineEmits(['open-tasks']);
+const emit = defineEmits([
+  'open-tasks',
+  'mark-as-won',
+  'request-lost',
+  'request-delete',
+]);
 
 const { t } = useI18n();
 const store = useStore();
 const route = useRoute();
+const router = useRouter();
 
 // Tudo é visível por padrão; a configuração do funil só desliga o que o
 // usuário desmarcou (a chave ausente ou true mostra, false esconde).
@@ -510,17 +518,96 @@ const deleteTask = () => {
   );
 };
 
+// Gavetinha lateral (hover), igual à do Leads: ações do negócio sem
+// abrir a gaveta. Ganhar/perder/excluir passam pelos mesmos caminhos
+// do arrastar para as zonas (confirmação e motivo continuam lá).
+const canDelete = computed(() =>
+  canDeleteDeals(store.getters.getCurrentUser, store.getters.getCurrentAccountId)
+);
+const railActions = computed(() => {
+  const actions = [
+    {
+      key: 'new-task',
+      icon: 'i-lucide-calendar-plus',
+      label: t('KANBAN.NEW_TASK'),
+      colorClass: 'text-sky-500',
+    },
+    {
+      key: 'priority',
+      icon: 'i-lucide-flag',
+      label: t('KANBAN.PRIORITY'),
+      colorClass: 'text-rose-500',
+    },
+  ];
+  if (props.deal.status === 'open') {
+    actions.push(
+      {
+        key: 'won',
+        icon: 'i-lucide-trophy',
+        label: t('KANBAN.MARK_AS_WON'),
+        colorClass: 'text-green-500',
+      },
+      {
+        key: 'lost',
+        icon: 'i-lucide-circle-x',
+        label: t('KANBAN.MARK_AS_LOST'),
+        colorClass: 'text-red-500',
+      }
+    );
+  }
+  if (props.deal.conversation?.display_id) {
+    actions.push({
+      key: 'conversation',
+      icon: 'i-lucide-message-circle',
+      label: t('KANBAN.OPEN_CONVERSATION'),
+      colorClass: 'text-violet-500',
+    });
+  }
+  if (contactDetail.value) {
+    actions.push({
+      key: 'copy-contact',
+      icon: 'i-lucide-copy',
+      label: t('KANBAN.COPY_VALUE'),
+      colorClass: 'text-teal-500',
+    });
+  }
+  if (canDelete.value) {
+    actions.push({
+      key: 'delete',
+      icon: 'i-lucide-trash-2',
+      label: t('KANBAN.DELETE_DEAL'),
+      colorClass: 'text-red-500',
+    });
+  }
+  return actions;
+});
+const onRailAction = key => {
+  if (key === 'new-task') openCreateTask();
+  else if (key === 'priority') priorityMenuOpen.value = !priorityMenuOpen.value;
+  else if (key === 'won') emit('mark-as-won', props.deal.id);
+  else if (key === 'lost') emit('request-lost', props.deal.id);
+  else if (key === 'delete') emit('request-delete', props.deal.id);
+  else if (key === 'copy-contact') copyContactDetail();
+  else if (key === 'conversation') {
+    // Mesma rota do balãozinho do rodapé.
+    router.push({
+      name: 'inbox_conversation',
+      params: { conversation_id: props.deal.conversation.display_id },
+    });
+  }
+};
+
 </script>
 
 <template>
   <div
-    class="group cursor-pointer rounded-lg bg-white p-3 shadow-sm hover:border-woot-500 dark:bg-slate-800"
+    class="group relative cursor-pointer rounded-lg bg-white p-2.5 shadow-sm hover:border-woot-500 dark:bg-slate-800"
     :class="cardBorderClass"
   >
     <div class="flex items-start gap-2.5">
       <div class="min-w-0 flex-1">
         <div class="flex items-start justify-between gap-2">
-          <span class="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <span class="truncate text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100">
             {{ deal.name }}
           </span>
           <span
@@ -544,7 +631,7 @@ const deleteTask = () => {
         </div>
         <p
           v-if="secondLine"
-          class="truncate text-xs text-slate-500 dark:text-slate-400"
+          class="truncate text-xs leading-tight text-slate-500 dark:text-slate-400"
         >
           {{ secondLine }}
         </p>
@@ -582,7 +669,7 @@ const deleteTask = () => {
         />
       </button>
     </div>
-    <div class="mt-2.5 flex flex-wrap gap-1">
+    <div class="mt-1.5 flex flex-wrap gap-1">
       <span
         v-if="isVisible('amount') && deal.amount_in_cents > 0"
         class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/60 dark:text-green-200"
@@ -789,7 +876,7 @@ const deleteTask = () => {
         />
       </button>
     </div>
-    <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-700">
+    <div class="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 dark:border-slate-700">
       <div v-if="isVisible('contact') && deal.contact" class="min-w-0 flex-1">
         <ContactHovercard
           :contact-id="deal.contact.id"
@@ -895,5 +982,6 @@ const deleteTask = () => {
         </span>
       </span>
     </div>
+      <CardActionRail :actions="railActions" @action="onRailAction" />
   </div>
 </template>

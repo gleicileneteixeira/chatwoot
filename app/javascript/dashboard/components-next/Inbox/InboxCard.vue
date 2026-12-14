@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref, onBeforeMount } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useMapGetter } from 'dashboard/composables/store';
+import { MESSAGE_TYPE } from 'shared/constants/messages';
 import { dynamicTime, shortTimestamp } from 'shared/helpers/timeHelper';
 import {
   snoozedReopenTimeToTimestamp,
@@ -85,8 +87,33 @@ const formatPushMessage = message => {
   });
 };
 
+const conversationById = useMapGetter('getConversationById');
+
+// A prévia acompanha a última mensagem real da conversa: se a conversa
+// está carregada, usa a mensagem mais nova dela ao vivo; senão, a prévia
+// que o servidor calculou. Menção mantém o texto da menção.
+const previewMessage = computed(() => {
+  const serverPreview =
+    props.inboxItem?.previewMessageBody || props.inboxItem?.pushMessageBody;
+  if (props.inboxItem?.notificationType === 'conversation_mention') {
+    return serverPreview;
+  }
+  const chat = conversationById.value(props.inboxItem?.primaryActor?.id);
+  const lastMessage = [...(chat?.messages || [])]
+    .reverse()
+    .find(
+      message =>
+        message.message_type !== MESSAGE_TYPE.ACTIVITY && !message.private
+    );
+  if (!lastMessage?.content) return serverPreview;
+  const senderName = lastMessage.sender?.name;
+  return senderName
+    ? `${senderName}: ${lastMessage.content}`
+    : lastMessage.content;
+});
+
 const formattedMessage = computed(() => {
-  const messageContent = `<span class="${messageClasses.value.normal}">${formatPushMessage(props.inboxItem?.pushMessageBody || '')}</span>`;
+  const messageContent = `<span class="${messageClasses.value.normal}">${formatPushMessage(previewMessage.value || '')}</span>`;
 
   return isUnread.value
     ? `<span class="inline-flex flex-shrink-0 w-2 h-2 mb-px rounded-full bg-n-iris-10 ltr:mr-1 rtl:ml-1"></span> ${messageContent}`

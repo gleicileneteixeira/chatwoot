@@ -31,6 +31,10 @@ const props = defineProps({
     type: Array,
     default: null,
   },
+  showLabel: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['assign', 'remove']);
@@ -47,6 +51,7 @@ const isTypeContact = computed(() => props.type === 'contact');
 const isRemoveAction = computed(() => props.action === 'remove');
 
 const buttonLabel = computed(() => {
+  if (props.showLabel) return tooltipLabel.value;
   if (!isTypeContact.value) return '';
 
   return isRemoveAction.value

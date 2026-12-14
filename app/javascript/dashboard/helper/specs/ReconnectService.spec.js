@@ -234,11 +234,27 @@ describe('ReconnectService', () => {
 
     it('should not dispatch syncActiveConversationMessages if conversationId does not exist', async () => {
       routerMock.currentRoute.value.params.conversation_id = null;
+      routerMock.currentRoute.value.params.id = null;
+      isAInboxViewRoute.mockReturnValue(false);
       await reconnectService.fetchConversationMessagesOnReconnect();
       expect(storeMock.dispatch).not.toHaveBeenCalledWith(
         'syncActiveConversationMessages',
         expect.anything()
       );
+    });
+
+    it('should sync the open conversation on the inbox view route, where the param is id', async () => {
+      routerMock.currentRoute.value.name = 'inbox_view_conversation';
+      routerMock.currentRoute.value.params.conversation_id = null;
+      routerMock.currentRoute.value.params.id = '42';
+      isAInboxViewRoute.mockReturnValue(true);
+      await reconnectService.fetchConversationMessagesOnReconnect();
+      expect(storeMock.dispatch).toHaveBeenCalledWith(
+        'syncActiveConversationMessages',
+        { conversationId: 42 }
+      );
+      routerMock.currentRoute.value.name = '';
+      routerMock.currentRoute.value.params.id = null;
     });
   });
 
@@ -293,8 +309,13 @@ describe('ReconnectService', () => {
     it('should fetch notifications if current route is an inbox view route', async () => {
       isAInboxViewRoute.mockReturnValue(true);
       const spy = vi.spyOn(reconnectService, 'fetchNotificationsOnReconnect');
+      const spyMessages = vi.spyOn(
+        reconnectService,
+        'fetchConversationMessagesOnReconnect'
+      );
       await reconnectService.handleRouteSpecificFetch();
       expect(spy).toHaveBeenCalled();
+      expect(spyMessages).toHaveBeenCalled();
     });
 
     it('should fetch notifications if current route is a notification route', async () => {

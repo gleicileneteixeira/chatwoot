@@ -139,7 +139,7 @@ onUnmounted(() => {
     <div
       v-if="conversations.length > 0"
       v-bind="attrs"
-      class="px-2 absolute bottom-20 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-full origin-bottom"
+      class="px-2 absolute bottom-20 sm:bottom-4 left-1/2 -translate-x-1/2 z-30 w-full max-w-full origin-bottom"
     >
       <div
         v-if="allConversationsSelected"
@@ -148,7 +148,7 @@ onUnmounted(() => {
         {{ $t('BULK_ACTION.ALL_CONVERSATIONS_SELECTED_ALERT') }}
       </div>
       <div
-        class="flex items-center justify-between p-2 bg-n-button-color outline outline-1 -outline-offset-1 rounded-[10px] outline-n-weak shadow-[0_0_12px_0_rgba(27,40,59,0.08)]"
+        class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 p-2 bg-n-button-color outline outline-1 -outline-offset-1 rounded-[10px] outline-n-weak shadow-[0_0_12px_0_rgba(27,40,59,0.08)]"
       >
         <div class="ltr:ml-0.5 rtl:mr-0.5 flex items-center gap-1">
           <label class="cursor-pointer flex items-center gap-1.5">
@@ -173,25 +173,32 @@ onUnmounted(() => {
             @click="allSelected = false"
           />
         </div>
-        <div class="flex items-center gap-2">
-          <BulkLabelActions @assign="onAssignLabels" />
+        <div class="flex flex-wrap items-center gap-1">
+          <BulkLabelActions
+            :show-label="allConversationsSelected"
+            @assign="onAssignLabels"
+          />
           <BulkLabelActions
             action="remove"
+            :show-label="allConversationsSelected"
             :applied-labels="appliedLabelsForSelection"
             @remove="onRemoveLabels"
           />
           <BulkUpdateActions
+            :show-label="allConversationsSelected"
             :show-resolve="!showResolvedAction"
             :show-reopen="!showOpenAction"
             :show-snooze="!showSnoozedAction"
             @update="onUpdateConversations"
           />
           <BulkAgentActions
+            :show-label="allConversationsSelected"
             :selected-inboxes="selectedInboxes"
             :conversation-count="conversations.length"
             @select="onAssignAgent"
           />
           <BulkTeamActions
+            :show-label="allConversationsSelected"
             :conversation-count="conversations.length"
             @select="onAssignTeam"
           />

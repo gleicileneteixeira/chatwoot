@@ -13,6 +13,10 @@ const props = defineProps({
     type: Number,
     required: true,
   },
+  showLabel: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['select']);
@@ -81,6 +85,7 @@ const handleDismiss = () => {
   <div ref="containerRef" class="relative">
     <Button
       v-tooltip="$t('BULK_ACTION.ASSIGN_TEAM_TOOLTIP')"
+      :label="showLabel ? $t('BULK_ACTION.ASSIGN_TEAM_TOOLTIP') : ''"
       icon="i-lucide-users-round"
       slate
       xs

@@ -20,6 +20,12 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  // Selecionar todos: nome escrito ao lado do ícone, para prestar
+  // mais atenção no que vai acontecer com todo mundo.
+  showLabel: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['update']);
@@ -79,6 +85,7 @@ const handleUpdate = item => {
   <div ref="containerRef" class="relative">
     <Button
       v-tooltip="$t('BULK_ACTION.UPDATE.CHANGE_STATUS')"
+      :label="showLabel ? $t('BULK_ACTION.UPDATE.CHANGE_STATUS') : ''"
       icon="i-lucide-circle-fading-arrow-up"
       slate
       xs

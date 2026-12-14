@@ -149,9 +149,39 @@ const readyRegistration = async () => {
   ]);
 };
 
+// Botões da janelinha (Responder + Abrir conversa), iguais nos dois
+// caminhos: aba aberta (aqui) e push do servidor (sw.js). Antes, cada
+// caminho montava a lista por conta e a reserva direta mostrava sem
+// botão nenhum — por isso o Responder aparecia umas vezes e outras não.
+// maxActions indefinido (navegador que não expõe a contagem) não pode
+// derrubar os botões: assume 2 e o navegador corta o que não couber.
+// Só maxActions 0 de verdade (sem suporte a botões) fica sem ações.
+export const notificationActions = () => {
+  const maxActions = Notification.maxActions;
+  if (maxActions === 0) return undefined;
+  return [
+    {
+      action: 'reply',
+      type: 'text',
+      title: 'Responder',
+      placeholder: 'Digite sua resposta',
+    },
+    { action: 'open', title: 'Abrir conversa' },
+  ].slice(0, maxActions || 2);
+};
+
 const showViaServiceWorker = async (title, options) => {
-  const registration = await readyRegistration();
-  await registration.showNotification(title, options);
+  try {
+    const registration = await readyRegistration();
+    await registration.showNotification(title, options);
+  } catch (error) {
+    // Uma segunda tentativa antes de desistir do service worker: na
+    // primeira chamada ele pode ainda estar instalando/atualizando, e
+    // cair direto na reserva sem botões fazia o Responder sumir.
+    console.error('Notification via service worker failed, retrying:', error);
+    const registration = await readyRegistration();
+    await registration.showNotification(title, options);
+  }
 };
 
 // Reserva direta pela Notification API, para quando o service worker não
@@ -164,7 +194,21 @@ const showDirectNotification = (title, options) => {
   const notification = new Notification(title, directOptions);
   notification.onclick = () => {
     window.focus();
-    if (options.data?.url) {
+    if (options.data?.conversationId) {
+      // Sem botão nesta reserva, o clique faz o papel do Responder:
+      // abre a caixinha flutuante por cima da tela atual, igual ao
+      // caminho do service worker, em vez de só navegar.
+      window.dispatchEvent(
+        new CustomEvent('notification-quick-reply', {
+          detail: {
+            conversationId: options.data.conversationId,
+            title: options.data.title || title,
+            body: options.data.body || options.body || '',
+            draft: '',
+          },
+        })
+      );
+    } else if (options.data?.url) {
       window.location.assign(options.data.url);
     }
     notification.close();
@@ -280,17 +324,7 @@ export const showLocalNotification = async notification => {
     // onde não aceita (Chrome de computador), o clique abre a caixinha
     // flutuante de resposta rápida por cima da tela atual (ver sw.js).
     actions:
-      accountId && conversationId && Notification.maxActions > 0
-        ? [
-            {
-              action: 'reply',
-              type: 'text',
-              title: 'Responder',
-              placeholder: 'Digite sua resposta',
-            },
-            { action: 'open', title: 'Abrir conversa' },
-          ].slice(0, Notification.maxActions)
-        : undefined,
+      accountId && conversationId ? notificationActions() : undefined,
     data: { url, accountId, conversationId, title, body },
   };
 

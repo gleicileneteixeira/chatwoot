@@ -133,6 +133,17 @@ class Notification < ApplicationRecord
     end
   end
 
+  # Prévia da lista de notificações: última mensagem real da conversa
+  # (enviada ou recebida), para bater com o que está na tela da conversa.
+  # Diferente do push, que continua mostrando a mensagem recebida que
+  # disparou o aviso. Menção mantém o texto da menção.
+  def preview_message_body
+    return push_message_body if notification_type == 'conversation_mention'
+
+    last_message = conversation.messages.chat.last
+    last_message ? message_body(last_message) : push_message_body
+  end
+
   def browser_push_title
     conversation_display_name.presence || push_message_title
   end
@@ -256,7 +267,8 @@ class Notification < ApplicationRecord
       primary_actor: primary_actor&.push_event_data,
       # TODO: Rename push_message_title to push_message_body
       push_message_title: push_message_body,
-      push_message_body: push_message_body
+      push_message_body: push_message_body,
+      preview_message_body: preview_message_body
     }
   end
 end

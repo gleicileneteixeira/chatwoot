@@ -46,6 +46,20 @@ self.addEventListener('push', event => {
         const hasVisibleClient = windowClients.some(
           client => client.visibilityState === 'visible'
         );
+        // Mesmos botões do caminho com a aba aberta (pushHelper.js):
+        // Responder + Abrir conversa sempre que houver conversa.
+        // maxActions indefinido não derruba os botões (assume 2, o
+        // navegador corta o que não couber); só 0 de verdade fica sem.
+        // Se o payload vier sem os ids, eles saem do endereço da
+        // conversa — sem isso o botão sumia só neste caminho.
+        const urlMatch = (notification.url || '').match(
+          /\/accounts\/(\d+)\/conversations\/(\d+)/
+        );
+        const accountId =
+          notification.account_id || (urlMatch && Number(urlMatch[1]));
+        const conversationId =
+          notification.conversation_id || (urlMatch && Number(urlMatch[2]));
+        const maxActions = self.Notification?.maxActions ?? 2;
         return self.registration.showNotification(
           notification.title || 'Nova mensagem',
           {
@@ -62,8 +76,7 @@ self.addEventListener('push', event => {
             // (Android/ChromeOS) o texto vem no clique; no Chrome de
             // computador o clique abre a caixinha flutuante na aba.
             actions:
-              notification.conversation_id &&
-              self.Notification.maxActions > 0
+              conversationId && maxActions > 0
                 ? [
                     {
                       action: 'reply',
@@ -72,12 +85,12 @@ self.addEventListener('push', event => {
                       placeholder: 'Digite sua resposta',
                     },
                     { action: 'open', title: 'Abrir conversa' },
-                  ].slice(0, self.Notification.maxActions)
+                  ].slice(0, maxActions)
                 : undefined,
             data: {
               url: notification.url || '/',
-              accountId: notification.account_id,
-              conversationId: notification.conversation_id,
+              accountId,
+              conversationId,
               title: notification.title || '',
               body: notification.body || '',
             },

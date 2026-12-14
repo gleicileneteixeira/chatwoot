@@ -483,6 +483,14 @@ const displayedConversations = status => {
   return list.filter(matchesSearch);
 };
 
+// Selecionou todas as carregadas: ações em massa com nome escrito,
+// não só ícone, porque é com todo mundo e pede mais atenção.
+const allDisplayedSelected = computed(
+  () =>
+    totalCount.value > 0 &&
+    selectedConversations.value.length >= totalCount.value
+);
+
 const appliedLabelsForSelection = computed(() => {
   const applied = new Set();
   selectedConversations.value.forEach(id => {
@@ -888,6 +896,19 @@ const persistMove = async (status, conversationId, snoozedUntil = null) => {
       });
     }
     const moved = columns.value[status].find(item => item.id === conversationId);
+    if (!moved && !isCustomKey(status)) {
+      // Gavetinha do card: o card ainda está na coluna antiga; a
+      // atualização move ele para a coluna do novo status.
+      applyConversationUpdate({
+        id: conversationId,
+        status,
+        lead_column_id: null,
+        snoozed_until:
+          status === 'snoozed' && snoozedUntil
+            ? new Date(snoozedUntil * 1000).toISOString()
+            : null,
+      });
+    }
     if (moved) {
       if (isCustomKey(status)) {
         moved.lead_column_id = customIdOf(status);
@@ -999,8 +1020,30 @@ const onChooseCustomSnooze = async () => {
 };
 
 const onCancelSnooze = async () => {
+  const wasDragged = columns.value.snoozed?.some(
+    item => item.id === pendingSnoozeConversationId.value
+  );
   pendingSnoozeConversationId.value = null;
-  await loadBoard();
+  // Cancelar o adiar da gavetinha não mexe no card; só o arrastar
+  // para Adiado precisa devolver o card recarregando.
+  if (wasDragged) await loadBoard();
+};
+
+// Gavetinha do card: adiar abre as mesmas opções de prazo do
+// arrastar para Adiado, sem mover o card antes de escolher.
+const onCardSnooze = conversation => {
+  pendingSnoozeConversationId.value = conversation.id;
+  showCustomSnooze.value = false;
+  customSnoozeDraft.value = '';
+};
+
+const onCardDeleted = conversation => {
+  boardKeys.value.forEach(key => {
+    columns.value[key] = (columns.value[key] || []).filter(
+      item => item.id !== conversation.id
+    );
+  });
+  lastUpdatedAt.value = new Date();
 };
 
 // Gestão das colunas livres (só administrador cria/renomeia/exclui
@@ -1620,19 +1663,28 @@ const onBulkAssignTeam = team =>
         {{ t('KANBAN.CONVERSATION_KANBAN_CLEAR_SELECTION') }}
       </button>
       <div class="flex flex-wrap items-center gap-2">
-        <BulkLabelActions @assign="onBulkAssignLabels" />
+        <BulkLabelActions
+          :show-label="allDisplayedSelected"
+          @assign="onBulkAssignLabels"
+        />
         <BulkLabelActions
           action="remove"
+          :show-label="allDisplayedSelected"
           :applied-labels="appliedLabelsForSelection"
           @remove="onBulkRemoveLabels"
         />
-        <BulkUpdateActions @update="onBulkUpdate" />
+        <BulkUpdateActions
+          :show-label="allDisplayedSelected"
+          @update="onBulkUpdate"
+        />
         <BulkAgentActions
+          :show-label="allDisplayedSelected"
           :selected-inboxes="selectedInboxes"
           :conversation-count="selectedConversations.length"
           @select="onBulkAssignAgent"
         />
         <BulkTeamActions
+          :show-label="allDisplayedSelected"
           :conversation-count="selectedConversations.length"
           @select="onBulkAssignTeam"
         />
@@ -1975,6 +2027,8 @@ const onBulkAssignTeam = team =>
               @open="onCardOpen"
               @toggle-select="onToggleSelect"
               @conversation-updated="applyConversationUpdate"
+              @snooze="onCardSnooze"
+              @deleted="onCardDeleted"
             />
           </template>
         </Draggable>
