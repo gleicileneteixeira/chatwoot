@@ -13,6 +13,7 @@ import SLACardLabel from './components/SLACardLabel.vue';
 import VoiceCallStatus from './VoiceCallStatus.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
+import ConversationCardRail from 'dashboard/routes/dashboard/kanban/components/ConversationCardRail.vue';
 
 const props = defineProps({
   chat: { type: Object, required: true },
@@ -119,7 +120,7 @@ watch(
 
 <template>
   <div
-    class="relative flex items-start flex-grow-0 flex-shrink-0 w-auto max-w-full py-0 cursor-pointer conversation border-b border-n-slate-3 hover:border-n-surface-1 group hover:z-[1] before:content-[none] before:absolute before:-top-px before:inset-x-0 before:h-px before:bg-n-surface-1 before:pointer-events-none hover:before:content-['']"
+    class="relative flex items-start flex-grow-0 flex-shrink-0 w-auto max-w-full py-0 cursor-pointer conversation border-b border-n-slate-3 hover:border-n-surface-1 group hover:z-[1] focus-within:z-30 before:content-[none] before:absolute before:-top-px before:inset-x-0 before:h-px before:bg-n-surface-1 before:pointer-events-none hover:before:content-['']"
     :class="{
       'active animate-card-select bg-n-brand/10 dark:bg-n-brand/30 !border-n-surface-1':
         isActiveChat,
@@ -274,5 +275,9 @@ watch(
         </template>
       </CardLabels>
     </div>
+    <!-- Gavetinha horizontal no cantinho direito, igual à do Leads:
+         só abre parando/clicando no cantinho, sem tirar o menu de
+         botão direito. -->
+    <ConversationCardRail :conversation="chat" snooze-via-ninja />
   </div>
 </template>

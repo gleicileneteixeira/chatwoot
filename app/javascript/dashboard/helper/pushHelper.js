@@ -29,41 +29,78 @@ export const registerServiceWorker = () => {
   return registrationPromise;
 };
 
-// register() resolve com o registro, não com o worker ativo: na troca
-// de versão o antigo já saiu e o novo ainda está instalando, e assinar
-// push nesse intervalo lança "no active Service Worker" mesmo depois
-// de serviceWorker.ready. Espera o worker ativar (o sw.js usa
-// skipWaiting + clients.claim, então é rápido) antes de assinar/mostrar.
-const waitForActiveWorker = (registration, timeoutMs = 10000) => {
-  if (!registration || registration.active || !('active' in registration)) {
-    return Promise.resolve(registration);
+// register() resolve com o registro, não com o worker ativo. O timeout
+// repetindo no navegador dela era registro preso: worker esperando sem
+// assumir (versão antiga sem skipWaiting) ou redundante depois de uma
+// instalação que falhou — registration.active nunca aparecia, cada foco
+// da janela tentava de novo e o console enchia de service_worker_timeout.
+// Agora: espera acompanhando de verdade (polling + statechange), manda o
+// worker esperando assumir (SKIP_WAITING), pede atualização se não há
+// worker nenhum a caminho e, se mesmo assim não ativar, desregistra o
+// registro preso e registra do zero uma vez.
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+const waitForActiveWorker = async (registration, timeoutMs = 8000) => {
+  if (!registration || !('active' in registration)) return registration;
+  const deadline = Date.now() + timeoutMs;
+  let updateRequested = false;
+  while (Date.now() < deadline) {
+    if (registration.active) return registration;
+    if (registration.waiting) {
+      // Worker novo esperando o antigo sair: manda assumir já.
+      registration.waiting.postMessage?.({ type: 'SKIP_WAITING' });
+    } else if (!registration.installing && !updateRequested) {
+      // Nenhum worker a caminho e nenhum ativo: registro preso.
+      // Pedir atualização força o navegador a buscar o sw.js de novo.
+      updateRequested = true;
+      registration.update?.().catch(() => {});
+    }
+    // eslint-disable-next-line no-await-in-loop
+    await sleep(200);
   }
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error('service_worker_timeout')),
-      timeoutMs
-    );
-    const check = () => {
-      if (registration.active) {
-        clearTimeout(timer);
-        resolve(registration);
-        return true;
-      }
-      return false;
-    };
-    const watch = worker => {
-      if (!worker) return;
-      worker.addEventListener('statechange', () => {
-        if (worker.state === 'activated') check();
-      });
-    };
-    watch(registration.installing);
-    watch(registration.waiting);
-    registration.addEventListener?.('updatefound', () =>
-      watch(registration.installing)
-    );
-    check();
-  });
+  return registration.active ? registration : null;
+};
+
+let activeRegistrationPromise = null;
+
+const ensureActiveRegistration = () => {
+  if (!activeRegistrationPromise) {
+    activeRegistrationPromise = (async () => {
+      let registration = await waitForActiveWorker(
+        await registerServiceWorker()
+      );
+      if (registration) return registration;
+      // Registro preso de verdade: desregistra e registra do zero.
+      const stuck = await registerServiceWorker().catch(() => null);
+      await stuck?.unregister?.().catch(() => {});
+      registrationPromise = null;
+      registration = await waitForActiveWorker(
+        await registerServiceWorker()
+      );
+      if (!registration) throw new Error('service_worker_timeout');
+      return registration;
+    })().finally(() => {
+      activeRegistrationPromise = null;
+    });
+  }
+  return activeRegistrationPromise;
+};
+
+// Falha recente não vira loop: quem chama de novo em seguida (foco da
+// janela, mensagem nova) recebe o mesmo erro sem tentar nem logar outra
+// vez. Tentativa manual (botão Ativar/Testar) força com { force: true }.
+const FAILURE_COOLDOWN_MS = 60 * 1000;
+let lastPushFailure = null; // { error, at }
+
+const recentPushFailure = () =>
+  lastPushFailure && Date.now() - lastPushFailure.at < FAILURE_COOLDOWN_MS
+    ? lastPushFailure.error
+    : null;
+
+const notePushFailure = error => {
+  const first = !recentPushFailure();
+  lastPushFailure = { error, at: Date.now() };
+  if (first) console.warn('Push indisponível neste navegador:', error);
 };
 
 export const verifyServiceWorkerExistence = (callback = () => {}) => {
@@ -139,9 +176,7 @@ const doSubscribeToPush = async () => {
   // Garante o service worker registrado E ativo antes de assinar: sem
   // registro nada acontece, e no meio da troca de versão o registro
   // existe mas ainda não tem worker ativo.
-  const registration = await waitForActiveWorker(
-    await registerServiceWorker()
-  );
+  const registration = await ensureActiveRegistration();
 
   const existing = await registration.pushManager.getSubscription();
   if (existing && sameApplicationServerKey(existing, vapidPublicKey)) {
@@ -162,7 +197,7 @@ const doSubscribeToPush = async () => {
     if (error?.name === 'AbortError') {
       // Troca de versão bem na hora de assinar: espera o worker novo
       // ativar e tenta uma vez mais, em vez de falhar a ativação.
-      await waitForActiveWorker(registration);
+      await ensureActiveRegistration();
       return registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: vapidPublicKey,
@@ -193,20 +228,26 @@ const subscribeToPush = () => {
 
 export const registerSubscription = (
   onSuccess = () => {},
-  onError = () => {}
+  onError = () => {},
+  { force = false } = {}
 ) => {
   if (!window.chatwootConfig.vapidPublicKey) {
     onError(new Error('missing_vapid_key'));
     return;
   }
+  const recent = !force && recentPushFailure();
+  if (recent) {
+    onError(recent);
+    return;
+  }
   subscribeToPush()
     .then(sendRegistrationToServer)
     .then(() => {
+      lastPushFailure = null;
       onSuccess();
     })
     .catch(error => {
-      // eslint-disable-next-line no-console
-      console.error('Push subscription registration failed:', error);
+      notePushFailure(error);
       onError(error);
     });
 };
@@ -219,8 +260,16 @@ export const getNotificationPermission = () => {
 // serviceWorker.ready nunca resolve se o service worker não estiver
 // registrado/ativo: sem prazo, o botão de testar ficava mudo para sempre.
 // Registra antes e desiste com erro nomeado depois de 5 segundos.
-const readyRegistration = async () =>
-  waitForActiveWorker(await registerServiceWorker(), 5000);
+const readyRegistration = async () => {
+  const recent = recentPushFailure();
+  if (recent) throw recent;
+  try {
+    return await ensureActiveRegistration();
+  } catch (error) {
+    notePushFailure(error);
+    throw error;
+  }
+};
 
 // Botões da janelinha (Responder + Abrir conversa), iguais nos dois
 // caminhos: aba aberta (aqui) e push do servidor (sw.js). Antes, cada
@@ -244,17 +293,11 @@ export const notificationActions = () => {
 };
 
 const showViaServiceWorker = async (title, options) => {
-  try {
-    const registration = await readyRegistration();
-    await registration.showNotification(title, options);
-  } catch (error) {
-    // Uma segunda tentativa antes de desistir do service worker: na
-    // primeira chamada ele pode ainda estar instalando/atualizando, e
-    // cair direto na reserva sem botões fazia o Responder sumir.
-    console.error('Notification via service worker failed, retrying:', error);
-    const registration = await readyRegistration();
-    await registration.showNotification(title, options);
-  }
+  // ensureActiveRegistration já espera ativar e recupera registro preso;
+  // falhar aqui cai na reserva direta sem repetir tentativa nem erro no
+  // console a cada mensagem.
+  const registration = await readyRegistration();
+  await registration.showNotification(title, options);
 };
 
 // Reserva direta pela Notification API, para quando o service worker não
@@ -307,8 +350,7 @@ export const showTestNotification = async (title, body) => {
   };
   try {
     await showViaServiceWorker(title, options);
-  } catch (error) {
-    console.error('Test notification via service worker failed:', error);
+  } catch {
     showDirectNotification(title, options);
   }
   return true;
@@ -403,14 +445,17 @@ export const showLocalNotification = async notification => {
 
   try {
     await showViaServiceWorker(title, options);
-  } catch (error) {
-    console.error('Local notification via service worker failed:', error);
+  } catch {
     showDirectNotification(title, options);
   }
   return true;
 };
 
-export const requestPushPermissions = ({ onSuccess, onError = () => {} }) => {
+export const requestPushPermissions = ({
+  onSuccess,
+  onError = () => {},
+  force = false,
+}) => {
   if (!window.isSecureContext) {
     // Sem HTTPS o navegador nem oferece notificação: motivo certo, em vez
     // de dizer que o navegador não suporta.
@@ -420,14 +465,14 @@ export const requestPushPermissions = ({ onSuccess, onError = () => {} }) => {
     console.warn('Notification is not supported');
     onError(new Error('unsupported'));
   } else if (Notification.permission === 'granted') {
-    registerSubscription(onSuccess, onError);
+    registerSubscription(onSuccess, onError, { force });
   } else if (Notification.permission === 'denied') {
     // Bloqueado no navegador: avisar em vez de falhar em silêncio.
     onError(new Error('denied'));
   } else {
     Notification.requestPermission(permission => {
       if (permission === 'granted') {
-        registerSubscription(onSuccess, onError);
+        registerSubscription(onSuccess, onError, { force });
       } else {
         onError(new Error(permission));
       }

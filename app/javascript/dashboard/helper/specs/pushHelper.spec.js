@@ -40,24 +40,43 @@ describe('pushHelper notification actions', () => {
     expect(notificationActions()).toBeUndefined();
   });
 
-  it('retries via service worker before the buttonless fallback', async () => {
+  it('shows via service worker with Responder action', async () => {
     window.Notification = { permission: 'granted', maxActions: 2 };
-    const showNotification = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('installing'))
-      .mockResolvedValueOnce(undefined);
+    const showNotification = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(window.navigator, 'serviceWorker', {
       configurable: true,
       value: {
-        register: vi.fn().mockResolvedValue({ showNotification }),
+        register: vi.fn().mockResolvedValue({ active: {}, showNotification }),
       },
     });
 
     await expect(showLocalNotification(notification)).resolves.toBe(true);
-    expect(showNotification).toHaveBeenCalledTimes(2);
+    expect(showNotification).toHaveBeenCalledTimes(1);
     expect(
-      showNotification.mock.calls[1][1].actions.map(action => action.action)
+      showNotification.mock.calls[0][1].actions.map(action => action.action)
     ).toEqual(['reply', 'open']);
+  });
+
+  it('does not retry push registration in a loop after failure', async () => {
+    vi.resetModules();
+    window.chatwootConfig = { vapidPublicKey: new Uint8Array([1, 2, 3]) };
+    const register = vi.fn().mockRejectedValue(new Error('boom'));
+    Object.defineProperty(window.navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register },
+    });
+    const { registerSubscription } = await import('../pushHelper');
+    const attempt = () =>
+      new Promise(resolve =>
+        registerSubscription(
+          () => resolve('ok'),
+          error => resolve(error.message)
+        )
+      );
+
+    await expect(attempt()).resolves.toBe('boom');
+    await expect(attempt()).resolves.toBe('boom');
+    expect(register).toHaveBeenCalledTimes(1);
   });
 
   it('shares one registration between concurrent callers', async () => {

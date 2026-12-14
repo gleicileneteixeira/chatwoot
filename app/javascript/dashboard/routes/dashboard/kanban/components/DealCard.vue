@@ -601,7 +601,7 @@ const onRailAction = key => {
 
 <template>
   <div
-    class="group relative cursor-pointer rounded-lg bg-white p-2.5 shadow-sm hover:border-woot-500 dark:bg-slate-800"
+    class="group relative cursor-pointer focus-within:z-30 rounded-lg bg-white p-2.5 shadow-sm hover:border-woot-500 dark:bg-slate-800"
     :class="cardBorderClass"
   >
     <div class="flex items-start gap-2.5">

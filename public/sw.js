@@ -14,8 +14,16 @@ const updateAppBadge = count => {
 // Assume na hora quando uma versão nova do sw.js chega: sem skipWaiting +
 // clients.claim, a versão nova fica esperando todas as abas fecharem — e a
 // aba do atendimento quase nunca fecha, então a correção nunca entrava.
-self.addEventListener('install', () => {
-  self.skipWaiting();
+self.addEventListener('install', event => {
+  event.waitUntil(self.skipWaiting());
+});
+
+// A página manda isto quando encontra um worker esperando sem assumir
+// (registro preso de uma versão antiga): assume na hora.
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', event => {

@@ -23,6 +23,7 @@ const isDismissed = ref(false);
 const isActivating = ref(false);
 const activationFailed = ref(false);
 let verifiedSubscription = false;
+let lastFailureAt = 0;
 let isSyncingPushState = false;
 
 const dismissalKey = computed(
@@ -56,7 +57,15 @@ const syncPushState = async () => {
   // simultâneos se abortavam na troca de versão. Já verificado com
   // sucesso nesta abertura não precisa repetir; falha tenta de novo
   // no próximo foco.
-  if (isSyncingPushState || verifiedSubscription) return;
+  // Falhou há pouco: foco da janela não tenta de novo em loop (era o
+  // service_worker_timeout repetindo no console). Só o botão Ativar,
+  // ou uma abertura nova depois de 5 minutos.
+  if (
+    isSyncingPushState ||
+    verifiedSubscription ||
+    Date.now() - lastFailureAt < 5 * 60 * 1000
+  )
+    return;
   isSyncingPushState = true;
   try {
     await checkPushState();
@@ -94,16 +103,14 @@ const checkPushState = async () => {
           hasPushSubscription.value = true;
           activationFailed.value = false;
         },
-        onError: error => {
-          // eslint-disable-next-line no-console
-          console.error('Push activation failed:', error);
+        onError: () => {
+          lastFailureAt = Date.now();
           activationFailed.value = true;
         },
       });
     }
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error('Push state check failed:', error);
+  } catch {
+    lastFailureAt = Date.now();
     hasPushSubscription.value = false;
     activationFailed.value = true;
   } finally {
@@ -149,6 +156,7 @@ const activate = async () => {
   }
 
   requestPushPermissions({
+    force: true,
     onSuccess: () => {
       isActivating.value = false;
       hasPushSubscription.value = true;
