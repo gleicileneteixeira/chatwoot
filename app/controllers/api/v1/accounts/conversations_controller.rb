@@ -141,11 +141,19 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     # Só mensagem recebida conta como não lida aqui: registro de atividade
     # (ex.: "Conversa visualizada por...") é mais novo que o last_seen e,
     # contando como não lido, fazia cada abertura gerar outro registro.
-    return update_last_seen_on_conversation(DateTime.now.utc, true) if assignee? && @conversation.assignee_unread_messages.incoming.any?
-    return update_last_seen_on_conversation(DateTime.now.utc, false) if !assignee? && @conversation.unread_messages.incoming.any?
+    unread_incoming = @conversation.unread_messages.incoming.any? ||
+                      (assignee? && @conversation.assignee_unread_messages.incoming.any?)
+    return update_last_seen_on_conversation(DateTime.now.utc, assignee?) if unread_incoming
 
-    # No unread messages - apply throttling to limit DB writes
-    return unless should_update_last_seen?
+    # Sem não lida, o last_seen só grava de hora em hora — mas abrir a
+    # conversa tem que baixar a bolinha mesmo assim. Quem respondeu pelo
+    # celular já avançou o last_seen na resposta, então a abertura caía
+    # aqui e, sem atualizar a contagem, a bolinha presa no cache nunca
+    # baixava ao abrir.
+    unless should_update_last_seen?
+      refresh_unread_counts
+      return
+    end
 
     update_last_seen_on_conversation(DateTime.now.utc, assignee?)
   end
@@ -187,6 +195,10 @@ class Api::V1::Accounts::ConversationsController < Api::V1::Accounts::BaseContro
     # rubocop:enable Rails/SkipsModelValidations
 
     UpdateLastSeenJob.perform_later(@conversation.id, Current.user, last_seen_at) if last_seen_at.present?
+    refresh_unread_counts
+  end
+
+  def refresh_unread_counts
     ::Conversations::UnreadCounts::Notifier.new(@conversation).perform
     ::Conversations::UnreadCounts::FilteredCountInvalidator.new(Current.account).conversation_changed!
   end

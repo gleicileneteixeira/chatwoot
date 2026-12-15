@@ -205,6 +205,7 @@ const copyConversationId = async () => {
       />
       <ConversationCallButton :inbox="inbox" :chat="currentChat" />
       <MoreActions :conversation-id="currentChat.id" />
+      <slot name="actions" />
     </div>
   </div>
 </template>

@@ -22,6 +22,21 @@ class ConversationFlowsAPI extends ApiClient {
       conversation_id: conversationId,
     });
   }
+
+  // Exportar o fluxo salvo como JSON (arquivo para guardar/compartilhar).
+  exportFlow(id) {
+    return axios.get(`${this.url}/${id}/export`);
+  }
+
+  // Importar um JSON exportado: entra como fluxo novo (inativo).
+  importFlow(flow) {
+    return axios.post(`${this.url}/import`, { flow });
+  }
+
+  // Testar o fluxo da tela sem enviar nada de verdade.
+  simulate(payload) {
+    return axios.post(`${this.url}/simulate`, payload);
+  }
 }
 
 export default new ConversationFlowsAPI();

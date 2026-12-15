@@ -3,11 +3,16 @@ import ConversationApi from '../../../../api/inbox/conversation';
 import mutationTypes from '../../../mutation-types';
 
 export default {
-  markMessagesRead: async ({ commit }, data) => {
+  markMessagesRead: async ({ commit, dispatch }, data) => {
     try {
       const {
         data: { id, agent_last_seen_at: lastSeen },
       } = await ConversationApi.markMessageRead(data);
+      // Abrir a conversa baixa sino e bolinha na hora: busca a contagem
+      // real em vez de depender só do evento em tempo real (que pode
+      // atrasar no throttle ou se perder e deixar o número preso).
+      dispatch('notifications/unReadCount', {}, { root: true });
+      dispatch('conversationUnreadCounts/get', {}, { root: true });
       setTimeout(
         () =>
           commit(mutationTypes.UPDATE_MESSAGE_UNREAD_COUNT, { id, lastSeen }),

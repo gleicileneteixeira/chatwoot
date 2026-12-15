@@ -116,22 +116,39 @@ export default {
       :class="{
         'border-b border-b-n-weak !pt-2': !dashboardApps.length,
       }"
-    />
-    <woot-tabs
-      v-if="dashboardApps.length && currentChat.id"
-      :index="activeIndex"
-      class="h-10"
-      @change="onDashboardAppTabChange"
     >
-      <woot-tabs-item
-        v-for="tab in dashboardAppTabs"
-        :key="tab.key"
-        :index="tab.index"
-        :name="tab.name"
-        :show-badge="false"
-        is-compact
-      />
-    </woot-tabs>
+      <template v-if="!dashboardApps.length" #actions>
+        <slot name="header-actions" />
+      </template>
+    </ConversationHeader>
+    <div
+      v-if="dashboardApps.length && currentChat.id"
+      class="flex h-10 shrink-0 items-center border-b border-b-n-weak"
+      :class="{ 'pr-2': $slots['header-actions'] }"
+    >
+      <woot-tabs
+        :index="activeIndex"
+        :border="false"
+        class="h-10 min-w-0 flex-1"
+        @change="onDashboardAppTabChange"
+      >
+        <woot-tabs-item
+          v-for="tab in dashboardAppTabs"
+          :key="tab.key"
+          :index="tab.index"
+          :name="tab.name"
+          :show-badge="false"
+          is-compact
+        />
+      </woot-tabs>
+      <slot name="header-actions" />
+    </div>
+    <div
+      v-else-if="!currentChat.id && $slots['header-actions']"
+      class="flex h-10 shrink-0 items-center justify-end border-b border-b-n-weak px-2"
+    >
+      <slot name="header-actions" />
+    </div>
     <div v-show="!activeIndex" class="flex h-full min-h-0 m-0">
       <MessagesView
         v-if="currentChat.id"

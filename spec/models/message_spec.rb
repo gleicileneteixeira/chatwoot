@@ -293,6 +293,36 @@ RSpec.describe Message do
     end
   end
 
+  describe 'human reply clears awaiting-reply notifications' do
+    let(:conversation) { create(:conversation, agent_last_seen_at: 1.hour.ago) }
+    let(:agent) { create(:user, account: conversation.account) }
+    let!(:notification) do
+      create(:notification, account: conversation.account, user: agent, primary_actor: conversation,
+                            notification_type: :assigned_conversation_new_message, read_at: nil)
+    end
+    let!(:mention) do
+      create(:notification, account: conversation.account, user: agent, primary_actor: conversation,
+                            notification_type: :conversation_mention, read_at: nil)
+    end
+
+    it 'marks the notification read when replying from the native app (external echo)' do
+      create(:message, message_type: :outgoing, conversation: conversation, account: conversation.account,
+                       inbox: conversation.inbox, content_attributes: { external_echo: true })
+
+      expect(notification.reload.read_at).to be_present
+      expect(mention.reload.read_at).to be_nil
+      expect(conversation.reload.agent_last_seen_at).to be > 1.hour.ago
+    end
+
+    it 'does not mark the notification read for an automation reply' do
+      create(:message, message_type: :outgoing, conversation: conversation, account: conversation.account,
+                       inbox: conversation.inbox, sender: agent,
+                       content_attributes: { automation_rule_id: 1 })
+
+      expect(notification.reload.read_at).to be_nil
+    end
+  end
+
   describe '#waiting since' do
     let(:conversation) { create(:conversation) }
     let(:agent) { create(:user, account: conversation.account) }

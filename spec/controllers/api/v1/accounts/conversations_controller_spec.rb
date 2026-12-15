@@ -885,6 +885,32 @@ RSpec.describe 'Conversations API', type: :request do
         expect(conversation.reload.agent_last_seen_at).to be_within(1.second).of(initial_last_seen)
       end
 
+      it 'refreshes unread count cache when throttled after a reply from the native app' do
+        account.enable_features!(:conversation_unread_counts)
+        # Mensagem recebida não lida entra no cache da bolinha...
+        conversation.update!(agent_last_seen_at: 1.hour.ago)
+        create(:message, account: account, inbox: conversation.inbox, conversation: conversation,
+                         message_type: :incoming, created_at: 40.minutes.ago)
+        Conversations::UnreadCounts::Builder.new(account).build_base!
+        inbox_key = Conversations::UnreadCounts::Store.inbox_key(account.id, conversation.inbox_id)
+        expect(Conversations::UnreadCounts::Store.counts_for_keys([inbox_key])).to eq(inbox_key => 1)
+
+        # ...ela responde pelo celular (last_seen avança na resposta) e
+        # depois abre no Chatwoot: cai no throttle, mas a bolinha baixa.
+        conversation.update!(agent_last_seen_at: 30.minutes.ago)
+        notification = create(:notification, account: account, user: agent, primary_actor: conversation, read_at: nil)
+
+        post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/update_last_seen",
+             headers: agent.create_new_auth_token,
+             as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(Conversations::UnreadCounts::Store.counts_for_keys([inbox_key])).to eq(inbox_key => 0)
+        expect(notification.reload.read_at).to be_present
+      ensure
+        Conversations::UnreadCounts::Store.clear_account!(account.id)
+      end
+
       it 'does not enqueue update last seen job when throttled' do
         conversation.update!(agent_last_seen_at: 30.minutes.ago)
         # Ensure all messages are older than agent_last_seen_at (no unread messages)

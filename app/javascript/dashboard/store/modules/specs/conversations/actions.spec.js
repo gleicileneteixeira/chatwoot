@@ -300,17 +300,23 @@ describe('#actions', () => {
       axios.post.mockResolvedValue({
         data: { id: 1, agent_last_seen_at: lastSeen },
       });
-      await actions.markMessagesRead({ commit }, { id: 1 });
+      await actions.markMessagesRead({ commit, dispatch }, { id: 1 });
       vi.runAllTimers();
       expect(commit).toHaveBeenCalledTimes(1);
       expect(commit.mock.calls).toEqual([
         [types.UPDATE_MESSAGE_UNREAD_COUNT, { id: 1, lastSeen }],
       ]);
+      // Abrir baixa sino e bolinha buscando a contagem real.
+      expect(dispatch.mock.calls).toEqual([
+        ['notifications/unReadCount', {}, { root: true }],
+        ['conversationUnreadCounts/get', {}, { root: true }],
+      ]);
     });
     it('sends correct mutations if api is unsuccessful', async () => {
       axios.post.mockRejectedValue({ message: 'Incorrect header' });
-      await actions.markMessagesRead({ commit }, { id: 1 });
+      await actions.markMessagesRead({ commit, dispatch }, { id: 1 });
       expect(commit.mock.calls).toEqual([]);
+      expect(dispatch.mock.calls).toEqual([]);
     });
   });
 

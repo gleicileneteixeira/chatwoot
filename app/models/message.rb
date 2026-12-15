@@ -381,10 +381,22 @@ class Message < ApplicationRecord
 
   # Quem respondeu viu a conversa — inclusive pelo WhatsApp/celular.
   # Avança a última leitura para a bolinha de não lidas zerar na hora,
-  # sem precisar abrir no Chatwoot. Nunca anda para trás (sincronização
-  # de histórico antigo não ressuscita bolinha).
+  # sem precisar abrir no Chatwoot, e baixa o sino de notificações de
+  # espera de resposta. Nunca anda para trás (sincronização de
+  # histórico antigo não ressuscita bolinha nem limpa aviso novo).
   def mark_conversation_read_on_human_response
     return unless human_reply?
+
+    Notification::MarkConversationReadService.new(
+      account: account,
+      conversation: conversation,
+      notification_types: %i[
+        conversation_creation conversation_assignment
+        assigned_conversation_new_message participating_conversation_new_message
+      ],
+      before: created_at
+    ).perform
+
     return if conversation.agent_last_seen_at.present? && conversation.agent_last_seen_at >= created_at
 
     conversation.update!(agent_last_seen_at: created_at)

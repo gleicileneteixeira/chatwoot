@@ -194,26 +194,36 @@ onBeforeUnmount(closeContactSidebar);
       />
     </div>
     <div v-else class="flex flex-col w-full h-full">
-      <InboxItemHeader
-        :total-length="totalNotificationCount"
-        :current-index="activeNotificationIndex"
-        :active-notification="activeNotification"
-        @next="onClickNext"
-        @prev="onClickPrev"
-      />
       <div
         v-if="isConversationLoading"
-        class="flex items-center flex-1 my-4 justify-center bg-n-solid-1"
+        class="relative flex items-center flex-1 justify-center bg-n-solid-1"
       >
+        <InboxItemHeader
+          class="absolute right-2 top-2"
+          :total-length="totalNotificationCount"
+          :current-index="activeNotificationIndex"
+          :active-notification="activeNotification"
+          @next="onClickNext"
+          @prev="onClickPrev"
+        />
         <Spinner class="text-n-brand" />
       </div>
-      <div v-else class="flex h-[calc(100%-48px)] min-w-0">
+      <div v-else class="flex flex-1 min-h-0 min-w-0">
         <ConversationBox
           class="flex-1 [&.conversation-details-wrap]:!border-0"
           is-inbox-view
           :inbox-id="inboxId"
           :is-on-expanded-layout="false"
         >
+          <template #header-actions>
+            <InboxItemHeader
+              :total-length="totalNotificationCount"
+              :current-index="activeNotificationIndex"
+              :active-notification="activeNotification"
+              @next="onClickNext"
+              @prev="onClickPrev"
+            />
+          </template>
           <SidepanelSwitch v-if="currentChat.id" />
         </ConversationBox>
         <ConversationSidebar

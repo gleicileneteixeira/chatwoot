@@ -1,6 +1,6 @@
 class Api::V1::Accounts::ConversationFlowsController < Api::V1::Accounts::BaseController
   before_action :current_account
-  before_action :fetch_flow, except: [:index, :create, :available]
+  before_action :fetch_flow, except: [:index, :create, :available, :import, :simulate]
   before_action :check_authorization
 
   def index
@@ -78,6 +78,42 @@ class Api::V1::Accounts::ConversationFlowsController < Api::V1::Accounts::BaseCo
   rescue StandardError => e
     Rails.logger.error("ConversationFlow #{@flow&.id} manual execute failed: #{e.message}")
     render_execute_error('execute_failed', e.message)
+  end
+
+  # Exportar o fluxo como arquivo portátil, sem token/caixa/ids
+  # internos (ver ConversationFlows::PortableFlow).
+  def export
+    render json: { payload: ConversationFlows::ExporterService.new(@flow).perform }
+  end
+
+  # Importar arquivo portátil: cria fluxo inativo com nome único e
+  # devolve os avisos do que precisa ser ajustado nesta instalação.
+  def import
+    result = ConversationFlows::ImporterService.new(account: Current.account, payload: params.to_unsafe_h).perform
+    render json: {
+      payload: {
+        flow: { id: result.flow.id, name: result.flow.name },
+        warnings: result.warnings
+      }
+    }
+  rescue ConversationFlows::PortableFlow::InvalidInput => e
+    render json: { error: 'invalid_flow_file', detail: e.message }, status: :unprocessable_entity
+  end
+
+  # Simular/testar em memória: nada é criado nem enviado; o log
+  # mostra o que seria feito. Erro de execução vira status failed
+  # no payload; entrada inválida é 422 com o motivo.
+  def simulate
+    raw = params.to_unsafe_h
+    result = ConversationFlows::SimulatorService.new(
+      flow: raw['flow'].presence || raw,
+      replies: raw['replies'],
+      variables: raw['variables'],
+      contact: raw['contact']
+    ).perform
+    render json: { payload: result }
+  rescue ConversationFlows::PortableFlow::InvalidInput => e
+    render json: { error: 'invalid_simulation', detail: e.message }, status: :unprocessable_entity
   end
 
   private

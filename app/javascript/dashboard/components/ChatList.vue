@@ -72,7 +72,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['conversationLoad', 'listContextChange']);
-const { uiSettings, updateUISettings } = useUISettings();
+const { uiSettings } = useUISettings();
 const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
@@ -80,7 +80,13 @@ const store = useStore();
 
 const resolveAttributesModalRef = ref(null);
 
-const activeAssigneeTab = ref(wootConstants.ASSIGNEE_TYPE.ME);
+// Já nasce na guia inicial (Não respondidas nas Conversas) para a
+// pílula certa estar selecionada desde o primeiro desenho da tela.
+const activeAssigneeTab = ref(
+  props.conversationType
+    ? wootConstants.ASSIGNEE_TYPE.ME
+    : wootConstants.ASSIGNEE_TYPE.WAITING
+);
 const activeStatus = ref(wootConstants.STATUS_TYPE.OPEN);
 const activeSortBy = ref(wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC);
 const showAdvancedFilters = ref(false);
@@ -517,13 +523,12 @@ function setFiltersFromUISettings() {
   )
     ? orderBy
     : wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC;
-  // F5 volta para a guia em que a pessoa estava: a guia escolhida fica
-  // salva nas preferências; sem escolha salva (ou guia que sumiu das
-  // visíveis), vale o padrão de sempre.
-  const savedTab = uiSettings.value.conversation_assignee_tab;
-  if (assigneeTabItems.value.some(item => item.key === savedTab)) {
-    activeAssigneeTab.value = savedTab;
-  } else if (!props.conversationType) {
+  // Entrar nas Conversas (inclusive F5 nelas) cai sempre em Não
+  // respondidas: a guia NÃO fica salva nas preferências, senão a última
+  // guia usada vira a inicial e ela perde quem está esperando resposta.
+  // Trocar de guia na mão vale só na sessão (estado da tela); F5 em outra
+  // tela continua naquela tela pela URL, sem passar por aqui.
+  if (!props.conversationType) {
     activeAssigneeTab.value = wootConstants.ASSIGNEE_TYPE.WAITING;
   } else {
     activeAssigneeTab.value = wootConstants.ASSIGNEE_TYPE.ME;
@@ -750,7 +755,6 @@ function updateAssigneeTab(selectedTab) {
     resetBulkActions();
     emitter.emit('clearSearchInput');
     activeAssigneeTab.value = selectedTab;
-    updateUISettings({ conversation_assignee_tab: selectedTab });
     if (!currentPage.value) {
       fetchConversations();
     }

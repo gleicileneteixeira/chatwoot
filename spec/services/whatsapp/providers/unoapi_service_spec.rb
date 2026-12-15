@@ -510,4 +510,55 @@ describe Whatsapp::Providers::UnoapiService do
     expect(service.reject_group_join_requests(group_id: '120363040468224422@g.us', participants: ['5566999999999'])).to be_success
     expect(stub).to have_been_requested
   end
+
+  describe '#send_message interactive buttons/list from flows' do
+    let(:conversation) { create(:conversation, account: whatsapp_channel.account, inbox: whatsapp_channel.inbox) }
+
+    before do
+      whatsapp_channel.update!(provider_config: whatsapp_channel.provider_config.merge('phone_number_id' => 'random_id'))
+    end
+
+    it 'sends buttons with action as an object, not a JSON string' do
+      message = create(:message, account: whatsapp_channel.account, inbox: whatsapp_channel.inbox,
+                                 conversation: conversation, message_type: :outgoing, content: 'Escolha:',
+                                 content_type: 'input_select',
+                                 content_attributes: { interactive_type: 'button',
+                                                       items: [{ title: 'Preço', value: 'preco' },
+                                                               { title: 'Prazo', value: 'prazo' }] })
+      stub = stub_request(:post, 'https://uno.example.com/v13.0/random_id/messages')
+             .with(body: {
+                     messaging_product: 'whatsapp', recipient_type: 'individual', to: '5511912008012',
+                     interactive: { type: 'button', body: { text: 'Escolha:' },
+                                    action: { buttons: [{ type: 'reply', reply: { id: 'preco', title: 'Preço' } },
+                                                        { type: 'reply', reply: { id: 'prazo', title: 'Prazo' } }] } },
+                     type: 'interactive'
+                   }.to_json)
+             .to_return(status: 200, body: { messages: [{ id: 'uno-button-id' }] }.to_json,
+                        headers: { 'Content-Type' => 'application/json' })
+
+      expect(service.send_message('5511912008012', message)).to eq('uno-button-id')
+      expect(stub).to have_been_requested.once
+    end
+
+    it 'sends a list with action as an object, not a JSON string' do
+      items = %w[Um Dois Três Quatro].map { |title| { title: title, value: title.downcase } }
+      message = create(:message, account: whatsapp_channel.account, inbox: whatsapp_channel.inbox,
+                                 conversation: conversation, message_type: :outgoing, content: 'Escolha:',
+                                 content_type: 'input_select',
+                                 content_attributes: { interactive_type: 'list', items: items })
+      stub = stub_request(:post, 'https://uno.example.com/v13.0/random_id/messages')
+             .with(body: {
+                     messaging_product: 'whatsapp', recipient_type: 'individual', to: '5511912008012',
+                     interactive: { type: 'list', body: { text: 'Escolha:' },
+                                    action: { button: I18n.t('conversations.messages.whatsapp.list_button_label'),
+                                              sections: [{ rows: items.map { |i| { id: i[:value], title: i[:title] } } }] } },
+                     type: 'interactive'
+                   }.to_json)
+             .to_return(status: 200, body: { messages: [{ id: 'uno-list-id' }] }.to_json,
+                        headers: { 'Content-Type' => 'application/json' })
+
+      expect(service.send_message('5511912008012', message)).to eq('uno-list-id')
+      expect(stub).to have_been_requested.once
+    end
+  end
 end

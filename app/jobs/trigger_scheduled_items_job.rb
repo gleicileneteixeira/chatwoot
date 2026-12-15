@@ -20,6 +20,10 @@ class TriggerScheduledItemsJob < ApplicationJob
     # Job to push-notify the assignee when a reminder task comes due
     Kanban::TaskReminderJob.perform_later
 
+    # Varredura dos gatilhos de fluxo por tempo (sem resposta, data
+    # chegando, agendamento próximo)
+    ConversationFlows::TriggerSweepJob.perform_later
+
     # Job to auto-resolve conversations
     Account::ConversationsResolutionSchedulerJob.perform_later
 

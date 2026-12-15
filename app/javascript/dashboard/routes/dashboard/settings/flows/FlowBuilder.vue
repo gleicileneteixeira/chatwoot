@@ -61,6 +61,10 @@ const BLOCK_DEFS = [
   { type: 'send_buttons', group: 'messages', bg: '#dcfce7', border: '#4ade80', icon: 'i-lucide-mouse-pointer-click', chipText: '#15803d' },
   { type: 'send_list', group: 'messages', bg: '#d1fae5', border: '#34d399', icon: 'i-lucide-list-checks', chipText: '#047857' },
   { type: 'set_variable', group: 'deals', bg: '#ede9fe', border: '#a78bfa', icon: 'i-lucide-variable', chipText: '#6d28d9' },
+  { type: 'read_json', group: 'integrations', bg: '#ecfeff', border: '#67e8f9', icon: 'i-lucide-braces', chipText: '#155e75' },
+  { type: 'http_request', group: 'integrations', bg: '#ffedd5', border: '#fb923c', icon: 'i-lucide-globe', chipText: '#9a3412' },
+  { type: 'ai_extract', group: 'integrations', bg: '#f3e8ff', border: '#a855f7', icon: 'i-lucide-sparkles', chipText: '#6b21a8' },
+  { type: 'send_email', group: 'messages', bg: '#fef9c3', border: '#eab308', icon: 'i-lucide-mail', chipText: '#854d0e' },
   { type: 'move_lead_column', group: 'leads', bg: '#ede9fe', border: '#a78bfa', icon: 'i-lucide-columns-3', chipText: '#6d28d9' },
   { type: 'remove_lead_column', group: 'leads', bg: '#f3e8ff', border: '#c084fc', icon: 'i-lucide-column-remove', chipText: '#7e22ce' },
   { type: 'win_deal', group: 'deals', bg: '#dcfce7', border: '#4ade80', icon: 'i-lucide-trophy', chipText: '#15803d' },
@@ -74,22 +78,157 @@ const BLOCK_DEFS = [
   { type: 'set_conversation_priority', group: 'actions', bg: '#ffedd5', border: '#fb923c', icon: 'i-lucide-flag', chipText: '#c2410c' },
 ];
 
+// Fonte do que a condição confere. Fluxo antigo sem source = received.
+const CONDITION_SOURCES = [
+  'received', 'sent', 'contact_name', 'contact_phone', 'contact_email',
+  'contact_custom_attribute', 'variable', 'current_time',
+];
+const CONDITION_OPERATORS = [
+  'equals', 'not_equals', 'contains', 'not_contains', 'starts_with',
+  'ends_with', 'is_empty', 'is_not_empty', 'greater_than', 'less_than',
+  'greater_than_or_equal', 'less_than_or_equal',
+];
+const EMPTY_OPERATORS = ['is_empty', 'is_not_empty'];
+const sourceLabel = source =>
+  t(`CONVERSATION_FLOW.BUILDER.SOURCE_${(source || 'received').toUpperCase()}`);
+const operatorLabel = operator =>
+  t(`CONVERSATION_FLOW.BUILDER.OP_${(operator || 'contains').toUpperCase()}`);
+
 const TRIGGER_TYPES = [
   'conversation_created', 'message_received', 'message_sent',
+  'customer_no_reply', 'first_message',
   'conversation_status_changed', 'label_added',
+  'contact_created', 'contact_updated',
   'deal_created', 'deal_moved_to_stage', 'deal_won', 'deal_lost',
-  'lead_column_changed', 'deal_task_overdue',
+  'deal_updated',
+  'lead_column_changed', 'deal_task_overdue', 'task_completed',
+  'date_approaching', 'appointment_upcoming',
   'webhook', 'manual',
+];
+// Validação da resposta capturada: nenhuma = aceita qualquer resposta.
+const VALIDATION_TYPES = ['none', 'phone', 'email', 'number', 'date'];
+const validationLabel = type =>
+  t(`CONVERSATION_FLOW.BUILDER.VALIDATION_${(type || 'none').toUpperCase()}`);
+
+// Métodos do bloco HTTP. O corpo (body) só aparece nos métodos que
+// enviam dados; trocar de método não apaga o body já digitado — ele
+// fica guardado na config e volta a aparecer ao retornar a um deles.
+const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+const HTTP_BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+const httpMethodLabel = method =>
+  t(`CONVERSATION_FLOW.BUILDER.HTTP_METHOD_${method}`);
+const httpMethodHasBody = method =>
+  HTTP_BODY_METHODS.includes(String(method || '').toUpperCase());
+
+// Gatilhos com ajuda curta própria (CONVERSATION_FLOW.TRIGGER_HELP.*),
+// mostrada logo abaixo do seletor nas duas cópias do painel.
+const TRIGGER_HELP_TYPES = [
+  'customer_no_reply', 'date_approaching', 'appointment_upcoming',
+  'contact_created', 'first_message', 'task_completed',
 ];
 
 const blockDef = type => BLOCK_DEFS.find(def => def.type === type) || BLOCK_DEFS[0];
 const blockLabel = type => t(`CONVERSATION_FLOW.BLOCKS.${type.toUpperCase()}`);
 
+// Filtro de público: quem recebe o fluxo no disparo automático e na
+// palavra-chave. Chamada manual roda mesmo assim (regra do backend).
+const defaultAudience = () => ({
+  assignee_mode: 'any',
+  assignee_id: null,
+  include_phones: [],
+  exclude_phones: [],
+  include_labels: [],
+  exclude_labels: [],
+  custom_attribute: { key: '', mode: 'include', operator: 'equals', value: '' },
+});
+const normalizeAudience = raw => {
+  const audience = raw && typeof raw === 'object' ? raw : {};
+  const custom = audience.custom_attribute && typeof audience.custom_attribute === 'object'
+    ? audience.custom_attribute : {};
+  const list = value => (Array.isArray(value) ? value.map(item => String(item)) : []);
+  return {
+    ...defaultAudience(),
+    ...audience,
+    include_phones: list(audience.include_phones),
+    exclude_phones: list(audience.exclude_phones),
+    include_labels: list(audience.include_labels),
+    exclude_labels: list(audience.exclude_labels),
+    assignee_mode: ['any', 'unassigned', 'specific'].includes(audience.assignee_mode)
+      ? audience.assignee_mode : 'any',
+    assignee_id: audience.assignee_id === null || audience.assignee_id === undefined
+      || audience.assignee_id === ''
+      ? null
+      : (Number.isFinite(Number(audience.assignee_id))
+        ? Number(audience.assignee_id) : audience.assignee_id),
+    custom_attribute: {
+      ...defaultAudience().custom_attribute,
+      ...custom,
+      key: custom.key || '',
+      mode: ['include', 'exclude'].includes(custom.mode) ? custom.mode : 'include',
+      operator: ['equals', 'contains', 'empty', 'not_empty'].includes(custom.operator)
+        ? custom.operator : 'equals',
+      value: custom.value ?? '',
+    },
+  };
+};
+const MEDIA_KIND_TYPES = ['image', 'audio', 'video', 'file'];
+// Janela de horario do disparo automatico: 0=domingo .. 6=sabado,
+// exibida de segunda a domingo. Fora dela nao dispara (registro nas
+// Execucoes); chamada manual roda mesmo assim (regra do backend).
+const SCHEDULE_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+const defaultSchedule = () => ({
+  enabled: false, start: '08:00', end: '18:00', days: [1, 2, 3, 4, 5],
+});
+const normalizeSchedule = raw => {
+  const schedule = raw && typeof raw === 'object' ? raw : {};
+  const time = (value, fallback) =>
+    (/^([01]\d|2[0-3]):[0-5]\d$/.test(value || '') ? value : fallback);
+  return {
+    ...defaultSchedule(),
+    ...schedule,
+    enabled: schedule.enabled === true || schedule.enabled === 'true',
+    start: time(schedule.start, '08:00'),
+    end: time(schedule.end, '18:00'),
+    days: Array.isArray(schedule.days)
+      ? [...new Set(schedule.days.map(day => Number(day))
+        .filter(day => Number.isInteger(day) && day >= 0 && day <= 6))]
+        .sort((a, b) => a - b)
+      : [...defaultSchedule().days],
+  };
+};
+// Número inteiro salvo (ou digitado) fora da faixa volta ao padrão,
+// sem apagar um valor válido que já estava gravado.
+const triggerInt = (value, fallback, min) => {
+  if (value === '' || value === null || value === undefined) return fallback;
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min ? number : fallback;
+};
+// Defaults + merge: fluxo antigo sem audience/message_kind (ou parcial)
+// carrega completo, sem perder o que já estava salvo.
+const withTriggerDefaults = config => ({
+  keywords: [], exit_keywords: [], keyword_operator: 'contains',
+  only_unassigned: false, stage_id: '', pipeline_id: '', label: '',
+  status: '', lead_column_id: '', message_kind: 'any', media_types: [],
+  no_reply_minutes: 60, date_field: '', days_before: 1, minutes_before: 60,
+  ...(config || {}),
+  no_reply_minutes: triggerInt(config?.no_reply_minutes, 60, 1),
+  date_field: typeof config?.date_field === 'string' ? config.date_field : '',
+  days_before: triggerInt(config?.days_before, 1, 0),
+  minutes_before: triggerInt(config?.minutes_before, 60, 0),
+  message_kind: ['any', 'text', 'media'].includes(config?.message_kind)
+    ? config.message_kind : 'any',
+  media_types: Array.isArray(config?.media_types)
+    ? [...new Set(config.media_types.filter(type => MEDIA_KIND_TYPES.includes(type)))]
+    : [],
+  audience: normalizeAudience(config?.audience),
+  schedule: normalizeSchedule(config?.schedule),
+});
+
 const flow = ref({
   id: null,
   name: '',
   trigger_type: 'conversation_created',
-  trigger_config: { keywords: [], keyword_operator: 'contains', only_unassigned: false, stage_id: '', pipeline_id: '', label: '', status: '', lead_column_id: '' },
+  trigger_config: withTriggerDefaults(),
   inbox_id: null,
   active: true,
   webhook_token: '',
@@ -120,6 +259,36 @@ const keywordsText = computed({
     flow.value.trigger_config.keywords = value.split(',').map(k => k.trim()).filter(Boolean);
   },
 });
+const exitKeywordsText = computed({
+  get: () => (flow.value.trigger_config.exit_keywords || []).join(', '),
+  set: value => {
+    flow.value.trigger_config.exit_keywords = value.split(',').map(k => k.trim()).filter(Boolean);
+  },
+});
+// Listas do filtro de público editadas como texto separado por vírgula,
+// igual às palavras-chave; o que grava é sempre o array.
+const audienceListText = key => computed({
+  get: () => (flow.value.trigger_config.audience?.[key] || []).join(', '),
+  set: value => {
+    if (!flow.value.trigger_config.audience) {
+      flow.value.trigger_config.audience = normalizeAudience();
+    }
+    flow.value.trigger_config.audience[key] =
+      value.split(',').map(item => item.trim()).filter(Boolean);
+  },
+});
+const audienceIncludePhonesText = audienceListText('include_phones');
+const audienceExcludePhonesText = audienceListText('exclude_phones');
+const audienceIncludeLabelsText = audienceListText('include_labels');
+const audienceExcludeLabelsText = audienceListText('exclude_labels');
+// Ao escolher "só mídia" sem nenhuma caixinha marcada, marca todas:
+// o que grava fica explícito e a pessoa desmarca o que não quer.
+const onMessageKindChange = () => {
+  const config = flow.value.trigger_config;
+  if (config.message_kind === 'media' && !config.media_types?.length) {
+    config.media_types = [...MEDIA_KIND_TYPES];
+  }
+};
 
 const selectedStep = computed(() =>
   steps.value.find(step => step.uid === selectedUid.value)
@@ -342,9 +511,11 @@ const defaultConfig = type => {
     case 'send_file':
       return { media_type: 'image', blob_signed_id: '', file_name: '', caption: '' };
     case 'condition':
-      return { operator: 'contains', value: '', source: 'received' };
+      return { operator: 'contains', value: '', source: 'received', field: '' };
     case 'switch':
-      return { source: 'received', cases: [{ operator: 'contains', value: '', targetUid: '' }] };
+      return { source: 'received', cases: [{ operator: 'contains', value: '', source: 'received', field: '', targetUid: '' }] };
+    case 'read_json':
+      return { source_variable: '', path: '', field: '' };
     case 'delay':
       return { seconds: 5 };
     case 'change_status':
@@ -367,7 +538,13 @@ const defaultConfig = type => {
     case 'wait_reply':
       return { timeout_minutes: 30, timeout_action: 'resolve', timeout_message: '', timeout_next_step_id: '' };
     case 'capture_input':
-      return { field: 'resposta', timeout_minutes: 30, timeout_action: 'resolve', timeout_message: '', timeout_next_step_id: '' };
+      return { field: 'resposta', validation_type: 'none', validation_message: '', max_attempts: 3, timeout_minutes: 30, timeout_action: 'resolve', timeout_message: '', timeout_next_step_id: '' };
+    case 'http_request':
+      return { method: 'GET', url: '', headers: '', body: '', timeout_seconds: 30, response_variable: '', mappings: [{ path: '', field: '' }] };
+    case 'ai_extract':
+      return { instruction: '', field: '' };
+    case 'send_email':
+      return { to: '', subject: '', body: '' };
     case 'move_deal_stage':
       return { stage_id: '', next_stage: false };
     case 'create_deal':
@@ -462,8 +639,16 @@ const stepSummary = step => {
       return config.text || '';
     case 'send_file':
       return config.file_name || t(`CONVERSATION_FLOW.BUILDER.MEDIA_${(config.media_type || 'image').toUpperCase()}`);
-    case 'condition':
-      return config.value ? `${t(`CONVERSATION_FLOW.BUILDER.OP_${(config.operator || 'contains').toUpperCase()}`)} "${config.value}"` : '';
+    case 'condition': {
+      const field = ['contact_custom_attribute', 'variable'].includes(config.source) && config.field
+        ? ` ${config.field}` : '';
+      const value = EMPTY_OPERATORS.includes(config.operator) ? '' : ` "${config.value || ''}"`;
+      return `${sourceLabel(config.source)}${field} ${operatorLabel(config.operator)}${value}`;
+    }
+    case 'read_json':
+      return config.source_variable
+        ? `${config.source_variable}${config.path ? `.${config.path}` : ''} → {{${config.field || ''}}}`
+        : '';
     case 'send_buttons':
     case 'send_list':
       return config.text || (config.options || []).map(option => option.title).filter(Boolean).join(' | ');
@@ -474,10 +659,31 @@ const stepSummary = step => {
     case 'snooze_conversation':
       return `${config.hours || 24}h`;
     case 'wait_reply':
-    case 'capture_input':
       return config.timeout_minutes
         ? t('CONVERSATION_FLOW.BUILDER.WAIT_TIMEOUT', { minutes: config.timeout_minutes })
         : t('CONVERSATION_FLOW.BUILDER.WAIT_FOREVER');
+    case 'capture_input': {
+      const parts = [config.field ? `{{${config.field}}}` : ''];
+      if (config.validation_type && config.validation_type !== 'none') {
+        parts.push(validationLabel(config.validation_type));
+      }
+      parts.push(config.timeout_minutes
+        ? t('CONVERSATION_FLOW.BUILDER.WAIT_TIMEOUT', { minutes: config.timeout_minutes })
+        : t('CONVERSATION_FLOW.BUILDER.WAIT_FOREVER'));
+      return parts.filter(Boolean).join(' · ');
+    }
+    case 'http_request': {
+      const parts = [`${config.method || 'GET'}${config.url ? ` ${config.url}` : ''}`];
+      if (config.response_variable) parts.push(`→ {{${config.response_variable}}}`);
+      return parts.join(' ');
+    }
+    case 'ai_extract': {
+      const parts = [config.instruction || ''];
+      if (config.field) parts.push(`→ {{${config.field}}}`);
+      return parts.filter(Boolean).join(' ');
+    }
+    case 'send_email':
+      return [config.to, config.subject].filter(Boolean).join(' · ') || config.body || '';
     case 'send_webhook':
       return config.url || '';
     case 'ai_agent':
@@ -500,8 +706,6 @@ const stepSummary = step => {
       const team = teams.value.find(item => String(item.id) === String(config.team_id));
       return team ? team.name : '';
     }
-    case 'capture_input':
-      return config.field ? `{{${config.field}}}` : '';
     case 'set_variable':
       return config.field ? `${config.field} = ${config.value || ''}` : '';
     case 'add_labels':
@@ -556,9 +760,9 @@ const onLabelsInput = (step, event) => {
   step.config.labels = event.target.value.split(',').map(label => label.trim()).filter(Boolean);
 };
 
-const insertVariable = variable => {
+const insertVariable = (variable, field = 'text') => {
   if (!selectedStep.value) return;
-  selectedStep.value.config.text = `${selectedStep.value.config.text || ''}${variable}`;
+  selectedStep.value.config[field] = `${selectedStep.value.config[field] || ''}${variable}`;
 };
 
 const copyText = async text => {
@@ -637,7 +841,7 @@ const loadFlow = async () => {
       id: payload.id,
       name: payload.name,
       trigger_type: payload.trigger_type,
-      trigger_config: { keywords: [], keyword_operator: 'contains', only_unassigned: false, stage_id: '', pipeline_id: '', label: '', status: '', lead_column_id: '', ...(payload.trigger_config || {}) },
+      trigger_config: withTriggerDefaults(payload.trigger_config),
       inbox_id: payload.inbox_id,
       active: payload.active,
       webhook_token: payload.webhook_token,
@@ -648,7 +852,63 @@ const loadFlow = async () => {
         config.options = [{ title: '' }, { title: '' }];
       }
       if (step.block_type === 'switch' && !Array.isArray(config.cases)) {
-        config.cases = [{ operator: 'contains', value: '', targetUid: '' }];
+        config.cases = [{ operator: 'contains', value: '', source: config.source || 'received', field: '', targetUid: '' }];
+      }
+      if (step.block_type === 'condition') {
+        config.source = config.source || 'received';
+        config.field = config.field || '';
+      }
+      if (step.block_type === 'read_json') {
+        config.source_variable = config.source_variable || '';
+        config.path = config.path || '';
+        config.field = config.field || '';
+      }
+      if (step.block_type === 'capture_input') {
+        config.validation_type = VALIDATION_TYPES.includes(config.validation_type)
+          ? config.validation_type : 'none';
+        config.validation_message = config.validation_message || '';
+        config.max_attempts = triggerInt(config.max_attempts, 3, 1);
+      }
+      if (step.block_type === 'http_request') {
+        config.method = HTTP_METHODS.includes(String(config.method || '').toUpperCase())
+          ? String(config.method).toUpperCase() : 'GET';
+        config.url = config.url || '';
+        // Headers editados como texto, um por linha "Nome: valor";
+        // objeto/lista vindos de fora viram esse texto ao carregar.
+        if (Array.isArray(config.headers)) {
+          config.headers = config.headers
+            .map(header => (typeof header === 'string'
+              ? header
+              : `${header?.name || header?.key || ''}: ${header?.value || ''}`))
+            .join('\n');
+        } else if (config.headers && typeof config.headers === 'object') {
+          config.headers = Object.entries(config.headers)
+            .map(([name, value]) => `${name}: ${value}`).join('\n');
+        } else {
+          config.headers = config.headers || '';
+        }
+        config.body = config.body || '';
+        config.timeout_seconds = triggerInt(config.timeout_seconds, 30, 1);
+        config.response_variable = config.response_variable || '';
+        if (Array.isArray(config.mappings)) {
+          config.mappings = config.mappings.map(mapping => ({
+            path: mapping?.path || '', field: mapping?.field || '',
+          }));
+        } else if (config.mappings && typeof config.mappings === 'object') {
+          config.mappings = Object.entries(config.mappings)
+            .map(([path, field]) => ({ path, field: field || '' }));
+        } else {
+          config.mappings = [];
+        }
+      }
+      if (step.block_type === 'ai_extract') {
+        config.instruction = config.instruction || '';
+        config.field = config.field || '';
+      }
+      if (step.block_type === 'send_email') {
+        config.to = config.to || '';
+        config.subject = config.subject || '';
+        config.body = config.body || '';
       }
       if (config.timeout_next_step_id) {
         config.timeout_next_step_id = `s${config.timeout_next_step_id}`;
@@ -656,6 +916,8 @@ const loadFlow = async () => {
       if (Array.isArray(config.cases)) {
         config.cases = config.cases.map(flowCase => ({
           ...flowCase,
+          source: flowCase.source || config.source || 'received',
+          field: flowCase.field || '',
           targetUid: flowCase.next_step_id ? `s${flowCase.next_step_id}` : '',
         }));
       }
@@ -702,6 +964,11 @@ const saveFlow = async () => {
   }
   saving.value = true;
   try {
+    steps.value.forEach(step => {
+      if (step.block_type === 'switch' && step.config.cases?.[0]?.source) {
+        step.config.source = step.config.cases[0].source;
+      }
+    });
     const basePayload = {
       name: flow.value.name,
       trigger_type: flow.value.trigger_type,
@@ -755,6 +1022,100 @@ const saveFlow = async () => {
     useAlert(t('CONVERSATION_FLOW.BUILDER.SAVE_ERROR'));
   } finally {
     saving.value = false;
+  }
+};
+
+// Testar sem enviar: manda o fluxo do jeito que está na tela (mesmo
+// sem salvar), com as ligações por ref (uid de cada bloco).
+const testOpen = ref(false);
+const testReplies = ref('');
+const testContact = ref({ name: '', phone_number: '', email: '' });
+const testRunning = ref(false);
+const testResult = ref(null);
+const testError = ref('');
+
+const errorDetail = error => {
+  const data = error?.response?.data;
+  return data?.detail || data?.error || data?.message || error?.message || '';
+};
+
+const normalizedSteps = () =>
+  steps.value.map((step, index) => {
+    const config = { ...step.config };
+    if (step.block_type === 'switch' && config.cases?.[0]?.source) {
+      config.source = config.cases[0].source;
+    }
+    delete config._x;
+    delete config._y;
+    if (Array.isArray(config.cases)) {
+      config.cases = config.cases.map(flowCase => {
+        const rest = { ...flowCase };
+        const targetUid = rest.targetUid;
+        delete rest.targetUid;
+        delete rest.next_step_id;
+        return { ...rest, next_ref: targetUid || null };
+      });
+    }
+    return {
+      ref: step.uid,
+      block_type: step.block_type,
+      position: index + 1,
+      config,
+      next_ref: step.nextUid || null,
+      true_ref: step.trueUid || null,
+      false_ref: step.falseUid || null,
+    };
+  });
+
+const runTest = async () => {
+  testRunning.value = true;
+  testResult.value = null;
+  testError.value = '';
+  try {
+    const { data } = await ConversationFlowsAPI.simulate({
+      flow: {
+        name: flow.value.name,
+        trigger_type: flow.value.trigger_type,
+        trigger_config: flow.value.trigger_config,
+        steps: normalizedSteps(),
+      },
+      replies: testReplies.value.split('\n').map(line => line.trim()).filter(Boolean),
+      variables: {},
+      contact: {
+        name: testContact.value.name,
+        phone_number: testContact.value.phone_number,
+        email: testContact.value.email,
+        custom_attributes: {},
+      },
+    });
+    testResult.value = data.payload || data;
+  } catch (error) {
+    testError.value = errorDetail(error) || t('CONVERSATION_FLOW.BUILDER.TEST_ERROR');
+  } finally {
+    testRunning.value = false;
+  }
+};
+
+const downloadJson = (payload, name) => {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${(name || 'fluxo').replace(/[^\w-]+/g, '-').toLowerCase()}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
+
+const exportFlow = async () => {
+  if (!flow.value.id) {
+    useAlert(t('CONVERSATION_FLOW.BUILDER.EXPORT_SAVE_FIRST'));
+    return;
+  }
+  try {
+    const { data } = await ConversationFlowsAPI.exportFlow(flow.value.id);
+    downloadJson(data.payload || data, flow.value.name);
+  } catch (error) {
+    useAlert(`${t('CONVERSATION_FLOW.BUILDER.EXPORT_ERROR')} ${errorDetail(error)}`.trim());
   }
 };
 
@@ -836,6 +1197,22 @@ onMounted(async () => {
       </button>
       <button
         type="button"
+        class="flex shrink-0 items-center gap-1.5 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm font-semibold text-n-slate-12 transition hover:bg-n-alpha-2"
+        @click="testOpen = !testOpen"
+      >
+        <Icon icon="i-lucide-play" class="size-4" />
+        {{ t('CONVERSATION_FLOW.BUILDER.TEST_FLOW') }}
+      </button>
+      <button
+        type="button"
+        class="flex shrink-0 items-center gap-1.5 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm font-semibold text-n-slate-12 transition hover:bg-n-alpha-2"
+        @click="exportFlow"
+      >
+        <Icon icon="i-lucide-download" class="size-4" />
+        {{ t('CONVERSATION_FLOW.BUILDER.EXPORT_JSON') }}
+      </button>
+      <button
+        type="button"
         :disabled="saving"
         class="shrink-0 rounded-lg bg-n-blue-9 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-n-blue-10 disabled:opacity-50"
         @click="saveFlow"
@@ -843,6 +1220,91 @@ onMounted(async () => {
         {{ saving ? t('CONVERSATION_FLOW.BUILDER.SAVING') : t('CONVERSATION_FLOW.BUILDER.SAVE') }}
       </button>
     </div>
+
+    <section v-if="testOpen" class="mb-2 rounded-2xl border border-n-strong bg-n-background p-3">
+      <div class="flex flex-wrap items-start gap-2">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold text-n-slate-12">{{ t('CONVERSATION_FLOW.BUILDER.TEST_TITLE') }}</p>
+          <p class="text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.TEST_HELP') }}</p>
+        </div>
+        <button type="button" class="shrink-0 text-xs font-medium text-n-slate-11" @click="testOpen = false">
+          {{ t('CONVERSATION_FLOW.BUILDER.TEST_CLOSE') }}
+        </button>
+      </div>
+      <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label class="block min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.TEST_REPLIES') }}</span>
+          <textarea
+            v-model="testReplies"
+            rows="4"
+            class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12"
+            :placeholder="t('CONVERSATION_FLOW.BUILDER.TEST_REPLIES_PLACEHOLDER')"
+          />
+        </label>
+        <div class="flex min-w-0 flex-col gap-2">
+          <label class="block">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.TEST_CONTACT_NAME') }}</span>
+            <input v-model="testContact.name" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+          </label>
+          <div class="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2">
+            <label class="block min-w-0">
+              <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.TEST_CONTACT_PHONE') }}</span>
+              <input v-model="testContact.phone_number" type="tel" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            </label>
+            <label class="block min-w-0">
+              <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.TEST_CONTACT_EMAIL') }}</span>
+              <input v-model="testContact.email" type="email" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            </label>
+          </div>
+          <button
+            type="button"
+            :disabled="testRunning"
+            class="self-start rounded-lg bg-n-blue-9 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-n-blue-10 disabled:opacity-50"
+            @click="runTest"
+          >
+            {{ testRunning ? t('CONVERSATION_FLOW.BUILDER.TEST_RUNNING') : t('CONVERSATION_FLOW.BUILDER.TEST_RUN') }}
+          </button>
+        </div>
+      </div>
+      <p v-if="testError" class="mt-3 break-words rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
+        {{ t('CONVERSATION_FLOW.BUILDER.TEST_ERROR') }} {{ testError }}
+      </p>
+      <div v-if="testResult" class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <div class="min-w-0 rounded-xl bg-n-alpha-2 p-3">
+          <p class="text-xs font-semibold text-n-slate-12">
+            {{ t('CONVERSATION_FLOW.BUILDER.TEST_STATUS') }}: {{ testResult.status }}
+            <span v-if="testResult.waiting_for_reply" class="block font-normal text-n-slate-11">
+              {{ t('CONVERSATION_FLOW.BUILDER.TEST_WAITING') }}
+            </span>
+          </p>
+          <p class="mt-2 text-xs font-semibold text-n-slate-12">{{ t('CONVERSATION_FLOW.BUILDER.TEST_MESSAGES') }}</p>
+          <p v-if="!(testResult.messages || []).length" class="mt-1 text-xs text-n-slate-11">
+            {{ t('CONVERSATION_FLOW.BUILDER.TEST_MESSAGES_EMPTY') }}
+          </p>
+          <ul class="mt-1 space-y-1">
+            <li
+              v-for="(message, index) in testResult.messages || []"
+              :key="index"
+              class="break-words rounded-lg bg-n-background px-2 py-1.5 text-xs text-n-slate-12"
+            >
+              {{ message.text || message }}
+            </li>
+          </ul>
+        </div>
+        <div class="min-w-0 rounded-xl bg-n-alpha-2 p-3">
+          <p class="text-xs font-semibold text-n-slate-12">{{ t('CONVERSATION_FLOW.BUILDER.TEST_LOG') }}</p>
+          <ul class="mt-1 space-y-0.5">
+            <li v-for="(line, index) in testResult.log || []" :key="index" class="break-words text-xs text-n-slate-11">
+              {{ line.entry || line }}
+            </li>
+          </ul>
+        </div>
+        <div class="min-w-0 rounded-xl bg-n-alpha-2 p-3">
+          <p class="text-xs font-semibold text-n-slate-12">{{ t('CONVERSATION_FLOW.BUILDER.TEST_VARIABLES') }}</p>
+          <pre class="mt-1 overflow-x-auto whitespace-pre-wrap break-words text-xs text-n-slate-11">{{ JSON.stringify(testResult.variables || {}, null, 2) }}</pre>
+        </div>
+      </div>
+    </section>
 
     <div class="flex flex-col gap-1.5 lg:h-[calc(100dvh-8rem)] lg:flex-row">
       <!-- Paleta de blocos agrupada por seção, cartões pastel -->
@@ -1078,9 +1540,39 @@ onMounted(async () => {
     </div>
 
     <div class="mb-4 flex flex-col gap-3">
+      <p
+        v-if="TRIGGER_HELP_TYPES.includes(flow.trigger_type)"
+        class="min-w-0 text-xs text-n-slate-11"
+      >
+        {{ t(`CONVERSATION_FLOW.TRIGGER_HELP.${flow.trigger_type.toUpperCase()}`) }}
+      </p>
+      <label v-if="flow.trigger_type === 'customer_no_reply'" class="w-full min-w-0">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.NO_REPLY_MINUTES') }}</span>
+        <input v-model.number="flow.trigger_config.no_reply_minutes" type="number" min="1" step="1" inputmode="numeric" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+      </label>
+      <div v-if="flow.trigger_type === 'date_approaching'" class="flex min-w-0 flex-col gap-3">
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.DATE_FIELD') }}</span>
+          <input v-model="flow.trigger_config.date_field" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.DATE_FIELD_PLACEHOLDER')" />
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.DAYS_BEFORE') }}</span>
+          <input v-model.number="flow.trigger_config.days_before" type="number" min="0" step="1" inputmode="numeric" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+        </label>
+      </div>
+      <label v-if="flow.trigger_type === 'appointment_upcoming'" class="w-full min-w-0">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.APPOINTMENT_MINUTES_BEFORE') }}</span>
+        <input v-model.number="flow.trigger_config.minutes_before" type="number" min="0" step="1" inputmode="numeric" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+      </label>
       <label v-if="['message_received', 'message_sent'].includes(flow.trigger_type)" class="w-full">
         <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.KEYWORDS') }}</span>
         <input v-model="keywordsText" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.KEYWORDS_PLACEHOLDER')" />
+        <span class="mt-1 block text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.ENTRY_KEYWORDS_HELP') }}</span>
+      </label>
+      <label class="w-full">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.EXIT_KEYWORDS') }}</span>
+        <input v-model="exitKeywordsText" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.EXIT_KEYWORDS_PLACEHOLDER')" />
+        <span class="mt-1 block text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.EXIT_KEYWORDS_HELP') }}</span>
       </label>
       <label v-if="['message_received', 'message_sent'].includes(flow.trigger_type)" class="w-full">
         <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.KEYWORD_OPERATOR') }}</span>
@@ -1092,6 +1584,54 @@ onMounted(async () => {
           <option value="not_contains">{{ t('CONVERSATION_FLOW.BUILDER.OP_NOT_CONTAINS') }}</option>
         </select>
       </label>
+      <div
+        v-if="['message_received', 'message_sent'].includes(flow.trigger_type)"
+        class="flex min-w-0 flex-col gap-2"
+      >
+        <span class="block text-xs font-medium text-n-slate-11">
+          {{ t('CONVERSATION_FLOW.BUILDER.MESSAGE_KIND_TITLE') }}
+        </span>
+        <div class="flex flex-wrap gap-1.5">
+          <label
+            v-for="kind in ['any', 'text', 'media']"
+            :key="kind"
+            class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+            :class="flow.trigger_config.message_kind === kind
+              ? 'border-n-brand bg-n-brand/10 text-n-slate-12'
+              : 'border-n-strong text-n-slate-11'"
+          >
+            <input
+              v-model="flow.trigger_config.message_kind"
+              type="radio"
+              :value="kind"
+              class="h-3.5 w-3.5 shrink-0 accent-n-brand"
+              @change="onMessageKindChange"
+            />
+            {{ t(`CONVERSATION_FLOW.BUILDER.MESSAGE_KIND_${kind.toUpperCase()}`) }}
+          </label>
+        </div>
+        <div v-if="flow.trigger_config.message_kind === 'media'" class="flex flex-wrap gap-1.5">
+          <label
+            v-for="mediaType in MEDIA_KIND_TYPES"
+            :key="mediaType"
+            class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+            :class="flow.trigger_config.media_types.includes(mediaType)
+              ? 'border-n-brand bg-n-brand/10 text-n-slate-12'
+              : 'border-n-strong text-n-slate-11'"
+          >
+            <input
+              v-model="flow.trigger_config.media_types"
+              type="checkbox"
+              :value="mediaType"
+              class="h-3.5 w-3.5 shrink-0 accent-n-brand"
+            />
+            {{ t(`CONVERSATION_FLOW.BUILDER.MESSAGE_MEDIA_${mediaType.toUpperCase()}`) }}
+          </label>
+        </div>
+        <span class="block text-xs text-n-slate-11">
+          {{ t('CONVERSATION_FLOW.BUILDER.MESSAGE_KIND_HELP') }}
+        </span>
+      </div>
       <label v-if="flow.trigger_type === 'deal_moved_to_stage'" class="w-full">
         <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.STAGE') }}</span>
         <select v-model="flow.trigger_config.stage_id" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
@@ -1114,16 +1654,134 @@ onMounted(async () => {
         <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.NEW_STATUS') }}</span>
         <select v-model="flow.trigger_config.status" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
           <option value="">{{ t('CONVERSATION_FLOW.BUILDER.ANY_STATUS') }}</option>
-          <option value="open">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_OPEN') }}</option>
+          <option value="open">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_OPEN_REOPENED') }}</option>
           <option value="pending">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_PENDING') }}</option>
-          <option value="resolved">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_RESOLVED') }}</option>
+          <option value="resolved">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_RESOLVED_CLOSED') }}</option>
           <option value="snoozed">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_SNOOZED') }}</option>
         </select>
       </label>
-      <label class="flex cursor-pointer items-center gap-2 pb-2 text-xs text-n-slate-11">
-        <input v-model="flow.trigger_config.only_unassigned" type="checkbox" class="h-4 w-4 accent-n-brand" />
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-n-slate-11">
+        <input v-model="flow.trigger_config.only_unassigned" type="checkbox" class="h-4 w-4 shrink-0 accent-n-brand" />
         {{ t('CONVERSATION_FLOW.BUILDER.ONLY_UNASSIGNED') }}
       </label>
+      <div class="flex min-w-0 flex-col gap-3 border-t border-n-strong pt-3">
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wide text-n-slate-12">
+            {{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_TITLE') }}
+          </p>
+          <p class="mt-1 text-xs text-n-slate-11">
+            {{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_HELP') }}
+          </p>
+        </div>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE') }}</span>
+          <select v-model="flow.trigger_config.audience.assignee_mode" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+            <option value="any">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE_ANY') }}</option>
+            <option value="unassigned">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE_UNASSIGNED') }}</option>
+            <option value="specific">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE_SPECIFIC') }}</option>
+          </select>
+        </label>
+        <label v-if="flow.trigger_config.audience.assignee_mode === 'specific'" class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE_AGENT') }}</span>
+          <select v-model="flow.trigger_config.audience.assignee_id" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+            <option :value="null">{{ t('CONVERSATION_FLOW.BUILDER.CHOOSE') }}</option>
+            <option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.name }}</option>
+          </select>
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_INCLUDE_PHONES') }}</span>
+          <input v-model="audienceIncludePhonesText" type="tel" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_PHONES_PLACEHOLDER')" />
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_EXCLUDE_PHONES') }}</span>
+          <input v-model="audienceExcludePhonesText" type="tel" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_PHONES_PLACEHOLDER')" />
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_INCLUDE_LABELS') }}</span>
+          <input v-model="audienceIncludeLabelsText" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_LABELS_PLACEHOLDER')" />
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_EXCLUDE_LABELS') }}</span>
+          <input v-model="audienceExcludeLabelsText" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_LABELS_PLACEHOLDER')" />
+        </label>
+        <p class="text-xs font-semibold text-n-slate-12">
+          {{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_TITLE') }}
+        </p>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_KEY') }}</span>
+          <input v-model="flow.trigger_config.audience.custom_attribute.key" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_KEY_PLACEHOLDER')" />
+        </label>
+        <div class="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
+          <label class="w-full min-w-0">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_MODE') }}</span>
+            <select v-model="flow.trigger_config.audience.custom_attribute.mode" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+              <option value="include">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_MODE_INCLUDE') }}</option>
+              <option value="exclude">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_MODE_EXCLUDE') }}</option>
+            </select>
+          </label>
+          <label class="w-full min-w-0">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_OPERATOR') }}</span>
+            <select v-model="flow.trigger_config.audience.custom_attribute.operator" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+              <option value="equals">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_OP_EQUALS') }}</option>
+              <option value="contains">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_OP_CONTAINS') }}</option>
+              <option value="empty">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_OP_EMPTY') }}</option>
+              <option value="not_empty">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_OP_NOT_EMPTY') }}</option>
+            </select>
+          </label>
+        </div>
+        <label
+          v-if="!['empty', 'not_empty'].includes(flow.trigger_config.audience.custom_attribute.operator)"
+          class="w-full min-w-0"
+        >
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_VALUE') }}</span>
+          <input v-model="flow.trigger_config.audience.custom_attribute.value" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+        </label>
+      </div>
+      <div class="flex min-w-0 flex-col gap-3 border-t border-n-strong pt-3">
+        <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <p class="text-xs font-semibold uppercase tracking-wide text-n-slate-12">
+            {{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_TITLE') }}
+          </p>
+          <label class="flex cursor-pointer items-center gap-2 text-xs text-n-slate-11">
+            <input v-model="flow.trigger_config.schedule.enabled" type="checkbox" class="h-4 w-4 shrink-0 accent-n-brand" />
+            {{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_ENABLED') }}
+          </label>
+        </div>
+        <p class="text-xs text-n-slate-11">
+          {{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_HELP') }}
+        </p>
+        <div class="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
+          <label class="w-full min-w-0">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_START') }}</span>
+            <input v-model="flow.trigger_config.schedule.start" type="time" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+          </label>
+          <label class="w-full min-w-0">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_END') }}</span>
+            <input v-model="flow.trigger_config.schedule.end" type="time" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+          </label>
+        </div>
+        <div class="flex min-w-0 flex-col gap-2">
+          <span class="block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_DAYS') }}</span>
+          <div class="flex flex-wrap gap-1.5">
+            <label
+              v-for="day in SCHEDULE_WEEKDAYS"
+              :key="day"
+              class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+              :class="flow.trigger_config.schedule.days.includes(day)
+                ? 'border-n-brand bg-n-brand/10 text-n-slate-12'
+                : 'border-n-strong text-n-slate-11'"
+            >
+              <input
+                v-model="flow.trigger_config.schedule.days"
+                type="checkbox"
+                :value="day"
+                class="h-3.5 w-3.5 shrink-0 accent-n-brand"
+              />
+              {{ t(`CONVERSATION_FLOW.BUILDER.SCHEDULE_DAY_${day}`) }}
+            </label>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div
@@ -1191,9 +1849,39 @@ onMounted(async () => {
     </div>
 
     <div class="mb-4 flex flex-col gap-3">
+      <p
+        v-if="TRIGGER_HELP_TYPES.includes(flow.trigger_type)"
+        class="min-w-0 text-xs text-n-slate-11"
+      >
+        {{ t(`CONVERSATION_FLOW.TRIGGER_HELP.${flow.trigger_type.toUpperCase()}`) }}
+      </p>
+      <label v-if="flow.trigger_type === 'customer_no_reply'" class="w-full min-w-0">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.NO_REPLY_MINUTES') }}</span>
+        <input v-model.number="flow.trigger_config.no_reply_minutes" type="number" min="1" step="1" inputmode="numeric" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+      </label>
+      <div v-if="flow.trigger_type === 'date_approaching'" class="flex min-w-0 flex-col gap-3">
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.DATE_FIELD') }}</span>
+          <input v-model="flow.trigger_config.date_field" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.DATE_FIELD_PLACEHOLDER')" />
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.DAYS_BEFORE') }}</span>
+          <input v-model.number="flow.trigger_config.days_before" type="number" min="0" step="1" inputmode="numeric" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+        </label>
+      </div>
+      <label v-if="flow.trigger_type === 'appointment_upcoming'" class="w-full min-w-0">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.APPOINTMENT_MINUTES_BEFORE') }}</span>
+        <input v-model.number="flow.trigger_config.minutes_before" type="number" min="0" step="1" inputmode="numeric" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+      </label>
       <label v-if="['message_received', 'message_sent'].includes(flow.trigger_type)" class="w-full">
         <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.KEYWORDS') }}</span>
         <input v-model="keywordsText" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.KEYWORDS_PLACEHOLDER')" />
+        <span class="mt-1 block text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.ENTRY_KEYWORDS_HELP') }}</span>
+      </label>
+      <label class="w-full">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.EXIT_KEYWORDS') }}</span>
+        <input v-model="exitKeywordsText" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.EXIT_KEYWORDS_PLACEHOLDER')" />
+        <span class="mt-1 block text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.EXIT_KEYWORDS_HELP') }}</span>
       </label>
       <label v-if="['message_received', 'message_sent'].includes(flow.trigger_type)" class="w-full">
         <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.KEYWORD_OPERATOR') }}</span>
@@ -1205,6 +1893,54 @@ onMounted(async () => {
           <option value="not_contains">{{ t('CONVERSATION_FLOW.BUILDER.OP_NOT_CONTAINS') }}</option>
         </select>
       </label>
+      <div
+        v-if="['message_received', 'message_sent'].includes(flow.trigger_type)"
+        class="flex min-w-0 flex-col gap-2"
+      >
+        <span class="block text-xs font-medium text-n-slate-11">
+          {{ t('CONVERSATION_FLOW.BUILDER.MESSAGE_KIND_TITLE') }}
+        </span>
+        <div class="flex flex-wrap gap-1.5">
+          <label
+            v-for="kind in ['any', 'text', 'media']"
+            :key="kind"
+            class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+            :class="flow.trigger_config.message_kind === kind
+              ? 'border-n-brand bg-n-brand/10 text-n-slate-12'
+              : 'border-n-strong text-n-slate-11'"
+          >
+            <input
+              v-model="flow.trigger_config.message_kind"
+              type="radio"
+              :value="kind"
+              class="h-3.5 w-3.5 shrink-0 accent-n-brand"
+              @change="onMessageKindChange"
+            />
+            {{ t(`CONVERSATION_FLOW.BUILDER.MESSAGE_KIND_${kind.toUpperCase()}`) }}
+          </label>
+        </div>
+        <div v-if="flow.trigger_config.message_kind === 'media'" class="flex flex-wrap gap-1.5">
+          <label
+            v-for="mediaType in MEDIA_KIND_TYPES"
+            :key="mediaType"
+            class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+            :class="flow.trigger_config.media_types.includes(mediaType)
+              ? 'border-n-brand bg-n-brand/10 text-n-slate-12'
+              : 'border-n-strong text-n-slate-11'"
+          >
+            <input
+              v-model="flow.trigger_config.media_types"
+              type="checkbox"
+              :value="mediaType"
+              class="h-3.5 w-3.5 shrink-0 accent-n-brand"
+            />
+            {{ t(`CONVERSATION_FLOW.BUILDER.MESSAGE_MEDIA_${mediaType.toUpperCase()}`) }}
+          </label>
+        </div>
+        <span class="block text-xs text-n-slate-11">
+          {{ t('CONVERSATION_FLOW.BUILDER.MESSAGE_KIND_HELP') }}
+        </span>
+      </div>
       <label v-if="flow.trigger_type === 'deal_moved_to_stage'" class="w-full">
         <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.STAGE') }}</span>
         <select v-model="flow.trigger_config.stage_id" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
@@ -1227,16 +1963,134 @@ onMounted(async () => {
         <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.NEW_STATUS') }}</span>
         <select v-model="flow.trigger_config.status" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
           <option value="">{{ t('CONVERSATION_FLOW.BUILDER.ANY_STATUS') }}</option>
-          <option value="open">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_OPEN') }}</option>
+          <option value="open">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_OPEN_REOPENED') }}</option>
           <option value="pending">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_PENDING') }}</option>
-          <option value="resolved">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_RESOLVED') }}</option>
+          <option value="resolved">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_RESOLVED_CLOSED') }}</option>
           <option value="snoozed">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_SNOOZED') }}</option>
         </select>
       </label>
-      <label class="flex cursor-pointer items-center gap-2 pb-2 text-xs text-n-slate-11">
-        <input v-model="flow.trigger_config.only_unassigned" type="checkbox" class="h-4 w-4 accent-n-brand" />
+      <label class="flex cursor-pointer items-center gap-2 text-xs text-n-slate-11">
+        <input v-model="flow.trigger_config.only_unassigned" type="checkbox" class="h-4 w-4 shrink-0 accent-n-brand" />
         {{ t('CONVERSATION_FLOW.BUILDER.ONLY_UNASSIGNED') }}
       </label>
+      <div class="flex min-w-0 flex-col gap-3 border-t border-n-strong pt-3">
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wide text-n-slate-12">
+            {{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_TITLE') }}
+          </p>
+          <p class="mt-1 text-xs text-n-slate-11">
+            {{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_HELP') }}
+          </p>
+        </div>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE') }}</span>
+          <select v-model="flow.trigger_config.audience.assignee_mode" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+            <option value="any">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE_ANY') }}</option>
+            <option value="unassigned">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE_UNASSIGNED') }}</option>
+            <option value="specific">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE_SPECIFIC') }}</option>
+          </select>
+        </label>
+        <label v-if="flow.trigger_config.audience.assignee_mode === 'specific'" class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_ASSIGNEE_AGENT') }}</span>
+          <select v-model="flow.trigger_config.audience.assignee_id" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+            <option :value="null">{{ t('CONVERSATION_FLOW.BUILDER.CHOOSE') }}</option>
+            <option v-for="agent in agents" :key="agent.id" :value="agent.id">{{ agent.name }}</option>
+          </select>
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_INCLUDE_PHONES') }}</span>
+          <input v-model="audienceIncludePhonesText" type="tel" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_PHONES_PLACEHOLDER')" />
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_EXCLUDE_PHONES') }}</span>
+          <input v-model="audienceExcludePhonesText" type="tel" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_PHONES_PLACEHOLDER')" />
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_INCLUDE_LABELS') }}</span>
+          <input v-model="audienceIncludeLabelsText" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_LABELS_PLACEHOLDER')" />
+        </label>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_EXCLUDE_LABELS') }}</span>
+          <input v-model="audienceExcludeLabelsText" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_LABELS_PLACEHOLDER')" />
+        </label>
+        <p class="text-xs font-semibold text-n-slate-12">
+          {{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_TITLE') }}
+        </p>
+        <label class="w-full min-w-0">
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_KEY') }}</span>
+          <input v-model="flow.trigger_config.audience.custom_attribute.key" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_KEY_PLACEHOLDER')" />
+        </label>
+        <div class="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
+          <label class="w-full min-w-0">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_MODE') }}</span>
+            <select v-model="flow.trigger_config.audience.custom_attribute.mode" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+              <option value="include">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_MODE_INCLUDE') }}</option>
+              <option value="exclude">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_MODE_EXCLUDE') }}</option>
+            </select>
+          </label>
+          <label class="w-full min-w-0">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_OPERATOR') }}</span>
+            <select v-model="flow.trigger_config.audience.custom_attribute.operator" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+              <option value="equals">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_OP_EQUALS') }}</option>
+              <option value="contains">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_OP_CONTAINS') }}</option>
+              <option value="empty">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_OP_EMPTY') }}</option>
+              <option value="not_empty">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_OP_NOT_EMPTY') }}</option>
+            </select>
+          </label>
+        </div>
+        <label
+          v-if="!['empty', 'not_empty'].includes(flow.trigger_config.audience.custom_attribute.operator)"
+          class="w-full min-w-0"
+        >
+          <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AUDIENCE_CUSTOM_VALUE') }}</span>
+          <input v-model="flow.trigger_config.audience.custom_attribute.value" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+        </label>
+      </div>
+      <div class="flex min-w-0 flex-col gap-3 border-t border-n-strong pt-3">
+        <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <p class="text-xs font-semibold uppercase tracking-wide text-n-slate-12">
+            {{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_TITLE') }}
+          </p>
+          <label class="flex cursor-pointer items-center gap-2 text-xs text-n-slate-11">
+            <input v-model="flow.trigger_config.schedule.enabled" type="checkbox" class="h-4 w-4 shrink-0 accent-n-brand" />
+            {{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_ENABLED') }}
+          </label>
+        </div>
+        <p class="text-xs text-n-slate-11">
+          {{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_HELP') }}
+        </p>
+        <div class="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2">
+          <label class="w-full min-w-0">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_START') }}</span>
+            <input v-model="flow.trigger_config.schedule.start" type="time" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+          </label>
+          <label class="w-full min-w-0">
+            <span class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_END') }}</span>
+            <input v-model="flow.trigger_config.schedule.end" type="time" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+          </label>
+        </div>
+        <div class="flex min-w-0 flex-col gap-2">
+          <span class="block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.SCHEDULE_DAYS') }}</span>
+          <div class="flex flex-wrap gap-1.5">
+            <label
+              v-for="day in SCHEDULE_WEEKDAYS"
+              :key="day"
+              class="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium"
+              :class="flow.trigger_config.schedule.days.includes(day)
+                ? 'border-n-brand bg-n-brand/10 text-n-slate-12'
+                : 'border-n-strong text-n-slate-11'"
+            >
+              <input
+                v-model="flow.trigger_config.schedule.days"
+                type="checkbox"
+                :value="day"
+                class="h-3.5 w-3.5 shrink-0 accent-n-brand"
+              />
+              {{ t(`CONVERSATION_FLOW.BUILDER.SCHEDULE_DAY_${day}`) }}
+            </label>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div
@@ -1276,6 +2130,8 @@ onMounted(async () => {
             <div class="mt-2 flex flex-wrap gap-1">
               <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{contato.nome}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_CONTACT') }}</button>
               <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{agente.nome}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_AGENT') }}</button>
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{saudacao}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_GREETING') }}</button>
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{hora}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_TIME') }}</button>
             </div>
           </template>
 
@@ -1313,19 +2169,20 @@ onMounted(async () => {
           <template v-if="selectedStep.block_type === 'condition'">
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CONDITION_SOURCE') }}</label>
             <select v-model="selectedStep.config.source" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
-              <option value="received">{{ t('CONVERSATION_FLOW.BUILDER.SOURCE_RECEIVED') }}</option>
-              <option value="sent">{{ t('CONVERSATION_FLOW.BUILDER.SOURCE_SENT') }}</option>
+              <option v-for="source in CONDITION_SOURCES" :key="source" :value="source">{{ sourceLabel(source) }}</option>
             </select>
+            <template v-if="['contact_custom_attribute', 'variable'].includes(selectedStep.config.source)">
+              <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CONDITION_FIELD') }}</label>
+              <input v-model="selectedStep.config.field" type="text" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.CONDITION_FIELD_PLACEHOLDER')" />
+            </template>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CONDITION_OP') }}</label>
             <select v-model="selectedStep.config.operator" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
-              <option value="contains">{{ t('CONVERSATION_FLOW.BUILDER.OP_CONTAINS') }}</option>
-              <option value="equals">{{ t('CONVERSATION_FLOW.BUILDER.OP_EQUALS') }}</option>
-              <option value="starts_with">{{ t('CONVERSATION_FLOW.BUILDER.OP_STARTS_WITH') }}</option>
-              <option value="ends_with">{{ t('CONVERSATION_FLOW.BUILDER.OP_ENDS_WITH') }}</option>
-              <option value="not_contains">{{ t('CONVERSATION_FLOW.BUILDER.OP_NOT_CONTAINS') }}</option>
+              <option v-for="operator in CONDITION_OPERATORS" :key="operator" :value="operator">{{ operatorLabel(operator) }}</option>
             </select>
-            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CONDITION_VALUE') }}</label>
-            <input v-model="selectedStep.config.value" type="text" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            <template v-if="!EMPTY_OPERATORS.includes(selectedStep.config.operator)">
+              <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CONDITION_VALUE') }}</label>
+              <input v-model="selectedStep.config.value" type="text" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            </template>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.IF_TRUE') }}</label>
             <select v-model="selectedStep.trueUid" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" @change="delete selectedStep.config.true_no_next">
               <option value="">{{ t('CONVERSATION_FLOW.BUILDER.NEXT_IN_ORDER') }}</option>
@@ -1340,29 +2197,38 @@ onMounted(async () => {
 
           <template v-if="selectedStep.block_type === 'switch'">
             <p class="mb-2 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.SWITCH_HELP') }}</p>
-            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CONDITION_SOURCE') }}</label>
-            <select v-model="selectedStep.config.source" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
-              <option value="received">{{ t('CONVERSATION_FLOW.BUILDER.SOURCE_RECEIVED') }}</option>
-              <option value="sent">{{ t('CONVERSATION_FLOW.BUILDER.SOURCE_SENT') }}</option>
-            </select>
             <div v-for="(flowCase, caseIndex) in selectedStep.config.cases" :key="caseIndex" class="mb-3 rounded-lg border border-n-strong p-3">
-              <select v-model="flowCase.operator" class="mb-2 w-full rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12">
-                <option value="contains">{{ t('CONVERSATION_FLOW.BUILDER.OP_CONTAINS') }}</option>
-                <option value="equals">{{ t('CONVERSATION_FLOW.BUILDER.OP_EQUALS') }}</option>
-                <option value="starts_with">{{ t('CONVERSATION_FLOW.BUILDER.OP_STARTS_WITH') }}</option>
-                <option value="ends_with">{{ t('CONVERSATION_FLOW.BUILDER.OP_ENDS_WITH') }}</option>
-                <option value="not_contains">{{ t('CONVERSATION_FLOW.BUILDER.OP_NOT_CONTAINS') }}</option>
+              <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CONDITION_SOURCE') }}</label>
+              <select v-model="flowCase.source" class="mb-2 w-full rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12">
+                <option v-for="source in CONDITION_SOURCES" :key="source" :value="source">{{ sourceLabel(source) }}</option>
               </select>
-              <input v-model="flowCase.value" type="text" class="mb-2 w-full rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.CASE_VALUE')" />
+              <template v-if="['contact_custom_attribute', 'variable'].includes(flowCase.source)">
+                <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CONDITION_FIELD') }}</label>
+                <input v-model="flowCase.field" type="text" class="mb-2 w-full rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.CONDITION_FIELD_PLACEHOLDER')" />
+              </template>
+              <select v-model="flowCase.operator" class="mb-2 w-full rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12">
+                <option v-for="operator in CONDITION_OPERATORS" :key="operator" :value="operator">{{ operatorLabel(operator) }}</option>
+              </select>
+              <input v-if="!EMPTY_OPERATORS.includes(flowCase.operator)" v-model="flowCase.value" type="text" class="mb-2 w-full rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.CASE_VALUE')" />
               <select v-model="flowCase.targetUid" class="mb-2 w-full rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12" @change="delete flowCase.no_next">
                 <option value="">{{ t('CONVERSATION_FLOW.BUILDER.NEXT_IN_ORDER') }}</option>
                 <option v-for="step in steps" :key="step.uid" :value="step.uid">{{ stepTitle(step) }}</option>
               </select>
               <button type="button" class="text-xs text-red-500" @click="selectedStep.config.cases.splice(caseIndex, 1)">{{ t('CONVERSATION_FLOW.BUILDER.REMOVE_CASE') }}</button>
             </div>
-            <button type="button" class="text-xs font-medium text-n-brand" @click="selectedStep.config.cases.push({ operator: 'contains', value: '', targetUid: '' })">
+            <button type="button" class="text-xs font-medium text-n-brand" @click="selectedStep.config.cases.push({ operator: 'contains', value: '', source: 'received', field: '', targetUid: '' })">
               + {{ t('CONVERSATION_FLOW.BUILDER.ADD_CASE') }}
             </button>
+          </template>
+
+          <template v-if="selectedStep.block_type === 'read_json'">
+            <p class="mb-3 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.READ_JSON_HELP') }}</p>
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.READ_JSON_SOURCE') }}</label>
+            <input v-model="selectedStep.config.source_variable" type="text" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.READ_JSON_SOURCE_PLACEHOLDER')" />
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.READ_JSON_PATH') }}</label>
+            <input v-model="selectedStep.config.path" type="text" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.READ_JSON_PATH_PLACEHOLDER')" />
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.READ_JSON_FIELD') }}</label>
+            <input v-model="selectedStep.config.field" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.CONDITION_FIELD_PLACEHOLDER')" />
           </template>
 
           <template v-if="selectedStep.block_type === 'delay'">
@@ -1464,7 +2330,18 @@ onMounted(async () => {
           <template v-if="selectedStep.block_type === 'wait_reply' || selectedStep.block_type === 'capture_input'">
             <template v-if="selectedStep.block_type === 'capture_input'">
               <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.CAPTURE_FIELD') }}</label>
-              <input v-model="selectedStep.config.field" type="text" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+              <input v-model="selectedStep.config.field" type="text" class="mb-3 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+              <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.VALIDATION_TYPE') }}</label>
+              <select v-model="selectedStep.config.validation_type" class="mb-3 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+                <option v-for="validationType in VALIDATION_TYPES" :key="validationType" :value="validationType">{{ validationLabel(validationType) }}</option>
+              </select>
+              <template v-if="selectedStep.config.validation_type && selectedStep.config.validation_type !== 'none'">
+                <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.VALIDATION_MESSAGE') }}</label>
+                <textarea v-model="selectedStep.config.validation_message" rows="2" class="mb-3 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.VALIDATION_MESSAGE_PLACEHOLDER')" />
+                <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.VALIDATION_MAX_ATTEMPTS') }}</label>
+                <input v-model.number="selectedStep.config.max_attempts" type="number" min="1" step="1" inputmode="numeric" class="mb-3 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+                <p class="mb-3 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.VALIDATION_HELP') }}</p>
+              </template>
             </template>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.TIMEOUT_MINUTES') }}</label>
             <input v-model.number="selectedStep.config.timeout_minutes" type="number" min="0" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
@@ -1561,7 +2438,12 @@ onMounted(async () => {
               </span>
             </p>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.MESSAGE') }}</label>
-            <textarea v-model="selectedStep.config.text" rows="3" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            <textarea v-model="selectedStep.config.text" rows="3" class="mb-2 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            <div class="mb-3 flex flex-wrap gap-1">
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{contato.nome}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_CONTACT') }}</button>
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{saudacao}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_GREETING') }}</button>
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{hora}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_TIME') }}</button>
+            </div>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">
               {{ t('CONVERSATION_FLOW.BUILDER.OPTIONS') }}
               <span class="font-normal">({{ selectedStep.block_type === 'send_buttons' ? t('CONVERSATION_FLOW.BUILDER.BUTTONS_MAX') : t('CONVERSATION_FLOW.BUILDER.LIST_MAX') }})</span>
@@ -1651,6 +2533,79 @@ onMounted(async () => {
               <option v-for="policy in slaPolicies" :key="policy.id" :value="policy.id">{{ policy.name }}</option>
             </select>
             <p class="mt-2 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.SLA_HELP') }}</p>
+          </template>
+
+          <template v-if="selectedStep.block_type === 'http_request'">
+            <p class="mb-3 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_HELP') }}</p>
+            <div class="mb-3 grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 lg:grid-cols-1">
+              <div class="min-w-0">
+                <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_METHOD') }}</label>
+                <select v-model="selectedStep.config.method" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+                  <option v-for="method in HTTP_METHODS" :key="method" :value="method">{{ httpMethodLabel(method) }}</option>
+                </select>
+              </div>
+              <div class="min-w-0">
+                <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_TIMEOUT_SECONDS') }}</label>
+                <input v-model.number="selectedStep.config.timeout_seconds" type="number" min="1" max="120" step="1" inputmode="numeric" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+              </div>
+            </div>
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_URL') }}</label>
+            <input v-model="selectedStep.config.url" type="url" class="mb-3 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.HTTP_URL_PLACEHOLDER')" />
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_HEADERS') }}</label>
+            <textarea v-model="selectedStep.config.headers" rows="3" class="mb-1 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.HTTP_HEADERS_PLACEHOLDER')" />
+            <p class="mb-3 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_HEADERS_HELP') }}</p>
+            <template v-if="httpMethodHasBody(selectedStep.config.method)">
+              <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_BODY') }}</label>
+              <textarea v-model="selectedStep.config.body" rows="4" class="mb-1 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.HTTP_BODY_PLACEHOLDER')" />
+              <p class="mb-3 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_BODY_HELP') }}</p>
+            </template>
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_RESPONSE_VARIABLE') }}</label>
+            <input v-model="selectedStep.config.response_variable" type="text" class="mb-1 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.HTTP_RESPONSE_VARIABLE_PLACEHOLDER')" />
+            <p class="mb-3 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_RESPONSE_VARIABLE_HELP') }}</p>
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_MAPPINGS') }}</label>
+            <p class="mb-2 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_MAPPINGS_HELP') }}</p>
+            <div v-for="(mapping, mappingIndex) in selectedStep.config.mappings" :key="mappingIndex" class="mb-2 min-w-0 rounded-lg border border-n-strong p-3">
+              <div class="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2 lg:grid-cols-1">
+                <div class="min-w-0">
+                  <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.READ_JSON_PATH') }}</label>
+                  <input v-model="mapping.path" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.HTTP_MAPPING_PATH_PLACEHOLDER')" />
+                </div>
+                <div class="min-w-0">
+                  <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_MAPPING_FIELD') }}</label>
+                  <input v-model="mapping.field" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-2 py-1.5 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.HTTP_MAPPING_FIELD_PLACEHOLDER')" />
+                </div>
+              </div>
+              <button type="button" class="mt-2 text-xs text-red-500" @click="selectedStep.config.mappings.splice(mappingIndex, 1)">{{ t('CONVERSATION_FLOW.BUILDER.HTTP_REMOVE_MAPPING') }}</button>
+            </div>
+            <button type="button" class="text-xs font-medium text-n-brand" @click="selectedStep.config.mappings.push({ path: '', field: '' })">
+              + {{ t('CONVERSATION_FLOW.BUILDER.HTTP_ADD_MAPPING') }}
+            </button>
+          </template>
+
+          <template v-if="selectedStep.block_type === 'ai_extract'">
+            <p class="mb-3 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AI_EXTRACT_HELP') }}</p>
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AI_EXTRACT_INSTRUCTION') }}</label>
+            <textarea v-model="selectedStep.config.instruction" rows="4" class="mb-3 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AI_EXTRACT_INSTRUCTION_PLACEHOLDER')" />
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.AI_EXTRACT_FIELD') }}</label>
+            <input v-model="selectedStep.config.field" type="text" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.AI_EXTRACT_FIELD_PLACEHOLDER')" />
+          </template>
+
+          <template v-if="selectedStep.block_type === 'send_email'">
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.EMAIL_TO') }}</label>
+            <input v-model="selectedStep.config.to" type="text" class="mb-2 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.EMAIL_TO_PLACEHOLDER')" />
+            <div class="mb-3 flex flex-wrap gap-1">
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{contato.email}}', 'to')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_CONTACT_EMAIL') }}</button>
+            </div>
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.EMAIL_SUBJECT') }}</label>
+            <input v-model="selectedStep.config.subject" type="text" class="mb-3 w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.EMAIL_SUBJECT_PLACEHOLDER')" />
+            <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.EMAIL_BODY') }}</label>
+            <textarea v-model="selectedStep.config.body" rows="5" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" :placeholder="t('CONVERSATION_FLOW.BUILDER.EMAIL_BODY_PLACEHOLDER')" />
+            <div class="mt-2 flex flex-wrap gap-1">
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{contato.nome}}', 'body')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_CONTACT') }}</button>
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{agente.nome}}', 'body')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_AGENT') }}</button>
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{saudacao}}', 'body')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_GREETING') }}</button>
+              <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{hora}}', 'body')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_TIME') }}</button>
+            </div>
           </template>
 
           <p v-if="['unassign_agent', 'unassign_team', 'resolve_conversation', 'reopen_conversation', 'win_deal', 'remove_lead_column'].includes(selectedStep.block_type)" class="text-xs text-n-slate-11">

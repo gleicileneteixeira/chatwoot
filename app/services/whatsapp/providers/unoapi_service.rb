@@ -121,6 +121,21 @@ class Whatsapp::Providers::UnoapiService < Whatsapp::Providers::WhatsappCloudSer
 
   private
 
+  # Botões/lista do fluxo (input_select): a base monta o action como
+  # texto JSON, formato que a Unoapi não traduz para botão de
+  # verdade. Aqui vai como objeto, igual ao Pix acima e ao formato
+  # interativo que a própria Unoapi devolve nos webhooks. Nuvem e
+  # 360dialog ficam como estavam.
+  def create_button_payload(message)
+    create_payload('button', message.outgoing_content, { 'buttons' => create_buttons(message.content_attributes['items']) })
+  end
+
+  def create_list_payload(message)
+    sections = [{ 'rows' => create_rows(message.content_attributes['items']) }]
+    action = { 'button' => I18n.t('conversations.messages.whatsapp.list_button_label'), 'sections' => sections }
+    create_payload('list', message.outgoing_content, action)
+  end
+
   def outgoing_message_payload(request_body, message)
     Whatsapp::Unoapi::OutgoingIdentityPayload.new(request_body: request_body, message: message, inbox: whatsapp_channel.inbox).perform
   end

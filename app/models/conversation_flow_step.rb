@@ -37,6 +37,7 @@ class ConversationFlowStep < ApplicationRecord
     move_lead_column remove_lead_column win_deal lose_deal
     create_deal_task add_deal_participant assign_deal_agent
     set_deal_priority apply_sla set_conversation_priority run_macro
+    read_json http_request ai_extract send_email
   ].freeze
 
   validates :block_type, inclusion: { in: BLOCK_TYPES }

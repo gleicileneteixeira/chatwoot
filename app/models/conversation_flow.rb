@@ -30,6 +30,9 @@ class ConversationFlow < ApplicationRecord
     conversation_status_changed label_added
     deal_created deal_moved_to_stage deal_won deal_lost
     lead_column_changed deal_task_overdue
+    contact_updated deal_updated
+    customer_no_reply date_approaching appointment_upcoming
+    contact_created first_message task_completed
     webhook manual
   ].freeze
 
@@ -55,22 +58,28 @@ class ConversationFlow < ApplicationRecord
     conversation.inbox_id == inbox_id
   end
 
-  # Condições do gatilho (trigger_config): palavra-chave, só conversa
-  # sem atribuição, etapa/funil, etiqueta, status. Vazio = sempre.
+  # Condições do gatilho (trigger_config): palavra-chave de entrada
+  # (keywords), só conversa sem atribuição, etapa/funil, etiqueta,
+  # status e pausa após resposta humana (human_pause_minutes: se um
+  # atendente respondeu na conversa dentro dessa janela, a palavra
+  # de entrada não dispara o bot por cima dele; 0/vazio = desligado,
+  # comportamento antigo). Vazio = sempre.
   def trigger_matches?(message: nil, conversation: nil, deal: nil, label: nil, status: nil, lead_column_id: nil)
     config = trigger_config || {}
     return false if config['lead_column_id'].present? && lead_column_id.to_i != config['lead_column_id'].to_i
     return false if config['only_unassigned'] && conversation&.assignee_id.present?
+    return false if human_recently_replied?(config, conversation, message)
     return false if config['stage_id'].present? && deal&.stage_id.to_i != config['stage_id'].to_i
     return false if config['pipeline_id'].present? && deal&.pipeline_id.to_i != config['pipeline_id'].to_i
     return false if config['label'].present? && label.to_s.downcase != config['label'].to_s.downcase
     return false if config['status'].present? && status.to_s != config['status'].to_s
     return true if message.blank?
+    return false unless message_kind_matches?(config, message)
 
-    keywords = Array(config['keywords']).map { |k| k.to_s.strip.downcase }.reject(&:blank?)
+    keywords = Array(config['keywords']).map { |k| normalize_keyword(k) }.reject(&:blank?)
     return true if keywords.empty?
 
-    content = message.content.to_s.strip.downcase
+    content = normalize_keyword(message.content)
     case config['keyword_operator'].to_s
     when 'equals' then keywords.include?(content)
     when 'starts_with' then keywords.any? { |k| content.start_with?(k) }
@@ -81,6 +90,51 @@ class ConversationFlow < ApplicationRecord
   end
 
   private
+
+  # Tipo da mensagem do gatilho (trigger_config['message_kind'],
+  # padrão 'any' = qualquer, fluxos antigos intactos):
+  # 'text' = texto presente e nenhum anexo; 'media' = anexo do tipo
+  # escolhido em trigger_config['media_types'] (subset de
+  # image/audio/video/file; vazio = todos) — anexo com legenda
+  # conta como mídia, não como texto. Palavra-chave, se configurada,
+  # continua conferindo o texto/legenda em qualquer tipo.
+  def message_kind_matches?(config, message)
+    case config['message_kind'].to_s
+    when 'text'
+      message.content.to_s.strip.present? && message_attachments(message).empty?
+    when 'media'
+      types = Array(config['media_types']).map { |type| type.to_s.strip.downcase }.reject(&:blank?)
+      types = %w[image audio video file] if types.empty?
+      message_attachments(message).any? { |attachment| types.include?(attachment.file_type.to_s) }
+    else
+      true
+    end
+  end
+
+  def message_attachments(message)
+    return [] unless message.respond_to?(:attachments) && message.attachments.present?
+
+    message.attachments.to_a
+  end
+
+  # Palavra de entrada sem diferenciar maiúsculas nem acento
+  # ("orcamento" casa com "orçamento").
+  def normalize_keyword(text)
+    ActiveSupport::Inflector.transliterate(text.to_s).downcase.strip
+  end
+
+  # Humano atendendo não é atropelado: mensagem enviada por usuário
+  # (fluxo/automação envia sem sender humano) dentro da janela
+  # configurada bloqueia novo disparo por mensagem recebida. A
+  # própria mensagem enviada que dispara message_sent não conta.
+  def human_recently_replied?(config, conversation, message)
+    minutes = config['human_pause_minutes'].to_i
+    return false if minutes <= 0 || conversation.blank?
+    return false if message.present? && !message.incoming?
+
+    conversation.messages.where(message_type: :outgoing, sender_type: 'User', private: false)
+                .where('created_at > ?', minutes.minutes.ago).exists?
+  end
 
   def ensure_webhook_token
     self.webhook_token ||= SecureRandom.hex(16)

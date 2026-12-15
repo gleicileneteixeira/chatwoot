@@ -159,10 +159,13 @@ Rails.application.routes.draw do
           resources :conversation_flows, only: [:index, :show, :create, :update, :destroy] do
             collection do
               get :available
+              post :import
+              post :simulate
             end
             member do
               get :runs
               post :execute
+              get :export
             end
           end
           resources :flow_media, only: [:index, :create, :destroy]
