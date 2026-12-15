@@ -13,11 +13,14 @@ class Conversations::UnreadCounts::Listener < BaseListener
     return unless account.feature_enabled?('conversation_unread_counts') || account.feature_enabled?(filtered_count_feature_flag)
 
     conversation = message.conversation
-    refreshed = refresh(conversation) if message.incoming? && account.feature_enabled?('conversation_unread_counts')
+    # Resposta nossa (inclusive pelo celular) também muda a contagem:
+    # a conversa sai das não lidas e o sidebar precisa atualizar.
+    unread_may_change = message.incoming? || message.human_reply?
+    refreshed = refresh(conversation) if unread_may_change && account.feature_enabled?('conversation_unread_counts')
 
     invalidate_filtered_conversation(conversation)
 
-    notify_filtered_count_change(conversation) unless message.incoming? && refreshed
+    notify_filtered_count_change(conversation) unless unread_may_change && refreshed
   end
 
   def conversation_status_changed(event)

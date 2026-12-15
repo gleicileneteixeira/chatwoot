@@ -1,6 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
+import { formatNumber } from '@chatwoot/utils';
 import wootConstants from 'dashboard/constants/globals';
 
 const props = defineProps({
@@ -16,6 +17,8 @@ const props = defineProps({
 
 const emit = defineEmits(['chatTabChange']);
 
+const pillsRef = ref(null);
+
 const activeTabIndex = computed(() => {
   return props.items.findIndex(item => item.key === props.activeTab);
 });
@@ -28,6 +31,20 @@ const onTabChange = selectedTabIndex => {
     }
   }
 };
+
+// Mantém a pílula ativa visível na rolagem horizontal, sem rolar a página.
+const scrollActiveIntoView = async () => {
+  await nextTick();
+  const container = pillsRef.value;
+  const active = container?.querySelector('[data-active="true"]');
+  if (!container || !active) return;
+  const target =
+    active.offsetLeft - (container.clientWidth - active.clientWidth) / 2;
+  container.scrollTo({ left: Math.max(target, 0), behavior: 'smooth' });
+};
+
+onMounted(scrollActiveIntoView);
+watch(() => props.activeTab, scrollActiveIntoView);
 
 const keyboardEvents = {
   'Alt+KeyN': {
@@ -46,19 +63,32 @@ useKeyboardEvents(keyboardEvents);
 </script>
 
 <template>
-  <woot-tabs
-    :index="activeTabIndex"
-    class="w-full px-3 -mt-1 py-0 [&_ul]:px-0 [&_ul]:pt-0 [&_ul]:pb-1 min-h-12"
-    @change="onTabChange"
+  <nav
+    ref="pillsRef"
+    class="flex w-full gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
   >
-    <woot-tabs-item
+    <button
       v-for="(item, index) in items"
       :key="item.key"
-      class="text-sm [&_a]:font-medium"
-      :index="index"
-      :name="item.name"
-      :count="item.count"
-      is-compact
-    />
-  </woot-tabs>
+      type="button"
+      :data-active="item.key === activeTab"
+      :aria-current="item.key === activeTab ? 'page' : undefined"
+      class="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium"
+      :class="
+        item.key === activeTab
+          ? 'border-transparent bg-n-brand text-white'
+          : 'border-n-weak bg-n-alpha-1 text-n-slate-11 hover:text-n-slate-12'
+      "
+      @click="onTabChange(index)"
+    >
+      {{ item.name }}
+      <span
+        v-if="item.count"
+        class="text-[10px] leading-none"
+        :class="item.key === activeTab ? 'text-white/80' : 'text-n-slate-10'"
+      >
+        {{ formatNumber(item.count) }}
+      </span>
+    </button>
+  </nav>
 </template>

@@ -244,6 +244,15 @@ class Message < ApplicationRecord
     content_attributes.dig(:email, :auto_reply) == true
   end
 
+  # Resposta humana de verdade (inclui responder pelo aplicativo
+  # nativo, que entra como external_echo). Robô, automação, campanha
+  # e nota privada não são resposta dela.
+  def human_reply?
+    !private? && human_response? &&
+      content_attributes['conversation_flow_id'].blank? &&
+      content_attributes['kanban_stage_automation'].blank?
+  end
+
   def valid_first_reply?
     return false unless human_response? && !private?
     return false if conversation.first_reply_created_at.present?
@@ -349,6 +358,7 @@ class Message < ApplicationRecord
     reopen_conversation
     mark_pending_conversation_as_open_for_human_response
     set_conversation_activity
+    mark_conversation_read_on_human_response
     dispatch_create_events
     send_reply
     execute_message_template_hooks
@@ -367,6 +377,17 @@ class Message < ApplicationRecord
 
   def update_contact_activity
     sender.update(last_activity_at: DateTime.now) if sender.is_a?(Contact)
+  end
+
+  # Quem respondeu viu a conversa — inclusive pelo WhatsApp/celular.
+  # Avança a última leitura para a bolinha de não lidas zerar na hora,
+  # sem precisar abrir no Chatwoot. Nunca anda para trás (sincronização
+  # de histórico antigo não ressuscita bolinha).
+  def mark_conversation_read_on_human_response
+    return unless human_reply?
+    return if conversation.agent_last_seen_at.present? && conversation.agent_last_seen_at >= created_at
+
+    conversation.update!(agent_last_seen_at: created_at)
   end
 
   def update_waiting_since

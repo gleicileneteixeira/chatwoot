@@ -177,7 +177,8 @@ class ConversationFinder
         'EXISTS (SELECT 1 FROM messages WHERE messages.conversation_id = conversations.id ' \
         'AND messages.account_id = conversations.account_id ' \
         'AND messages.message_type = ? ' \
-        'AND (conversations.agent_last_seen_at IS NULL OR messages.created_at > conversations.agent_last_seen_at))',
+        'AND (conversations.agent_last_seen_at IS NULL OR messages.created_at > conversations.agent_last_seen_at) ' \
+        "AND #{Conversation.no_human_reply_after_incoming_sql})",
         Message.message_types[:incoming]
       )
     when 'replied'

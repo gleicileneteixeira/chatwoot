@@ -1,9 +1,9 @@
 <script setup>
-import { h, ref, computed, onMounted, watch } from 'vue';
+import { h, ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import {
   provideSidebarContext,
-  usePopoverState,
   useSidebarResize,
+  usePopoverState,
 } from './provider';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useKbd } from 'dashboard/composables/utils/useKbd';
@@ -152,54 +152,124 @@ const {
   MIN_WIDTH,
 } = useSidebarResize();
 
-const { activePopover } = usePopoverState();
+// Bolinha em repouso (computador): passar o mouse não abre nada,
+// só destaca a própria bolinha; clicar nela abre a barra recolhida.
+// Para sumir de volta: clicar no botão equivalente no rodapé da barra
+// ou esperar o tempo abaixo sem interação com ela.
+const SIDEBAR_AUTO_DOT_DELAY_MS = 15_000;
 
-// Bolinha em repouso (computador): passar o mouse mostra a barra
-// recolhida só para espiar, tirar o mouse volta para a bolinha;
-// clicar na bolinha fixa a recolhida.
 const isDotMode = computed(() => !isMobile.value && sidebarMode.value === 'dot');
-const isDotPreview = ref(false);
-const isPointerOnSidebar = ref(false);
-let dotHideTimeout = null;
 
-const cancelDotHide = () => {
-  clearTimeout(dotHideTimeout);
-  dotHideTimeout = null;
+// O retorno automático só vale para a barra aberta a partir da bolinha
+// nesta sessão. Quem deixou a preferência salva como barra fixa
+// (recolhida ou expandida) não é recolhido sozinho.
+const openedFromDot = ref(false);
+const isResizing = ref(false);
+const sidebarRef = ref(null);
+const isPointerOverSidebar = ref(false);
+const isKeyboardFocusWithinSidebar = ref(false);
+const lastSidebarInteractionAt = ref(Date.now());
+const { activePopover } = usePopoverState();
+let autoDotTimer = null;
+
+const hasOpenSidebarMenu = () =>
+  Boolean(activePopover.value) ||
+  Boolean(
+    sidebarRef.value?.querySelector('.n-dropdown-body, [data-popover-content]')
+  ) ||
+  // Popovers da barra (ex.: nova conversa) são teleportados para o body.
+  Boolean(document.querySelector('[data-popover-content]'));
+
+const markSidebarInteraction = () => {
+  lastSidebarInteractionAt.value = Date.now();
 };
 
-const scheduleDotHide = () => {
-  cancelDotHide();
-  dotHideTimeout = setTimeout(() => {
-    // Flyout de item aberto (teleportado para fora da barra) segura a
-    // espiada; fecha quando o flyout fechar e o mouse estiver fora.
-    if (!isPointerOnSidebar.value && !activePopover.value) {
-      isDotPreview.value = false;
-    }
-  }, 200);
+const stopAutoDotTimer = () => {
+  if (autoDotTimer) clearInterval(autoDotTimer);
+  autoDotTimer = null;
 };
 
-const showDotPreview = () => {
-  cancelDotHide();
-  isPointerOnSidebar.value = true;
-  if (isDotMode.value) isDotPreview.value = true;
+const returnToDot = () => {
+  openedFromDot.value = false;
+  stopAutoDotTimer();
+  snapToDot();
 };
 
-const hideDotPreview = () => {
-  isPointerOnSidebar.value = false;
-  scheduleDotHide();
+const checkAutoDot = () => {
+  if (!openedFromDot.value || isMobile.value || sidebarMode.value === 'dot') {
+    stopAutoDotTimer();
+    return;
+  }
+
+  // Mouse sobre a barra, foco de teclado dentro, menu/submenu aberto ou
+  // arrastando a largura: a contagem recomeça, nunca fecha no meio.
+  const active = document.activeElement;
+  const keyboardFocusInside =
+    sidebarRef.value?.contains(active) &&
+    typeof active?.matches === 'function' &&
+    active.matches(':focus-visible');
+  if (
+    isPointerOverSidebar.value ||
+    isKeyboardFocusWithinSidebar.value ||
+    keyboardFocusInside ||
+    isResizing.value ||
+    hasOpenSidebarMenu()
+  ) {
+    markSidebarInteraction();
+    return;
+  }
+
+  const idleMs = Date.now() - lastSidebarInteractionAt.value;
+  if (idleMs >= SIDEBAR_AUTO_DOT_DELAY_MS) {
+    returnToDot();
+  }
 };
 
-watch(activePopover, popover => {
-  if (!popover && !isPointerOnSidebar.value) scheduleDotHide();
-});
+const startAutoDotTimer = () => {
+  stopAutoDotTimer();
+  if (!openedFromDot.value || isMobile.value || sidebarMode.value === 'dot') {
+    return;
+  }
+  markSidebarInteraction();
+  autoDotTimer = setInterval(checkAutoDot, 1000);
+};
 
-watch(isDotMode, isDot => {
-  if (!isDot) isDotPreview.value = false;
-});
+watch([openedFromDot, isMobile, sidebarMode], startAutoDotTimer);
+onBeforeUnmount(stopAutoDotTimer);
 
 const pinCollapsedSidebar = () => {
-  isDotPreview.value = false;
+  openedFromDot.value = true;
   snapToCollapsed();
+};
+
+const onSidebarMouseEnter = () => {
+  isPointerOverSidebar.value = true;
+  markSidebarInteraction();
+};
+
+const onSidebarMouseLeave = () => {
+  isPointerOverSidebar.value = false;
+  markSidebarInteraction();
+};
+
+const onSidebarFocusIn = event => {
+  // Só foco de teclado segura a barra aberta; foco vindo de clique, não.
+  if (event.target?.matches?.(':focus-visible')) {
+    isKeyboardFocusWithinSidebar.value = true;
+  }
+  markSidebarInteraction();
+};
+
+const onSidebarKeydown = () => {
+  isKeyboardFocusWithinSidebar.value = true;
+  markSidebarInteraction();
+};
+
+const onSidebarFocusOut = event => {
+  if (!sidebarRef.value?.contains(event.relatedTarget)) {
+    isKeyboardFocusWithinSidebar.value = false;
+    markSidebarInteraction();
+  }
 };
 
 // On mobile, sidebar is always expanded (flyout mode)
@@ -209,7 +279,7 @@ const isEffectivelyCollapsed = computed(
 );
 
 const effectiveSidebarWidth = computed(() => {
-  if (isDotMode.value) return isDotPreview.value ? MIN_WIDTH : 0;
+  if (isDotMode.value) return 0;
   if (sidebarMode.value === 'collapsed') return MIN_WIDTH;
   return sidebarWidth.value;
 });
@@ -225,14 +295,13 @@ const sidebarToggleIcon = computed(() =>
 );
 
 // Setinha na recolhida expande com nomes; recolher da expandida volta
-// até a bolinha. Fixar a recolhida é clicar na bolinha.
+// até a bolinha, igual ao botão de três risquinhos na recolhida.
 const toggleSidebarWidth = () => {
   if (isEffectivelyCollapsed.value) snapToExpanded();
-  else snapToDot();
+  else returnToDot();
 };
 
 // Resize handle logic
-const isResizing = ref(false);
 const startX = ref(0);
 const startWidth = ref(0);
 
@@ -464,8 +533,9 @@ const MENU_ITEM_TABS = {
   Settings: 'settings',
 };
 
-// Ordem fixa do topo: Conversas, Leads, Kanban. Não há ordem salva por
-// usuário para os itens de topo; a sequência abaixo é a que vale na tela.
+// Ordem fixa do topo: Conversas, Leads, Kanban e Relatórios logo em
+// seguida, igual ao Kommo. Não há ordem salva por usuário para os itens
+// de topo; a sequência abaixo é a que vale na tela, expandido ou recolhido.
 const menuItems = computed(() => {
   return [
     {
@@ -563,6 +633,40 @@ const menuItems = computed(() => {
           to: accountScopedRoute('kanban_dashboard', {}, { pipeline_id: pipeline.id }),
           activeOn: ['kanban_dashboard'],
         })),
+      ],
+    },
+    {
+      name: 'Reports',
+      label: t('SIDEBAR.REPORTS'),
+      icon: 'i-lucide-chart-spline',
+      separated: true,
+      children: [
+        {
+          name: 'Report Overview',
+          label: t('SIDEBAR.REPORTS_OVERVIEW'),
+          to: accountScopedRoute('account_overview_reports'),
+        },
+        {
+          name: 'Report Conversation',
+          label: t('SIDEBAR.REPORTS_CONVERSATION'),
+          to: accountScopedRoute('conversation_reports'),
+        },
+        ...reportRoutes.value,
+        {
+          name: 'Reports CSAT',
+          label: t('SIDEBAR.CSAT'),
+          to: accountScopedRoute('csat_reports'),
+        },
+        {
+          name: 'Reports SLA',
+          label: t('SIDEBAR.REPORTS_SLA'),
+          to: accountScopedRoute('sla_reports'),
+        },
+        {
+          name: 'Reports Bot',
+          label: t('SIDEBAR.REPORTS_BOT'),
+          to: accountScopedRoute('bot_reports'),
+        },
       ],
     },
     {
@@ -708,39 +812,6 @@ const menuItems = computed(() => {
       icon: 'i-lucide-calendar-clock',
       to: accountScopedRoute('kanban_schedules'),
       activeOn: ['kanban_schedules'],
-    },
-    {
-      name: 'Reports',
-      label: t('SIDEBAR.REPORTS'),
-      icon: 'i-lucide-chart-spline',
-      children: [
-        {
-          name: 'Report Overview',
-          label: t('SIDEBAR.REPORTS_OVERVIEW'),
-          to: accountScopedRoute('account_overview_reports'),
-        },
-        {
-          name: 'Report Conversation',
-          label: t('SIDEBAR.REPORTS_CONVERSATION'),
-          to: accountScopedRoute('conversation_reports'),
-        },
-        ...reportRoutes.value,
-        {
-          name: 'Reports CSAT',
-          label: t('SIDEBAR.CSAT'),
-          to: accountScopedRoute('csat_reports'),
-        },
-        {
-          name: 'Reports SLA',
-          label: t('SIDEBAR.REPORTS_SLA'),
-          to: accountScopedRoute('sla_reports'),
-        },
-        {
-          name: 'Reports Bot',
-          label: t('SIDEBAR.REPORTS_BOT'),
-          to: accountScopedRoute('bot_reports'),
-        },
-      ],
     },
     {
       name: 'Settings',
@@ -998,6 +1069,7 @@ const menuItems = computed(() => {
 
 <template>
   <aside
+    ref="sidebarRef"
     v-on-click-outside="[
       closeMobileSidebar,
       {
@@ -1016,15 +1088,20 @@ const menuItems = computed(() => {
         'transition-transform duration-200 ease-out md:transition-[width,opacity]':
           !isResizing,
         'md:relative': !isDotMode,
-        'md:fixed md:shadow-lg': isDotMode && isDotPreview,
         'md:fixed md:opacity-0 md:pointer-events-none md:border-transparent':
-          isDotMode && !isDotPreview,
+          isDotMode,
       },
     ]"
     :style="isMobile ? undefined : { width: `${effectiveSidebarWidth}px` }"
-    :inert="isDotMode && !isDotPreview"
-    @mouseenter="showDotPreview"
-    @mouseleave="hideDotPreview"
+    :inert="isDotMode"
+    @mouseenter="onSidebarMouseEnter"
+    @mouseleave="onSidebarMouseLeave"
+    @focusin="onSidebarFocusIn"
+    @focusout="onSidebarFocusOut"
+    @click="markSidebarInteraction"
+    @keydown="onSidebarKeydown"
+    @wheel.passive="markSidebarInteraction"
+    @touchstart.passive="markSidebarInteraction"
   >
     <section
       class="grid"
@@ -1140,9 +1217,20 @@ const menuItems = computed(() => {
         class="px-1 py-1.5 flex-shrink-0 flex flex-col w-full z-50 gap-1 border-t border-n-weak shadow-[0px_-2px_4px_0px_rgba(27,28,29,0.02)]"
       >
         <div
-          class="hidden md:flex w-full"
-          :class="isEffectivelyCollapsed ? 'justify-center' : 'justify-end'"
+          class="hidden md:flex w-full gap-1"
+          :class="isEffectivelyCollapsed ? 'flex-col items-center' : 'justify-end'"
         >
+          <Button
+            v-if="isEffectivelyCollapsed"
+            v-tooltip.right="t('SIDEBAR.HIDE_SIDEBAR')"
+            :aria-label="t('SIDEBAR.HIDE_SIDEBAR')"
+            icon="i-lucide-menu"
+            color="slate"
+            variant="ghost"
+            size="sm"
+            class="!size-8 !text-n-slate-11"
+            @click="returnToDot"
+          />
           <Button
             v-tooltip.right="sidebarToggleLabel"
             :aria-label="sidebarToggleLabel"
@@ -1186,11 +1274,7 @@ const menuItems = computed(() => {
     type="button"
     v-tooltip.right="t('SIDEBAR.PIN_SIDEBAR')"
     :aria-label="t('SIDEBAR.PIN_SIDEBAR')"
-    class="fixed bottom-4 ltr:left-4 rtl:right-4 z-50 hidden md:grid size-11 place-content-center rounded-full bg-n-alpha-2 backdrop-blur-lg shadow hover:shadow-md text-n-slate-12"
-    @mouseenter="showDotPreview"
-    @mouseleave="hideDotPreview"
-    @focus="showDotPreview"
-    @blur="hideDotPreview"
+    class="fixed bottom-4 ltr:left-4 rtl:right-4 z-50 hidden md:grid size-11 place-content-center rounded-full bg-n-alpha-2 backdrop-blur-lg shadow transition hover:shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand text-n-slate-12"
     @click="pinCollapsedSidebar"
   >
     <span class="i-lucide-menu size-5" />

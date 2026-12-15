@@ -28,7 +28,8 @@
     "SEARCH": {
       "INPUT": "Search for People, Chats, Saved Replies ..",
       "GLOBAL": "Search everything",
-      "QUICK_PLACEHOLDER": "Name or end of phone number..."
+      "QUICK_PLACEHOLDER": "Name or end of phone number...",
+      "PLACEHOLDER_OR_NEW": "Search or start a new conversation"
     },
     "FILTER_ALL": "All",
     "ASSIGNEE_TYPE_TABS": {

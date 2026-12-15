@@ -30,6 +30,9 @@ const props = defineProps({
   defaultCollapsed: { type: Boolean, default: false },
   expandOnly: { type: Boolean, default: false },
   persistKey: { type: String, default: '' },
+  // Own group apart from the queue (Reports, like Kommo): discreet
+  // divider lines above and below, expanded or collapsed.
+  separated: { type: Boolean, default: false },
 });
 
 const {
@@ -315,6 +318,9 @@ watch(
     :feature-flag="resolveFeatureFlag(to)"
     as="li"
     class="grid gap-1 text-sm cursor-pointer select-none min-w-0"
+    :class="{
+      'mt-1.5 pt-2 border-t border-n-weak mb-1.5 pb-2 border-b': separated,
+    }"
   >
     <!-- Collapsed State -->
     <template v-if="isCollapsed">

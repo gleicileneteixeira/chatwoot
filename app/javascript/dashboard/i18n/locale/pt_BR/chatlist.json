@@ -28,7 +28,8 @@
     "SEARCH": {
       "INPUT": "Pesquisar pessoas, conversas, respostas salvas ..",
       "GLOBAL": "Pesquisar em tudo",
-      "QUICK_PLACEHOLDER": "Nome ou final do telefone..."
+      "QUICK_PLACEHOLDER": "Nome ou final do telefone...",
+      "PLACEHOLDER_OR_NEW": "Pesquisar ou começar uma nova conversa"
     },
     "FILTER_ALL": "Todos",
     "ASSIGNEE_TYPE_TABS": {

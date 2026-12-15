@@ -106,7 +106,7 @@ class Conversations::UnreadCounts::Refresher
     if conversation.agent_last_seen_at
       incoming_messages = incoming_messages.where(Message.arel_table[:created_at].gt(conversation.agent_last_seen_at))
     end
-    incoming_messages.exists?
+    incoming_messages.where(Conversation.no_human_reply_after_incoming_sql).exists?
   end
 
   def affected_inbox_ids

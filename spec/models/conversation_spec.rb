@@ -686,7 +686,8 @@ RSpec.describe Conversation do
     end
 
     before do
-      create(:message, message_type: :outgoing, **message_params)
+      # Resposta nossa anterior à mensagem recebida não zera a bolinha.
+      create(:message, message_type: :outgoing, **message_params, created_at: 2.minutes.ago)
     end
 
     it 'returns unread incoming messages' do
@@ -697,6 +698,31 @@ RSpec.describe Conversation do
       conversation.update!(agent_last_seen_at: nil)
 
       expect(unread_incoming_messages).to contain_exactly(message)
+    end
+
+    it 'does not count incoming already answered from the native app (external echo)' do
+      create(:message, message_type: :outgoing, **message_params, created_at: Time.current,
+                       content_attributes: { external_echo: true })
+      # Simula a conversa antiga travada: leitura nunca avançou.
+      conversation.update!(agent_last_seen_at: 1.hour.ago)
+
+      expect(unread_incoming_messages).to be_empty
+    end
+
+    it 'still counts incoming answered only by automation' do
+      create(:message, message_type: :outgoing, **message_params, created_at: Time.current,
+                       content_attributes: { automation_rule_id: 1 })
+      conversation.update!(agent_last_seen_at: 1.hour.ago)
+
+      expect(unread_incoming_messages).to contain_exactly(message)
+    end
+
+    it 'counts again when the customer writes after our reply' do
+      create(:message, message_type: :outgoing, **message_params, created_at: 30.seconds.ago,
+                       content_attributes: { external_echo: true })
+      new_message = create(:message, message_type: :incoming, **message_params, created_at: Time.current)
+
+      expect(unread_incoming_messages).to contain_exactly(new_message)
     end
   end
 

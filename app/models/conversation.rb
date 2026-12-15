@@ -216,7 +216,42 @@ class Conversation < ApplicationRecord
   end
 
   def unread_incoming_messages
-    unread_messages.where(account_id: account_id).incoming.last(10)
+    unread_messages.where(account_id: account_id).incoming
+                   .where(self.class.no_human_reply_after_incoming_sql)
+                   .last(10)
+  end
+
+  # Bolinha de não lidas: mensagem recebida só conta se ninguém nosso
+  # respondeu depois dela. Responder pelo WhatsApp/celular entra como
+  # outgoing com external_echo e também zera — antes a bolinha ficava
+  # presa porque agent_last_seen_at só anda abrindo no Chatwoot.
+  # Robô (AgentBot/Captain), automação, campanha e nota privada não
+  # contam como resposta dela. O NOT EXISTS usa o índice
+  # (conversation_id, account_id, message_type, created_at), sem varrer
+  # a tabela. Espera a tabela de mensagens chamando-se "messages" na
+  # consulta (join ou subconsulta), como nos chamadores atuais.
+  def self.no_human_reply_after_incoming_sql
+    outgoing = Message.message_types[:outgoing]
+    template = Message.message_types[:template]
+    <<~SQL.squish
+      NOT EXISTS (
+        SELECT 1 FROM messages replies
+        WHERE replies.conversation_id = messages.conversation_id
+          AND replies.account_id = messages.account_id
+          AND replies.created_at >= messages.created_at
+          AND replies.message_type IN (#{outgoing}, #{template})
+          AND replies.private = FALSE
+          AND COALESCE(replies.content_attributes ->> 'automation_rule_id', '') = ''
+          AND COALESCE(replies.content_attributes ->> 'conversation_flow_id', '') = ''
+          AND COALESCE(replies.content_attributes ->> 'kanban_stage_automation', '') NOT IN ('true', '1')
+          AND COALESCE(replies.additional_attributes ->> 'campaign_id', '') = ''
+          AND (
+            replies.message_type = #{template}
+            OR replies.sender_type = 'User'
+            OR COALESCE(replies.content_attributes ->> 'external_echo', '') NOT IN ('', 'false')
+          )
+      )
+    SQL
   end
 
   def includes_contact?(target_contact)
@@ -289,6 +324,7 @@ class Conversation < ApplicationRecord
                                 conversations[:agent_last_seen_at].eq(nil)
                                   .or(messages[:created_at].gt(conversations[:agent_last_seen_at]))
                               )
+                              .and(Arel.sql(no_human_reply_after_incoming_sql))
   end
 
   def recent_messages

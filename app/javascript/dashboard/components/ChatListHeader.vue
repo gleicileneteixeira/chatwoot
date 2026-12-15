@@ -4,7 +4,6 @@ import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useMapGetter } from 'dashboard/composables/store.js';
 import SidebarNotificationBell from 'dashboard/components-next/sidebar/SidebarNotificationBell.vue';
-import GlobalSearchButton from 'dashboard/components-next/search/GlobalSearchButton.vue';
 import { formatNumber } from '@chatwoot/utils';
 import wootConstants from 'dashboard/constants/globals';
 
@@ -93,7 +92,6 @@ const toggleConversationLayout = () => {
       </span>
     </div>
     <div class="flex items-center gap-1">
-      <GlobalSearchButton />
       <SidebarNotificationBell
         is-collapsed
         class="shrink-0"

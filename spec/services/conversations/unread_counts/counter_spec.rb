@@ -29,7 +29,7 @@ RSpec.describe Conversations::UnreadCounts::Counter do
   end
 
   it 'uses a Redis lock while building the base cache on demand' do
-    lock_key = "UNREAD_CONVERSATIONS::V1::ACCOUNT::#{account.id}::BUILD_LOCK::BASE"
+    lock_key = "UNREAD_CONVERSATIONS::V3::ACCOUNT::#{account.id}::BUILD_LOCK::BASE"
     lock_manager = instance_double(Redis::LockManager)
     allow(Redis::LockManager).to receive(:new).and_return(lock_manager)
     allow(lock_manager).to receive(:with_lock).with(lock_key, described_class::BUILD_LOCK_TTL).and_yield.and_return(true)

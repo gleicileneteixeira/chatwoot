@@ -15,34 +15,34 @@ RSpec.describe Conversations::UnreadCounts::Store do
   describe 'key builders' do
     it 'builds base keys using the Redis key naming convention' do
       expect(described_class.inbox_key(account_id, inbox_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::INBOX::2'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::INBOX::2'
       )
       expect(described_class.label_inbox_key(account_id, label_id, inbox_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::LABEL::3::INBOX::2'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::LABEL::3::INBOX::2'
       )
       expect(described_class.team_inbox_key(account_id, team_id, inbox_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::TEAM::6::INBOX::2'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::TEAM::6::INBOX::2'
       )
     end
 
     it 'builds assignment-aware keys using the Redis key naming convention' do
       expect(described_class.inbox_unassigned_key(account_id, inbox_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::INBOX::2::UNASSIGNED'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::INBOX::2::UNASSIGNED'
       )
       expect(described_class.inbox_assignee_key(account_id, inbox_id, user_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::INBOX::2::ASSIGNEE::4'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::INBOX::2::ASSIGNEE::4'
       )
       expect(described_class.label_inbox_unassigned_key(account_id, label_id, inbox_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::LABEL::3::INBOX::2::UNASSIGNED'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::LABEL::3::INBOX::2::UNASSIGNED'
       )
       expect(described_class.label_inbox_assignee_key(account_id, label_id, inbox_id, user_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::LABEL::3::INBOX::2::ASSIGNEE::4'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::LABEL::3::INBOX::2::ASSIGNEE::4'
       )
       expect(described_class.team_inbox_unassigned_key(account_id, team_id, inbox_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::TEAM::6::INBOX::2::UNASSIGNED'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::TEAM::6::INBOX::2::UNASSIGNED'
       )
       expect(described_class.team_inbox_assignee_key(account_id, team_id, inbox_id, user_id)).to eq(
-        'UNREAD_CONVERSATIONS::V1::ACCOUNT::1::TEAM::6::INBOX::2::ASSIGNEE::4'
+        'UNREAD_CONVERSATIONS::V3::ACCOUNT::1::TEAM::6::INBOX::2::ASSIGNEE::4'
       )
     end
   end
@@ -57,8 +57,8 @@ RSpec.describe Conversations::UnreadCounts::Store do
 
       expect(described_class.base_ready?(account_id)).to be(true)
       expect(described_class.assignment_ready?(account_id)).to be(true)
-      expect(ttl_for('UNREAD_CONVERSATIONS::V1::ACCOUNT::1::READY::BASE')).to be_within(5).of(Conversations::UnreadCounts::READY_TTL)
-      expect(ttl_for('UNREAD_CONVERSATIONS::V1::ACCOUNT::1::READY::ASSIGNMENT')).to be_within(5).of(Conversations::UnreadCounts::READY_TTL)
+      expect(ttl_for('UNREAD_CONVERSATIONS::V3::ACCOUNT::1::READY::BASE')).to be_within(5).of(Conversations::UnreadCounts::READY_TTL)
+      expect(ttl_for('UNREAD_CONVERSATIONS::V3::ACCOUNT::1::READY::ASSIGNMENT')).to be_within(5).of(Conversations::UnreadCounts::READY_TTL)
     end
   end
 
