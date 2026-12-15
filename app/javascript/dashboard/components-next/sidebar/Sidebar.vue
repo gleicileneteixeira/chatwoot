@@ -389,24 +389,19 @@ const currentRole = useMapGetter('getCurrentRole');
 
 // Permissões do atendente: aba desmarcada some do menu lateral.
 const MENU_ITEM_TABS = {
-  Leads: 'leads',
   Conversation: 'conversations',
-  Contacts: 'contacts',
+  Leads: 'leads',
   Kanban: 'kanban',
+  Contacts: 'contacts',
   Schedules: 'schedules',
   Reports: 'reports',
   Settings: 'settings',
 };
 
+// Ordem fixa do topo: Conversas, Leads, Kanban. Não há ordem salva por
+// usuário para os itens de topo; a sequência abaixo é a que vale na tela.
 const menuItems = computed(() => {
   return [
-    {
-      name: 'Leads',
-      label: t('SIDEBAR.LEADS'),
-      icon: 'i-lucide-users-round',
-      to: accountScopedRoute('conversation_kanban'),
-      activeOn: ['conversation_kanban'],
-    },
     {
       name: 'Conversation',
       label: t('SIDEBAR.CONVERSATIONS'),
@@ -483,6 +478,13 @@ const menuItems = computed(() => {
           })),
         },
       ],
+    },
+    {
+      name: 'Leads',
+      label: t('SIDEBAR.LEADS'),
+      icon: 'i-lucide-users-round',
+      to: accountScopedRoute('conversation_kanban'),
+      activeOn: ['conversation_kanban'],
     },
     {
       name: 'Kanban',
