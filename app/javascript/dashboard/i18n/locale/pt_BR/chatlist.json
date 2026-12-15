@@ -27,6 +27,7 @@
     "UNATTENDED_HEADING": "Não Respondidas",
     "SEARCH": {
       "INPUT": "Pesquisar pessoas, conversas, respostas salvas ..",
+      "GLOBAL": "Pesquisar em tudo",
       "QUICK_PLACEHOLDER": "Nome ou final do telefone..."
     },
     "FILTER_ALL": "Todos",

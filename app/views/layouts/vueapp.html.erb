@@ -11,6 +11,17 @@
         the chosen mode color after load. %>
     <meta name="msapplication-TileColor" content="<%= InstallationBranding.color %>">
     <meta name="theme-color" content="<%= InstallationBranding.color %>">
+    <%# Primeira pintura (tela inicial/atalho) já na cor configurada:
+        sem isto o CSS padrão pinta azul até o bundle aplicar o tema. %>
+    <style>
+      html { background-color: <%= InstallationBranding.color %>; }
+      :root {
+        --brand-color: <%= InstallationBranding.color_rgb %>;
+        --blue-9: <%= InstallationBranding.color_rgb %>;
+        --iris-9: <%= InstallationBranding.color_rgb %>;
+        --violet-9: <%= InstallationBranding.color_rgb %>;
+      }
+    </style>
     <% if @global_config['DISPLAY_MANIFEST'] %>
       <meta name="msapplication-TileImage" content="<%= InstallationBranding.favicon %>">
       <meta name="mobile-web-app-capable" content="yes">

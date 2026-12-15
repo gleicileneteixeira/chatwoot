@@ -27,6 +27,7 @@
     "UNATTENDED_HEADING": "Unanswered",
     "SEARCH": {
       "INPUT": "Search for People, Chats, Saved Replies ..",
+      "GLOBAL": "Search everything",
       "QUICK_PLACEHOLDER": "Name or end of phone number..."
     },
     "FILTER_ALL": "All",

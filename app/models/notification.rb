@@ -95,6 +95,10 @@ class Notification < ApplicationRecord
 
   # rubocop:disable Metrics/MethodLength
   def push_message_title
+    # Grupo se identifica pelo nome do grupo (push do celular e lista);
+    # quem mandou continua no corpo/prévia.
+    return conversation_display_name if conversation&.group? && conversation_display_name.present?
+
     notification_title_map = {
       'conversation_creation' => 'notifications.notification_title.conversation_creation',
       'conversation_assignment' => 'notifications.notification_title.conversation_assignment',
@@ -161,7 +165,9 @@ class Notification < ApplicationRecord
   private
 
   def conversation_display_name
-    return conversation.group_title if conversation.group?
+    if conversation.group?
+      return conversation.group_title.presence || conversation.contact&.name
+    end
 
     conversation.contact&.name || conversation.contact&.phone_number || conversation.contact&.email
   end

@@ -28,6 +28,8 @@ import SearchResultArticlesList from './SearchResultArticlesList.vue';
 import SearchResultDealsList from './SearchResultDealsList.vue';
 import SearchResultTasksList from './SearchResultTasksList.vue';
 import SearchAdvancedFilters from './SearchAdvancedFilters.vue';
+import SearchFilters from './SearchFilters.vue';
+import { INSTALLATION_TYPES } from 'dashboard/constants/installationTypes';
 
 const router = useRouter();
 const route = useRoute();
@@ -257,13 +259,11 @@ const showEmptySearchResults = computed(
     (query.value || hasAdvancedFilters.value)
 );
 
-const showResultsSection = computed(
-  () =>
-    (uiFlags.value.isSearchCompleted && totalSearchResultsCount.value !== 0) ||
-    isFetchingAny.value ||
-    totalSearchResultsCount.value !== 0 ||
-    (!isSelectedTabAll.value && !isFetchingAny.value)
-);
+// Sem trava pela contagem geral: em "Todos os resultados" cada seção
+// aparece pelo que ela mesma tem (ver showSection abaixo); a contagem
+// geral zerada não pode esconder resultado que uma aba separada mostra.
+const showSection = (records, isFetching) =>
+  records.length > 0 || isFetching || !isSelectedTabAll.value;
 
 const showLoadMore = computed(() => {
   if (isFetchingAny.value || selectedTab.value === 'all') return false;
@@ -312,6 +312,25 @@ const filters = ref({
   dateRange: { type: null, from: null, to: null },
 });
 
+// Filtros recolhidos no símbolo de filtro; o numerozinho conta os
+// ativos dos dois grupos (mensagens + contatos/negócios/tarefas).
+const showFiltersPanel = ref(false);
+
+const messageFilterCount = computed(() => {
+  if (!isFeatureFlagEnabled(FEATURE_FLAGS.ADVANCED_SEARCH)) return 0;
+  const { from, in: inboxId, dateRange } = filters.value;
+  const hasDate = dateRange?.type || dateRange?.from || dateRange?.to;
+  return (from ? 1 : 0) + (inboxId ? 1 : 0) + (hasDate ? 1 : 0);
+});
+
+const advancedFilterCount = computed(
+  () => Object.values(advancedFilters.value).filter(Boolean).length
+);
+
+const activeFilterCount = computed(
+  () => messageFilterCount.value + advancedFilterCount.value
+);
+
 const clearSearchResult = () => {
   pages.value = {
     contacts: 1,
@@ -338,7 +357,7 @@ const buildSearchPayload = (basePayload = {}, searchType = 'message') => {
     }
 
     // Only messages support 'from' and 'inboxId' filters
-    if (searchType === 'message') {
+    if (['message', 'messages'].includes(searchType)) {
       if (filters.value.from) payload.from = filters.value.from;
       if (filters.value.in) payload.inboxId = filters.value.in;
     }
@@ -408,6 +427,18 @@ const retryAdvancedSearch = () => {
 };
 
 const onFilterChange = () => {
+  onSearch(query.value);
+};
+
+const clearAllFilters = () => {
+  filters.value = {
+    from: null,
+    in: null,
+    dateRange: { type: null, from: null, to: null },
+  };
+  advancedFilters.value = Object.fromEntries(
+    ADVANCED_FILTER_KEYS.map(key => [key, ''])
+  );
   onSearch(query.value);
 };
 
@@ -500,22 +531,84 @@ onUnmounted(() => {
     <section class="flex flex-col flex-grow w-full h-full overflow-hidden">
       <div class="w-full max-w-5xl mx-auto z-30">
         <div class="flex flex-col w-full px-4">
-          <SearchHeader
-            v-model:filters="filters"
-            :initial-query="query"
-            @search="onSearch"
-            @filter-change="onFilterChange"
-          />
-          <SearchTabs
-            :tabs="tabs"
-            :selected-tab="activeTabIndex"
-            @tab-change="onTabChange"
-          />
-          <SearchAdvancedFilters
-            v-model:filters="advancedFilters"
-            :tab="selectedTab"
-            @change="onAdvancedFilterChange"
-          />
+          <SearchHeader :initial-query="query" @search="onSearch" />
+          <div class="flex items-center gap-2">
+            <SearchTabs
+              :tabs="tabs"
+              :selected-tab="activeTabIndex"
+              class="flex-1 min-w-0"
+              @tab-change="onTabChange"
+            />
+            <button
+              type="button"
+              v-tooltip.top-end="t('SEARCH.FILTERS.TITLE')"
+              :aria-label="t('SEARCH.FILTERS.TITLE')"
+              :aria-expanded="showFiltersPanel"
+              class="relative mt-3 grid size-9 shrink-0 place-content-center rounded-lg text-n-slate-11 hover:bg-n-alpha-1 hover:text-n-slate-12"
+              :class="{ 'bg-n-alpha-1 text-n-slate-12': showFiltersPanel }"
+              @click="showFiltersPanel = !showFiltersPanel"
+            >
+              <span class="i-lucide-list-filter size-5" />
+              <span
+                v-if="activeFilterCount"
+                class="absolute -top-1 -right-1 grid min-w-4 h-4 place-content-center rounded-full bg-n-brand px-0.5 text-[10px] font-semibold text-white"
+              >
+                {{ activeFilterCount }}
+              </span>
+            </button>
+          </div>
+          <div
+            v-if="showFiltersPanel"
+            class="mb-3 rounded-xl border border-n-weak bg-n-solid-1 p-3"
+          >
+            <p
+              v-if="!activeFilterCount"
+              class="m-0 mb-2 text-sm font-medium text-n-slate-12"
+            >
+              {{ t('SEARCH.FILTERS.ALL') }}
+            </p>
+            <Policy
+              :permissions="ROLES"
+              :installation-types="[
+                INSTALLATION_TYPES.ENTERPRISE,
+                INSTALLATION_TYPES.CLOUD,
+              ]"
+              :feature-flag="FEATURE_FLAGS.ADVANCED_SEARCH"
+              class="w-full"
+            >
+              <h4 class="m-0 mb-1 text-xs font-semibold uppercase tracking-wide text-n-slate-11">
+                {{ t('SEARCH.TABS.MESSAGES') }}
+              </h4>
+              <SearchFilters
+                v-model="filters"
+                hide-clear
+                @update-filters="onFilterChange"
+              />
+            </Policy>
+            <template
+              v-if="['all', 'contacts', 'deals', 'tasks'].includes(selectedTab)"
+            >
+              <h4 class="m-0 mt-2 mb-1 text-xs font-semibold uppercase tracking-wide text-n-slate-11">
+                {{ t('SEARCH.FILTERS.GROUP_ADVANCED') }}
+              </h4>
+              <SearchAdvancedFilters
+                v-model:filters="advancedFilters"
+                :tab="selectedTab"
+                hide-clear
+                @change="onAdvancedFilterChange"
+              />
+            </template>
+            <div v-if="activeFilterCount" class="flex justify-end pt-1">
+              <NextButton
+                :label="t('SEARCH.ADVANCED.CLEAR_FILTERS')"
+                icon="i-lucide-x"
+                slate
+                sm
+                faded
+                @click="clearAllFilters"
+              />
+            </div>
+          </div>
           <p
             v-if="!query && isSelectedTabAll"
             class="m-0 pb-2 text-sm text-n-slate-11"
@@ -543,13 +636,13 @@ onUnmounted(() => {
               @click="retryAdvancedSearch"
             />
           </div>
-          <div v-if="showResultsSection">
+          <div>
             <Policy
               :permissions="[...ROLES, CONTACT_PERMISSIONS]"
               class="flex flex-col justify-center"
             >
               <SearchResultContactsList
-                v-if="filterContacts"
+                v-if="filterContacts && showSection(contacts, uiFlags.contact.isFetching)"
                 :is-fetching="uiFlags.contact.isFetching"
                 :contacts="contacts"
                 :query="query"
@@ -572,7 +665,7 @@ onUnmounted(() => {
               class="flex flex-col justify-center"
             >
               <SearchResultDealsList
-                v-if="filterDeals"
+                v-if="filterDeals && showSection(deals, uiFlags.advanced.isFetching)"
                 :is-fetching="uiFlags.advanced.isFetching"
                 :deals="deals"
                 :query="query"
@@ -589,7 +682,7 @@ onUnmounted(() => {
                 @click="selectedTab = 'deals'"
               />
               <SearchResultTasksList
-                v-if="filterTasks"
+                v-if="filterTasks && showSection(tasks, uiFlags.advanced.isFetching)"
                 :is-fetching="uiFlags.advanced.isFetching"
                 :tasks="tasks"
                 :query="query"
@@ -611,31 +704,8 @@ onUnmounted(() => {
               :permissions="[...ROLES, ...CONVERSATION_PERMISSIONS]"
               class="flex flex-col justify-center"
             >
-              <SearchResultMessagesList
-                v-if="filterMessages && query"
-                :is-fetching="uiFlags.message.isFetching"
-                :messages="messages"
-                :query="query"
-                :show-title="isSelectedTabAll"
-                :class="searchResultSectionClass"
-              />
-              <NextButton
-                v-if="showViewMore.messages"
-                :label="t(`SEARCH.VIEW_MORE`)"
-                icon="i-lucide-eye"
-                slate
-                sm
-                outline
-                @click="selectedTab = 'messages'"
-              />
-            </Policy>
-
-            <Policy
-              :permissions="[...ROLES, ...CONVERSATION_PERMISSIONS]"
-              class="flex flex-col justify-center"
-            >
               <SearchResultConversationsList
-                v-if="filterConversations && query"
+                v-if="filterConversations && query && showSection(conversations, uiFlags.conversation.isFetching)"
                 :is-fetching="uiFlags.conversation.isFetching"
                 :conversations="conversations"
                 :query="query"
@@ -654,13 +724,36 @@ onUnmounted(() => {
             </Policy>
 
             <Policy
+              :permissions="[...ROLES, ...CONVERSATION_PERMISSIONS]"
+              class="flex flex-col justify-center"
+            >
+              <SearchResultMessagesList
+                v-if="filterMessages && query && showSection(messages, uiFlags.message.isFetching)"
+                :is-fetching="uiFlags.message.isFetching"
+                :messages="messages"
+                :query="query"
+                :show-title="isSelectedTabAll"
+                :class="searchResultSectionClass"
+              />
+              <NextButton
+                v-if="showViewMore.messages"
+                :label="t(`SEARCH.VIEW_MORE`)"
+                icon="i-lucide-eye"
+                slate
+                sm
+                outline
+                @click="selectedTab = 'messages'"
+              />
+            </Policy>
+
+            <Policy
               v-if="isFeatureFlagEnabled(FEATURE_FLAGS.HELP_CENTER)"
               :permissions="[...ROLES, PORTAL_PERMISSIONS]"
               :feature-flag="FEATURE_FLAGS.HELP_CENTER"
               class="flex flex-col justify-center"
             >
               <SearchResultArticlesList
-                v-if="filterArticles && query"
+                v-if="filterArticles && query && showSection(articles, uiFlags.article.isFetching)"
                 :is-fetching="uiFlags.article.isFetching"
                 :articles="articles"
                 :query="query"
@@ -691,7 +784,7 @@ onUnmounted(() => {
             </div>
           </div>
           <div
-            v-else-if="showEmptySearchResults"
+            v-if="showEmptySearchResults"
             class="flex flex-col items-center justify-center px-4 py-6 mt-8 rounded-md"
           >
             <fluent-icon icon="info" size="16px" class="text-n-slate-11" />
@@ -704,7 +797,7 @@ onUnmounted(() => {
             </p>
           </div>
           <div
-            v-else-if="!query"
+            v-else-if="!query && !totalSearchResultsCount && !isFetchingAny"
             class="flex flex-col items-center justify-center px-4 py-6 mt-8 text-center rounded-md"
           >
             <p class="text-center margin-bottom-0">

@@ -9,6 +9,7 @@ import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Popover from 'dashboard/components-next/popover/Popover.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import GlobalSearchButton from 'dashboard/components-next/search/GlobalSearchButton.vue';
 import DealsAPI from 'dashboard/api/deals';
 import KanbanBoard from '../components/KanbanBoard.vue';
 import DealList from '../components/DealList.vue';
@@ -956,10 +957,13 @@ const onDealsImported = async importedPipelineId => {
           </div>
         </template>
       </Popover>
+      <GlobalSearchButton
+        button-class="ml-auto grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+      />
       <button
         type="button"
         :disabled="!selectedPipelineId"
-        class="ml-auto flex h-10 shrink-0 items-center justify-center rounded-lg bg-woot-500 px-4 text-sm font-medium leading-none text-white hover:bg-woot-600 disabled:opacity-50"
+        class="flex h-10 shrink-0 items-center justify-center rounded-lg bg-woot-500 px-4 text-sm font-medium leading-none text-white hover:bg-woot-600 disabled:opacity-50"
         @click="openNewDeal"
       >
         {{ t('KANBAN.NEW_DEAL') }}

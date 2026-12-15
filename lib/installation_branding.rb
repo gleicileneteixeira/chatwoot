@@ -25,6 +25,13 @@ class InstallationBranding
       viper? ? VIPER_COLOR : CHATWOOT_COLOR
     end
 
+    # "R G B" triplet for CSS variables that take raw channels
+    # (e.g. --brand-color), so the first paint before the JS bundle
+    # already uses the configured color instead of the stock blue.
+    def color_rgb
+      color.delete('#').scan(/../).map { |pair| pair.to_i(16) }.join(' ')
+    end
+
     # Sender fallback when MAILER_SENDER_EMAIL is unset. A Viper
     # installation keeps the exact historical sender; a new Chatwoot
     # installation does not ship Viper branding in outgoing mail.

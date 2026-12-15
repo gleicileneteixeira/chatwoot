@@ -189,6 +189,9 @@ has been assigned to you"
 
       expect(notification.browser_push_title).to eq 'Grupo Comercial'
       expect(notification.browser_push_body).to eq 'Breno Duraes: Mensagem do grupo para validar o preview'
+      # Push do celular (FCM) e lista usam o mesmo título: nome do grupo.
+      expect(notification.push_message_title).to eq 'Grupo Comercial'
+      expect(notification.push_message_body).to eq 'Breno Duraes: Mensagem do grupo para validar o preview'
     end
   end
 

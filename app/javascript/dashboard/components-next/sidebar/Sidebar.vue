@@ -1,6 +1,10 @@
 <script setup>
 import { h, ref, computed, onMounted, watch } from 'vue';
-import { provideSidebarContext, useSidebarResize } from './provider';
+import {
+  provideSidebarContext,
+  usePopoverState,
+  useSidebarResize,
+} from './provider';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useKbd } from 'dashboard/composables/utils/useKbd';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -137,18 +141,78 @@ const setExpandedItem = (name, expandOnly = false) => {
 
 const {
   sidebarWidth,
+  sidebarMode,
   isCollapsed,
   setSidebarWidth,
   saveWidth,
   snapToCollapsed,
   snapToExpanded,
+  snapToDot,
   COLLAPSED_THRESHOLD,
+  MIN_WIDTH,
 } = useSidebarResize();
+
+const { activePopover } = usePopoverState();
+
+// Bolinha em repouso (computador): passar o mouse mostra a barra
+// recolhida só para espiar, tirar o mouse volta para a bolinha;
+// clicar na bolinha fixa a recolhida.
+const isDotMode = computed(() => !isMobile.value && sidebarMode.value === 'dot');
+const isDotPreview = ref(false);
+const isPointerOnSidebar = ref(false);
+let dotHideTimeout = null;
+
+const cancelDotHide = () => {
+  clearTimeout(dotHideTimeout);
+  dotHideTimeout = null;
+};
+
+const scheduleDotHide = () => {
+  cancelDotHide();
+  dotHideTimeout = setTimeout(() => {
+    // Flyout de item aberto (teleportado para fora da barra) segura a
+    // espiada; fecha quando o flyout fechar e o mouse estiver fora.
+    if (!isPointerOnSidebar.value && !activePopover.value) {
+      isDotPreview.value = false;
+    }
+  }, 200);
+};
+
+const showDotPreview = () => {
+  cancelDotHide();
+  isPointerOnSidebar.value = true;
+  if (isDotMode.value) isDotPreview.value = true;
+};
+
+const hideDotPreview = () => {
+  isPointerOnSidebar.value = false;
+  scheduleDotHide();
+};
+
+watch(activePopover, popover => {
+  if (!popover && !isPointerOnSidebar.value) scheduleDotHide();
+});
+
+watch(isDotMode, isDot => {
+  if (!isDot) isDotPreview.value = false;
+});
+
+const pinCollapsedSidebar = () => {
+  isDotPreview.value = false;
+  snapToCollapsed();
+};
 
 // On mobile, sidebar is always expanded (flyout mode)
 const isEffectivelyCollapsed = computed(
-  () => !isMobile.value && isCollapsed.value
+  () =>
+    !isMobile.value && (sidebarMode.value !== 'expanded' || isCollapsed.value)
 );
+
+const effectiveSidebarWidth = computed(() => {
+  if (isDotMode.value) return isDotPreview.value ? MIN_WIDTH : 0;
+  if (sidebarMode.value === 'collapsed') return MIN_WIDTH;
+  return sidebarWidth.value;
+});
 const sidebarToggleLabel = computed(() =>
   isEffectivelyCollapsed.value
     ? t('SIDEBAR.EXPAND_SIDEBAR')
@@ -156,13 +220,15 @@ const sidebarToggleLabel = computed(() =>
 );
 const sidebarToggleIcon = computed(() =>
   isEffectivelyCollapsed.value
-    ? 'i-lucide-panel-left-open'
+    ? 'i-lucide-chevrons-right'
     : 'i-lucide-panel-left-close'
 );
 
+// Setinha na recolhida expande com nomes; recolher da expandida volta
+// até a bolinha. Fixar a recolhida é clicar na bolinha.
 const toggleSidebarWidth = () => {
   if (isEffectivelyCollapsed.value) snapToExpanded();
-  else snapToCollapsed();
+  else snapToDot();
 };
 
 // Resize handle logic
@@ -174,7 +240,7 @@ provideSidebarContext({
   expandedItems,
   setExpandedItem,
   isCollapsed: isEffectivelyCollapsed,
-  sidebarWidth,
+  sidebarWidth: effectiveSidebarWidth,
   isResizing,
 });
 
@@ -942,16 +1008,23 @@ const menuItems = computed(() => {
         ],
       },
     ]"
-    class="bg-n-background flex flex-col text-sm pb-px fixed top-0 ltr:left-0 rtl:right-0 h-full z-40 w-[200px] md:w-auto md:relative md:flex-shrink-0 md:ltr:translate-x-0 md:rtl:translate-x-0 ltr:border-r rtl:border-l border-n-weak"
+    class="bg-n-background flex flex-col text-sm pb-px fixed top-0 ltr:left-0 rtl:right-0 h-full z-40 w-[200px] md:w-auto md:flex-shrink-0 md:ltr:translate-x-0 md:rtl:translate-x-0 ltr:border-r rtl:border-l border-n-weak"
     :class="[
       {
         'shadow-lg md:shadow-none': isMobileSidebarOpen,
         'ltr:-translate-x-full rtl:translate-x-full': !isMobileSidebarOpen,
-        'transition-transform duration-200 ease-out md:transition-[width]':
+        'transition-transform duration-200 ease-out md:transition-[width,opacity]':
           !isResizing,
+        'md:relative': !isDotMode,
+        'md:fixed md:shadow-lg': isDotMode && isDotPreview,
+        'md:fixed md:opacity-0 md:pointer-events-none md:border-transparent':
+          isDotMode && !isDotPreview,
       },
     ]"
-    :style="isMobile ? undefined : { width: `${sidebarWidth}px` }"
+    :style="isMobile ? undefined : { width: `${effectiveSidebarWidth}px` }"
+    :inert="isDotMode && !isDotPreview"
+    @mouseenter="showDotPreview"
+    @mouseleave="hideDotPreview"
   >
     <section
       class="grid"
@@ -1096,6 +1169,7 @@ const menuItems = computed(() => {
     </section>
     <!-- Resize Handle (desktop only) -->
     <div
+      v-if="!isDotMode"
       class="hidden md:block absolute top-0 h-full w-1 cursor-col-resize z-40 ltr:right-0 rtl:left-0 group touch-none"
       @mousedown="onResizeStart"
       @touchstart.passive="onResizeStart"
@@ -1107,4 +1181,18 @@ const menuItems = computed(() => {
       />
     </div>
   </aside>
+  <button
+    v-if="isDotMode"
+    type="button"
+    v-tooltip.right="t('SIDEBAR.PIN_SIDEBAR')"
+    :aria-label="t('SIDEBAR.PIN_SIDEBAR')"
+    class="fixed bottom-4 ltr:left-4 rtl:right-4 z-50 hidden md:grid size-11 place-content-center rounded-full bg-n-alpha-2 backdrop-blur-lg shadow hover:shadow-md text-n-slate-12"
+    @mouseenter="showDotPreview"
+    @mouseleave="hideDotPreview"
+    @focus="showDotPreview"
+    @blur="hideDotPreview"
+    @click="pinCollapsedSidebar"
+  >
+    <span class="i-lucide-menu size-5" />
+  </button>
 </template>

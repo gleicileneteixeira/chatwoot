@@ -71,7 +71,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['conversationLoad', 'listContextChange']);
-const { uiSettings } = useUISettings();
+const { uiSettings, updateUISettings } = useUISettings();
 const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
@@ -516,7 +516,13 @@ function setFiltersFromUISettings() {
   )
     ? orderBy
     : wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC;
-  if (!props.conversationType) {
+  // F5 volta para a guia em que a pessoa estava: a guia escolhida fica
+  // salva nas preferências; sem escolha salva (ou guia que sumiu das
+  // visíveis), vale o padrão de sempre.
+  const savedTab = uiSettings.value.conversation_assignee_tab;
+  if (assigneeTabItems.value.some(item => item.key === savedTab)) {
+    activeAssigneeTab.value = savedTab;
+  } else if (!props.conversationType) {
     activeAssigneeTab.value = wootConstants.ASSIGNEE_TYPE.WAITING;
   } else {
     activeAssigneeTab.value = wootConstants.ASSIGNEE_TYPE.ME;
@@ -743,6 +749,7 @@ function updateAssigneeTab(selectedTab) {
     resetBulkActions();
     emitter.emit('clearSearchInput');
     activeAssigneeTab.value = selectedTab;
+    updateUISettings({ conversation_assignee_tab: selectedTab });
     if (!currentPage.value) {
       fetchConversations();
     }

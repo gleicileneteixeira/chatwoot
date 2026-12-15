@@ -39,6 +39,7 @@ describe('useSidebarResize', () => {
     expect(sidebarWidth.value).toBe(200);
     expect(mocks.updateUISettings).toHaveBeenCalledWith({
       sidebar_width: 200,
+      sidebar_mode: 'expanded',
     });
   });
 
@@ -48,12 +49,37 @@ describe('useSidebarResize', () => {
 
     snapToCollapsed();
 
-    expect(mocks.updateUISettings).toHaveBeenCalledWith({ sidebar_width: 56 });
+    expect(mocks.updateUISettings).toHaveBeenCalledWith({
+      sidebar_width: 56,
+      sidebar_mode: 'collapsed',
+    });
 
     mocks.uiSettings.value = { sidebar_width: 56 };
     const restoredSidebar = useSidebarResize();
 
     expect(restoredSidebar.sidebarWidth.value).toBe(56);
     expect(restoredSidebar.isCollapsed.value).toBe(true);
+  });
+  it('rests as a dot and restores that mode on the next load', () => {
+    const { sidebarMode, snapToDot } = useSidebarResize();
+
+    snapToDot();
+
+    expect(sidebarMode.value).toBe('dot');
+    expect(mocks.updateUISettings).toHaveBeenCalledWith({
+      sidebar_width: 56,
+      sidebar_mode: 'dot',
+    });
+
+    mocks.uiSettings.value = { sidebar_width: 56, sidebar_mode: 'dot' };
+    expect(useSidebarResize().sidebarMode.value).toBe('dot');
+  });
+
+  it('derives the mode from the saved width when no mode exists', () => {
+    mocks.uiSettings.value = { sidebar_width: 56 };
+    expect(useSidebarResize().sidebarMode.value).toBe('collapsed');
+
+    mocks.uiSettings.value = { sidebar_width: 240 };
+    expect(useSidebarResize().sidebarMode.value).toBe('expanded');
   });
 });

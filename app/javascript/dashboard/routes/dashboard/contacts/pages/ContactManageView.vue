@@ -39,12 +39,18 @@ const showSpinner = computed(
 
 const { t } = useI18n();
 
+// Ícones em vez de texto: no celular os rótulos espremiam e só aparecia a
+// primeira letra de cada aba. O nome continua no tooltip e no aria-label.
 const CONTACT_TABS_OPTIONS = [
-  { key: 'ATTRIBUTES', value: 'attributes' },
-  { key: 'HISTORY', value: 'history' },
-  { key: 'NOTES', value: 'notes' },
-  { key: 'MEDIA', value: 'media' },
-  { key: 'MERGE', value: 'merge' },
+  {
+    key: 'ATTRIBUTES',
+    value: 'attributes',
+    icon: 'i-lucide-sliders-horizontal',
+  },
+  { key: 'HISTORY', value: 'history', icon: 'i-lucide-history' },
+  { key: 'NOTES', value: 'notes', icon: 'i-lucide-sticky-note' },
+  { key: 'MEDIA', value: 'media', icon: 'i-lucide-image' },
+  { key: 'MERGE', value: 'merge', icon: 'i-lucide-git-merge' },
 ];
 
 const tabs = computed(() => {
@@ -55,6 +61,7 @@ const tabs = computed(() => {
   return visibleTabs.map(tab => ({
     label: t(`CONTACTS_LAYOUT.SIDEBAR.TABS.${tab.key}`),
     value: tab.value,
+    icon: tab.icon,
   }));
 });
 

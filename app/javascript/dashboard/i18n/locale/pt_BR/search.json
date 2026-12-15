@@ -12,7 +12,7 @@
     "SECTION": {
       "CONTACTS": "Contatos",
       "CONVERSATIONS": "Conversas",
-      "MESSAGES": "Messagem",
+      "MESSAGES": "Mensagens",
       "ARTICLES": "Artigos",
       "DEALS": "Negócios",
       "TASKS": "Tarefas"
@@ -66,7 +66,10 @@
       "INBOXES": "Caixas de Entrada",
       "NO_AGENTS": "Nenhum agente encontrado",
       "NO_CONTACTS": "Comece a pesquisar para ver os resultados",
-      "NO_INBOXES": "Nenhuma caixa de entrada encontrada"
+      "NO_INBOXES": "Nenhuma caixa de entrada encontrada",
+      "TITLE": "Filtros",
+      "ALL": "Todos — nenhum filtro aplicado",
+      "GROUP_ADVANCED": "Contatos, negócios e tarefas"
     },
     "ADVANCED": {
       "CONTACT_FIELD": "Campo do contato",

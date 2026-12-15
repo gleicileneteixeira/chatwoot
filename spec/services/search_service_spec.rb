@@ -60,6 +60,29 @@ describe SearchService do
       end
     end
 
+    context 'when searching with or without accents' do
+      before { account.disable_features!(:hide_contacts_for_agent) }
+
+      it 'finds contact, conversation and message ignoring accents and case' do
+        accented_contact = create(:contact, name: 'José Conceição', email: 'jose@example.com', account_id: account.id)
+        accented_conversation = create(:conversation, contact: accented_contact, inbox: inbox, account: account)
+        accented_message = create(:message, account: account, inbox: inbox, content: 'José confirmou a reunião')
+
+        params = { q: 'jose' }
+        result = described_class.new(current_user: user, current_account: account, params: params, search_type: 'all').perform
+
+        expect(result[:contacts]).to include(accented_contact)
+        expect(result[:conversations]).to include(accented_conversation)
+        expect(result[:messages]).to include(accented_message)
+
+        accented_params = { q: 'REUNIAO' }
+        message_result = described_class.new(
+          current_user: user, current_account: account, params: accented_params, search_type: 'Message'
+        ).perform
+        expect(message_result[:messages]).to include(accented_message)
+      end
+    end
+
     context 'when contact search' do
       before do
         account.disable_features!(:hide_contacts_for_agent)

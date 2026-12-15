@@ -1,4 +1,6 @@
 class SearchService
+  include Search::AccentInsensitive
+
   pattr_initialize [:current_user!, :current_account!, :params!, :search_type!]
 
   def account_user
@@ -30,17 +32,21 @@ class SearchService
     @search_query ||= params[:q].to_s.strip
   end
 
+  def search_binds
+    { search: "%#{search_query}%", search_normalized: normalized_search_pattern(search_query) }
+  end
+
   def filter_conversations
     conversations_query = searchable_conversations
                           .joins('INNER JOIN contacts ON conversations.contact_id = contacts.id')
-                          .where(<<~SQL.squish, search: "%#{search_query}%")
+                          .where(<<~SQL.squish, **search_binds)
                             cast(conversations.display_id as text) ILIKE :search OR
-                            conversations.group_title ILIKE :search OR
+                            #{accent_insensitive_condition('conversations.group_title')} OR
                             conversations.group_source_id ILIKE :search OR
-                            contacts.name ILIKE :search OR
-                            contacts.email ILIKE :search OR
+                            #{accent_insensitive_condition('contacts.name')} OR
+                            #{accent_insensitive_condition('contacts.email')} OR
                             contacts.phone_number ILIKE :search OR
-                            contacts.identifier ILIKE :search
+                            #{accent_insensitive_condition('contacts.identifier')}
                           SQL
 
     if current_account.feature_enabled?('advanced_search')
@@ -93,7 +99,10 @@ class SearchService
       tsquery = search_query.split.join(' <-> ')
 
       # Apply the text search using the GIN index
-      base_query.where('content @@ to_tsquery(?)', tsquery)
+      base_query.where(
+        "content @@ to_tsquery(:tsquery) OR #{accent_insensitive_condition('messages.content')}",
+        tsquery: tsquery, **search_binds
+      )
                 .reorder('created_at DESC')
                 .page(params[:page])
                 .per(15)
@@ -107,7 +116,7 @@ class SearchService
   def filter_messages_with_like
     base_query = message_base_query
     base_query = apply_message_filters(base_query)
-    base_query.where('messages.content ILIKE :search', search: "%#{search_query}%")
+    base_query.where(accent_insensitive_condition('messages.content'), **search_binds)
               .reorder('created_at DESC')
               .page(params[:page])
               .per(15)
@@ -172,8 +181,9 @@ class SearchService
 
   def filter_contacts
     contacts_query = current_account.contacts.where(
-      "name ILIKE :search OR email ILIKE :search OR phone_number
-      ILIKE :search OR identifier ILIKE :search", search: "%#{search_query}%"
+      "#{accent_insensitive_condition('contacts.name')} OR #{accent_insensitive_condition('contacts.email')} OR " \
+      "contacts.phone_number ILIKE :search OR #{accent_insensitive_condition('contacts.identifier')}",
+      **search_binds
     )
     contacts_query = conversation_visibility.contacts(contacts_query)
 

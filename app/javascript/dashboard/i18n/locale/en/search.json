@@ -66,7 +66,10 @@
       "INBOXES": "Inboxes",
       "NO_AGENTS": "No agents found",
       "NO_CONTACTS": "Start by searching to see results",
-      "NO_INBOXES": "No inboxes found"
+      "NO_INBOXES": "No inboxes found",
+      "TITLE": "Filters",
+      "ALL": "All — no filters applied",
+      "GROUP_ADVANCED": "Contacts, deals and tasks"
     },
     "ADVANCED": {
       "CONTACT_FIELD": "Contact field",

@@ -3,6 +3,9 @@
 # rebranded or brand-new installation does not ship Viper name/colors.
 class ManifestController < ActionController::Base
   def show
+    # Cor/nome podem mudar nas configurações; sem cache o atalho
+    # instalado relê o manifest e acompanha a cor escolhida.
+    response.headers['Cache-Control'] = 'no-cache'
     render json: {
       name: InstallationBranding.installation_name,
       short_name: InstallationBranding.installation_name,

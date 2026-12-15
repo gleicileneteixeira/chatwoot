@@ -13,6 +13,8 @@
 # - Nenhum dado de conversa é devolvido: o resultado leva ao contato,
 #   ao kanban/gaveta do negócio ou à gaveta na seção de tarefas.
 class Search::AdvancedSearchService
+  include Search::AccentInsensitive
+
   pattr_initialize [:current_user!, :current_account!, :params!]
 
   TYPES = %w[contacts deals tasks].freeze
@@ -42,6 +44,10 @@ class Search::AdvancedSearchService
 
   def like_pattern
     @like_pattern ||= "%#{ActiveRecord::Base.sanitize_sql_like(search_query)}%"
+  end
+
+  def search_binds
+    { search: like_pattern, search_normalized: normalized_search_pattern(search_query), digits: digits_pattern }
   end
 
   def page
@@ -93,15 +99,16 @@ class Search::AdvancedSearchService
   def apply_contact_query(scope)
     case contact_field
     when 'name'
-      scope.where('contacts.name ILIKE :q', q: like_pattern)
+      scope.where(accent_insensitive_condition('contacts.name'), **search_binds)
     when 'email'
-      scope.where('contacts.email ILIKE :q', q: like_pattern)
+      scope.where(accent_insensitive_condition('contacts.email'), **search_binds)
     when 'phone'
-      scope.where(phone_condition, q: like_pattern, digits: digits_pattern)
+      scope.where(phone_condition, **search_binds)
     else
       scope.where(
-        "contacts.name ILIKE :q OR contacts.email ILIKE :q OR contacts.identifier ILIKE :q OR #{phone_condition}",
-        q: like_pattern, digits: digits_pattern
+        "#{accent_insensitive_condition('contacts.name')} OR #{accent_insensitive_condition('contacts.email')} OR " \
+        "#{accent_insensitive_condition('contacts.identifier')} OR #{phone_condition}",
+        **search_binds
       )
     end
   end
@@ -127,7 +134,7 @@ class Search::AdvancedSearchService
 
   # Telefone com ou sem máscara: "(11) 98765-4321" acha "11987654321".
   def phone_condition
-    "contacts.phone_number ILIKE :q OR regexp_replace(COALESCE(contacts.phone_number, ''), '\\D', '', 'g') ILIKE :digits"
+    "contacts.phone_number ILIKE :search OR regexp_replace(COALESCE(contacts.phone_number, ''), '\\D', '', 'g') ILIKE :digits"
   end
 
   def digits_pattern
@@ -150,14 +157,14 @@ class Search::AdvancedSearchService
 
   def apply_deal_query(scope)
     scope.joins(:contact).where(
-      <<~SQL.squish, q: like_pattern, digits: digits_pattern
-        deals.name ILIKE :q OR contacts.name ILIKE :q OR contacts.email ILIKE :q OR
-        contacts.phone_number ILIKE :q OR
+      <<~SQL.squish, **search_binds
+        #{accent_insensitive_condition('deals.name')} OR #{accent_insensitive_condition('contacts.name')} OR
+        #{accent_insensitive_condition('contacts.email')} OR contacts.phone_number ILIKE :search OR
         regexp_replace(COALESCE(contacts.phone_number, ''), '\\D', '', 'g') ILIKE :digits OR
         EXISTS (
           SELECT 1 FROM deal_contacts
           INNER JOIN contacts AS additional_contacts ON additional_contacts.id = deal_contacts.contact_id
-          WHERE deal_contacts.deal_id = deals.id AND additional_contacts.name ILIKE :q
+          WHERE deal_contacts.deal_id = deals.id AND #{accent_insensitive_condition('additional_contacts.name')}
         )
       SQL
     )
@@ -231,8 +238,9 @@ class Search::AdvancedSearchService
 
   def apply_task_query(scope)
     scope.joins(:deal, :contact).where(
-      'events.title ILIKE :q OR events.content ILIKE :q OR deals.name ILIKE :q OR contacts.name ILIKE :q',
-      q: like_pattern
+      "#{accent_insensitive_condition('events.title')} OR #{accent_insensitive_condition('events.content')} OR " \
+      "#{accent_insensitive_condition('deals.name')} OR #{accent_insensitive_condition('contacts.name')}",
+      **search_binds
     )
   end
 

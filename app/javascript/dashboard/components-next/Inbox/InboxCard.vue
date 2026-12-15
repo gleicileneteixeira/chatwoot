@@ -47,6 +47,17 @@ const getMessageClasses = {
 const primaryActor = computed(() => props.inboxItem?.primaryActor);
 const meta = computed(() => primaryActor.value?.meta);
 const assigneeMeta = computed(() => meta.value?.sender);
+// Grupo se identifica pelo nome/foto do grupo; quem mandou fica na prévia.
+const isGroup = computed(() => !!primaryActor.value?.group);
+const groupTitle = computed(() => primaryActor.value?.groupTitle || '');
+const avatarName = computed(() =>
+  isGroup.value && groupTitle.value ? groupTitle.value : assigneeMeta.value?.name
+);
+const avatarSrc = computed(() =>
+  isGroup.value
+    ? primaryActor.value?.groupPicture || assigneeMeta.value?.thumbnail
+    : assigneeMeta.value?.thumbnail
+);
 const isUnread = computed(() => !props.inboxItem?.readAt);
 const inbox = computed(() => props.stateInbox);
 
@@ -182,13 +193,21 @@ onBeforeMount(contextMenuActions.close);
   >
     <div class="flex items-start gap-2">
       <Avatar
-        :name="assigneeMeta.name"
-        :src="assigneeMeta.thumbnail"
+        :name="avatarName"
+        :src="avatarSrc"
         :size="20"
         rounded-full
-        class="mt-1"
+        class="mt-1 flex-shrink-0"
       />
-      <p v-dompurify-html="formattedMessage" class="mb-0 line-clamp-2" />
+      <div class="min-w-0">
+        <p
+          v-if="isGroup && groupTitle"
+          class="mb-0 truncate text-sm font-medium text-n-slate-12"
+        >
+          {{ groupTitle }}
+        </p>
+        <p v-dompurify-html="formattedMessage" class="mb-0 line-clamp-2" />
+      </div>
     </div>
     <div class="flex items-center justify-between h-6 gap-2">
       <div class="flex items-center flex-1 min-w-0 gap-1">

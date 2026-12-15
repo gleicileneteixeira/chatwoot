@@ -12,6 +12,7 @@ const props = defineProps({
     type: String,
     default: 'all',
   },
+  hideClear: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['change']);
@@ -191,7 +192,7 @@ const labelClass = 'flex flex-col gap-1 text-xs font-medium text-n-slate-11';
     </template>
 
     <button
-      v-if="hasActiveFilters"
+      v-if="hasActiveFilters && !hideClear"
       type="button"
       class="h-9 rounded-lg px-3 text-sm font-medium text-n-slate-11 hover:bg-n-alpha-2"
       @click="clearFilters"

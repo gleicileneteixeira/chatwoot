@@ -416,8 +416,8 @@ export const showLocalNotification = async notification => {
 
   const title =
     notification.browser_push_title ||
-    conversation.meta?.sender?.name ||
     conversation.group_title ||
+    conversation.meta?.sender?.name ||
     notification.push_message_title ||
     'Nova mensagem';
   const body =

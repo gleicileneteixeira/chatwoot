@@ -6,6 +6,10 @@ import SearchContactAgentSelector from './SearchContactAgentSelector.vue';
 import SearchInboxSelector from './SearchInboxSelector.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 
+defineProps({
+  hideClear: { type: Boolean, default: false },
+});
+
 const emit = defineEmits(['updateFilters']);
 const { t } = useI18n();
 
@@ -43,11 +47,11 @@ const clearAllFilters = () => {
 
 <template>
   <div
-    class="flex flex-col lg:flex-row items-start lg:items-center gap-3 p-4 w-full min-w-0"
+    class="flex flex-col lg:flex-row items-start lg:items-center gap-3 py-1 w-full min-w-0"
   >
     <div class="flex items-center gap-3 min-w-0 max-w-full">
       <Button
-        v-if="hasActiveFilters"
+        v-if="hasActiveFilters && !hideClear"
         sm
         slate
         solid
@@ -91,7 +95,7 @@ const clearAllFilters = () => {
     </div>
 
     <Button
-      v-if="hasActiveFilters"
+      v-if="hasActiveFilters && !hideClear"
       sm
       slate
       solid

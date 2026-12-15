@@ -20,6 +20,7 @@ import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import GlobalSearchButton from 'dashboard/components-next/search/GlobalSearchButton.vue';
 import ConversationKanbanCard from '../components/ConversationKanbanCard.vue';
 import ConversationQuickView from '../components/ConversationQuickView.vue';
 import BulkLabelActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkLabelActions.vue';
@@ -1531,6 +1532,9 @@ const onBulkAssignTeam = team =>
           <span class="i-lucide-x size-4" />
         </button>
       </div>
+      <GlobalSearchButton
+        button-class="grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+      />
       <span
         v-if="lastUpdatedLabel"
         class="text-xs text-slate-400 dark:text-slate-500"

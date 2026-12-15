@@ -57,6 +57,31 @@ describe('pushHelper notification actions', () => {
     ).toEqual(['reply', 'open']);
   });
 
+  it('uses the group name as local popup title, keeping the sender in the body', async () => {
+    window.Notification = { permission: 'granted', maxActions: 2 };
+    const showNotification = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window.navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        register: vi.fn().mockResolvedValue({ active: {}, showNotification }),
+      },
+    });
+
+    await showLocalNotification({
+      ...notification,
+      browser_push_title: null,
+      browser_push_body: 'Pessoa: Oi',
+      primary_actor: {
+        id: 42,
+        group: true,
+        group_title: 'Grupo Comercial',
+        meta: { sender: { name: 'Pessoa' } },
+      },
+    });
+    expect(showNotification.mock.calls[0][0]).toBe('Grupo Comercial');
+    expect(showNotification.mock.calls[0][1].body).toBe('Pessoa: Oi');
+  });
+
   it('does not retry push registration in a loop after failure', async () => {
     vi.resetModules();
     window.chatwootConfig = { vapidPublicKey: new Uint8Array([1, 2, 3]) };

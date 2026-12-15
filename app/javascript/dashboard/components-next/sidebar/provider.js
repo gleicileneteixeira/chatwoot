@@ -23,31 +23,61 @@ export function useSidebarResize() {
   const sidebarWidth = ref(uiSettings.value.sidebar_width ?? DEFAULT_WIDTH);
   const isCollapsed = computed(() => sidebarWidth.value < COLLAPSED_THRESHOLD);
 
+  // Três níveis no computador: bolinha em repouso ('dot'), recolhida
+  // fixa só com ícones ('collapsed') e expandida com nomes
+  // ('expanded'). Sem modo salvo, vale o comportamento de sempre,
+  // derivado da largura guardada.
+  const savedMode = uiSettings.value.sidebar_mode;
+  const sidebarMode = ref(
+    ['dot', 'collapsed', 'expanded'].includes(savedMode)
+      ? savedMode
+      : isCollapsed.value
+        ? 'collapsed'
+        : 'expanded'
+  );
+
   const setSidebarWidth = width => {
     sidebarWidth.value = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width));
   };
 
   const saveWidth = () => {
-    updateUISettings({ sidebar_width: sidebarWidth.value });
+    sidebarMode.value = 'expanded';
+    updateUISettings({
+      sidebar_width: sidebarWidth.value,
+      sidebar_mode: 'expanded',
+    });
   };
 
   const snapToCollapsed = () => {
     sidebarWidth.value = MIN_WIDTH;
-    updateUISettings({ sidebar_width: MIN_WIDTH });
+    sidebarMode.value = 'collapsed';
+    updateUISettings({ sidebar_width: MIN_WIDTH, sidebar_mode: 'collapsed' });
   };
 
   const snapToExpanded = () => {
     sidebarWidth.value = EXPANDED_WIDTH;
-    updateUISettings({ sidebar_width: EXPANDED_WIDTH });
+    sidebarMode.value = 'expanded';
+    updateUISettings({
+      sidebar_width: EXPANDED_WIDTH,
+      sidebar_mode: 'expanded',
+    });
+  };
+
+  const snapToDot = () => {
+    sidebarWidth.value = MIN_WIDTH;
+    sidebarMode.value = 'dot';
+    updateUISettings({ sidebar_width: MIN_WIDTH, sidebar_mode: 'dot' });
   };
 
   return {
     sidebarWidth,
+    sidebarMode,
     isCollapsed,
     setSidebarWidth,
     saveWidth,
     snapToCollapsed,
     snapToExpanded,
+    snapToDot,
     MIN_WIDTH,
     MAX_WIDTH,
     COLLAPSED_THRESHOLD,

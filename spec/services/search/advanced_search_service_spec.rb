@@ -33,6 +33,22 @@ describe Search::AdvancedSearchService do
     expect(result[:tasks]).to include(task)
   end
 
+  it 'acha com ou sem acento e sem importar maiúscula' do
+    accented_contact = create(:contact, account: account, name: 'José Conceição', email: 'jose@example.com')
+    plain_contact = create(:contact, account: account, name: 'Jose Sem Acento', email: 'jose2@example.com')
+    accented_deal = Deal.create!(account: account, pipeline: pipeline, stage: stage, contact: accented_contact,
+                                 name: 'Financiamento José')
+    accented_task = Event.create!(account: account, deal: accented_deal, contact: accented_contact, kind: 'activity',
+                                  title: 'Ligar para José', scheduled_at: 1.day.from_now)
+
+    result = search({ q: 'jose' })
+    expect(result[:contacts]).to include(accented_contact, plain_contact)
+    expect(result[:deals]).to include(accented_deal)
+    expect(result[:tasks]).to include(accented_task)
+    expect(search({ q: 'JOSÉ', type: 'contacts' })[:contacts]).to include(accented_contact, plain_contact)
+    expect(search({ q: 'conceicao', type: 'contacts' })[:contacts]).to include(accented_contact)
+  end
+
   it 'busca só o tipo pedido' do
     expect(search({ q: 'Maria', type: 'deals' }).keys).to eq([:deals])
   end

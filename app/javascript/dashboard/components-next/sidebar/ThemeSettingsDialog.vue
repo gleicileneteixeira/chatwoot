@@ -236,6 +236,25 @@ const save = async () => {
       recent_brand_colors: recentColors,
     });
     if (result === false) throw new Error('Unable to save theme settings');
+    // A cor escolhida vale em tudo: tela inicial, rodapé do atalho e
+    // login leem a cor da instalação (manifest/meta do servidor), então
+    // ela acompanha o modo escolhido em vez de ficar no azul padrão.
+    const chosenColor = resolveBrandColor(
+      {
+        ...form,
+        custom_brand_color: lightColor,
+        custom_brand_color_dark: darkColor,
+      },
+      false
+    );
+    if (
+      canEditBranding.value &&
+      brandingLoaded.value &&
+      branding.brand_color !== chosenColor
+    ) {
+      branding.brand_color = chosenColor;
+      brandingDirty.value = true;
+    }
     const brandingChanged = await saveBranding();
     useAlert(t('THEME_SETTINGS.MESSAGES.SAVED'));
     close();

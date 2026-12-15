@@ -6,6 +6,7 @@ import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
+import GlobalSearchButton from 'dashboard/components-next/search/GlobalSearchButton.vue';
 import DealDrawer from '../components/DealDrawer.vue';
 
 const { t } = useI18n();
@@ -200,6 +201,9 @@ onMounted(async () => {
         {{ t('KANBAN.SCHEDULES') }}
       </h1>
       <div class="flex flex-wrap items-center gap-2">
+        <GlobalSearchButton
+          button-class="grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        />
         <Input
           v-model="search"
           class="w-64 max-w-full"
