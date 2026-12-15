@@ -96,7 +96,8 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   def retry_tiktok_lite_registration
     return head :not_found unless @inbox.tiktok_lite?
 
-    render json: { bridge_registration_status: TiktokLite::BridgeRegistrationService.new(@inbox).call }
+    service = TiktokLite::BridgeRegistrationService.new(@inbox)
+    render json: { bridge_registration_status: service.call, bridge_error: service.last_error }
   end
 
   def retry_whatsapp_lite_session
@@ -139,8 +140,11 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   def tiktok_lite_login_state
     return head :not_found unless @inbox.tiktok_lite?
 
-    state = TiktokLite::BridgeLoginService.new(@inbox).login_state
-    return render json: { error: 'bridge_unreachable' } if state.blank? || !state.is_a?(Hash)
+    service = TiktokLite::BridgeLoginService.new(@inbox)
+    state = service.login_state
+    if state.blank? || !state.is_a?(Hash)
+      return render json: { error: 'bridge_unreachable', bridge_error: service.last_error }
+    end
 
     # O TikSocket pode devolver prompt/profile/qr fora do formato
     # esperado (texto, lista ou nulo): sem essa guarda o .to_h/.dig
@@ -168,6 +172,13 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     return head :not_found unless @inbox.tiktok_lite?
 
     render json: { ok: TiktokLite::BridgeLoginService.new(@inbox).request_qr }
+  end
+
+  def tiktok_lite_login_email
+    return head :not_found unless @inbox.tiktok_lite?
+
+    result = TiktokLite::BridgeLoginService.new(@inbox).request_email_code
+    render json: { ok: result[:ok], error: result[:error] }
   end
 
   def tiktok_lite_login_code

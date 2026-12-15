@@ -71,6 +71,10 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/tiktok_lite_login_qr`);
   }
 
+  requestTiktokLiteLoginEmail(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/tiktok_lite_login_email`);
+  }
+
   submitTiktokLiteLoginCode(inboxId, code) {
     return axios.post(`${this.url}/${inboxId}/tiktok_lite_login_code`, {
       code,

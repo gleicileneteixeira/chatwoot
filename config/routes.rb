@@ -409,6 +409,7 @@ Rails.application.routes.draw do
             post :retry_tiktok_lite_registration, on: :member
             get :tiktok_lite_login_state, on: :member
             post :tiktok_lite_login_qr, on: :member
+            post :tiktok_lite_login_email, on: :member
             post :tiktok_lite_login_code, on: :member
             post :tiktok_lite_login_tap, on: :member
             get :tiktok_lite_login_puzzle, on: :member

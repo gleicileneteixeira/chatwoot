@@ -100,7 +100,8 @@
           "OPEN_QR_BUTTON": "Open QR code",
           "CLOSE_BUTTON": "Close",
           "CHECKING": "Checking the bridge registration…",
-          "NO_TOKEN": "This inbox was created without the bridge token, so automatic registration does not work. Delete this inbox and create another one with the status page token filled in."
+          "NO_TOKEN": "Bridge token is missing: set TIKTOK_BRIDGE_STATUS_TOKEN in the Chatwoot stack (same value as BRIDGE_STATUS_TOKEN in the tiktok-bridge stack) and restart, or recreate the inbox with the token filled in. Without it registration and login do not work.",
+          "BRIDGE_ERROR_DETAIL": "Detail: {error}. bridge_http_401 means this token differs from the bridge token. A connection error means the bridge is down: check the tiktok-bridge stack in Portainer."
         },
         "STATUS_LINK_LABEL": "Bridge status page (QR code)",
         "STATUS_LINK_HINT": "Add the status token to the bridge URL to open the QR code directly: {url}?token=YOUR_TOKEN",
@@ -141,7 +142,10 @@
           "LOG_CODE_STATE": "TikTok replied: {state}",
           "LOG_PUZZLE_ERROR": "The verification image did not load",
           "TAP_ERROR": "Could not send the verification. Try again.",
-          "STATUS_LINK_FALLBACK": "Open the bridge status page instead"
+          "STATUS_LINK_FALLBACK": "Open the bridge status page instead",
+          "BRIDGE_ERROR_DETAIL": "Detail: {error}. missing_bridge_token = TIKTOK_BRIDGE_STATUS_TOKEN is missing from the Chatwoot stack. bridge_http_401 = token differs from the bridge. Connection error = bridge is down, check the tiktok-bridge stack.",
+          "LOG_BRIDGE_ERROR": "Could not reach the bridge: {error}",
+          "LOG_EMAIL_CODE_FAILED": "Failed to request the email code: {error}"
         }
       },
       "WHATSAPP_LITE": {

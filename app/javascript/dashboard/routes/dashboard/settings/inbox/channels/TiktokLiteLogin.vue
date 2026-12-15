@@ -20,6 +20,7 @@ const store = useStore();
 
 const loginState = ref(null);
 const bridgeError = ref(false);
+const bridgeErrorDetail = ref('');
 const isRequestingQr = ref(false);
 const isSendingCode = ref(false);
 const isSendingTap = ref(false);
@@ -115,6 +116,14 @@ const fetchState = async () => {
       props.inboxId
     );
     bridgeError.value = Boolean(data.error);
+    bridgeErrorDetail.value = data.bridge_error || '';
+    if (data.error && pollFailures === 0) {
+      logAction(
+        t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_BRIDGE_ERROR', {
+          error: bridgeErrorDetail.value || data.error,
+        })
+      );
+    }
     pollFailures = data.error ? pollFailures + 1 : 0;
     loginState.value = data.error ? null : data;
     if (data.state === 'open') {
@@ -189,15 +198,22 @@ const submitCode = async () => {
 };
 
 // O TikTok só manda o código depois de tocar na opção "Email" da janela
-// "Verify it's really you": o toque cai no botão Email (0.50, 0.55).
+// "Verify it's really you": a ponte clica no botão Email detectado
+// (POST /login/email), sem toque por coordenada.
 const sendEmailCode = async () => {
   isSendingTap.value = true;
   try {
-    const ok = await store.dispatch('inboxes/submitTiktokLiteLoginTap', {
-      inboxId: props.inboxId,
-      tap: { x: 0.5, y: 0.55, x2: 0.5, y2: 0.55 },
-    });
-    if (!ok) {
+    const result = await store.dispatch(
+      'inboxes/requestTiktokLiteLoginEmail',
+      props.inboxId
+    );
+    if (!result?.ok) {
+      logAction(
+        t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_EMAIL_CODE_FAILED', {
+          error:
+            result?.error || t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.TAP_ERROR'),
+        })
+      );
       useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.TAP_ERROR'));
       return;
     }
@@ -291,9 +307,16 @@ onBeforeUnmount(() => {
       v-if="bridgeError"
       class="flex items-center px-3 py-2 text-sm border rounded-xl bg-n-amber-3 border-n-amber-4 text-n-amber-11"
     >
-      <span>{{
-        $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.BRIDGE_ERROR')
-      }}</span>
+      <span>
+        {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.BRIDGE_ERROR') }}
+        <span v-if="bridgeErrorDetail" class="block">
+          {{
+            $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.BRIDGE_ERROR_DETAIL', {
+              error: bridgeErrorDetail,
+            })
+          }}
+        </span>
+      </span>
     </div>
 
     <div

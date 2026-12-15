@@ -118,6 +118,10 @@ class InboxPolicy < ApplicationPolicy
     @account_user.administrator?
   end
 
+  def tiktok_lite_login_email?
+    @account_user.administrator?
+  end
+
   def tiktok_lite_login_code?
     @account_user.administrator?
   end

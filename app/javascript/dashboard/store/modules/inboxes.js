@@ -367,7 +367,7 @@ export const actions = {
   },
   retryTiktokLiteRegistration: async (_, inboxId) => {
     const response = await InboxesAPI.retryTiktokLiteRegistration(inboxId);
-    return response.data.bridge_registration_status;
+    return response.data;
   },
   getTiktokLiteLoginState: async (_, inboxId) => {
     const response = await InboxesAPI.getTiktokLiteLoginState(inboxId);
@@ -376,6 +376,10 @@ export const actions = {
   requestTiktokLiteLoginQr: async (_, inboxId) => {
     const response = await InboxesAPI.requestTiktokLiteLoginQr(inboxId);
     return response.data.ok;
+  },
+  requestTiktokLiteLoginEmail: async (_, inboxId) => {
+    const response = await InboxesAPI.requestTiktokLiteLoginEmail(inboxId);
+    return response.data;
   },
   submitTiktokLiteLoginCode: async (_, { inboxId, code }) => {
     const response = await InboxesAPI.submitTiktokLiteLoginCode(

@@ -97,7 +97,8 @@
           "OPEN_QR_BUTTON": "Abrir QR code",
           "CLOSE_BUTTON": "Fechar",
           "CHECKING": "Verificando o cadastro na ponte…",
-          "NO_TOKEN": "Esta caixa foi criada sem o token da ponte, então o cadastro automático não funciona. Exclua esta caixa e crie outra preenchendo o token da página de status."
+          "NO_TOKEN": "Falta o token da ponte: coloque TIKTOK_BRIDGE_STATUS_TOKEN na stack do Chatwoot (mesmo valor do BRIDGE_STATUS_TOKEN da stack tiktok-bridge) e reinicie, ou recrie a caixa preenchendo o token. Sem ele o cadastro e o login não funcionam.",
+          "BRIDGE_ERROR_DETAIL": "Detalhe: {error}. Se for bridge_http_401, o token daqui é diferente do token da ponte. Se for erro de conexão, a ponte está fora do ar: confira a stack tiktok-bridge no Portainer."
         },
         "STATUS_LINK_LABEL": "Página de status da ponte (QR code)",
         "STATUS_LINK_HINT": "Adicione o token de status na URL da ponte para abrir o QR code direto: {url}?token=SEU_TOKEN",
@@ -138,7 +139,10 @@
           "LOG_CODE_STATE": "TikTok respondeu: {state}",
           "LOG_PUZZLE_ERROR": "A imagem da verificação não carregou",
           "TAP_ERROR": "Não foi possível enviar a verificação. Tente de novo.",
-          "STATUS_LINK_FALLBACK": "Abrir a página de status da ponte"
+          "STATUS_LINK_FALLBACK": "Abrir a página de status da ponte",
+          "BRIDGE_ERROR_DETAIL": "Detalhe: {error}. missing_bridge_token = falta TIKTOK_BRIDGE_STATUS_TOKEN na stack do Chatwoot. bridge_http_401 = token diferente do da ponte. Erro de conexão = ponte fora do ar, confira a stack tiktok-bridge.",
+          "LOG_BRIDGE_ERROR": "Não consegui falar com a ponte: {error}",
+          "LOG_EMAIL_CODE_FAILED": "Falha ao pedir o código por email: {error}"
         }
       },
       "WHATSAPP_LITE": {

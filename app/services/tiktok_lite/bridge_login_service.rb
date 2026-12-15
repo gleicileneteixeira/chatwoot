@@ -3,12 +3,19 @@
 # bridge status page. Never raises: any failure returns nil/false and is
 # logged, so a bridge outage never breaks the inbox settings page.
 class TiktokLite::BridgeLoginService
+  include TiktokLite::BridgeConfig
+
   LOGIN_PATH = '/login'
   QR_PATH = '/login/qr'
   CODE_PATH = '/login/code'
+  EMAIL_PATH = '/login/email'
   TAP_PATH = '/login/tap'
   SCREENSHOT_PATH = '/login/screenshot'
   TIMEOUT_SECONDS = 5
+
+  # Detalhe da última falha (configuração faltando, HTTP da ponte ou
+  # exceção), para a tela mostrar o motivo real e o próximo passo.
+  attr_reader :last_error
 
   def initialize(inbox)
     @inbox = inbox
@@ -16,13 +23,34 @@ class TiktokLite::BridgeLoginService
   end
 
   def login_state
+    @last_error = bridge_missing_reason
+    return nil if @last_error
+
     response = get(LOGIN_PATH)
-    return nil unless response.is_a?(Net::HTTPSuccess)
+    unless response.is_a?(Net::HTTPSuccess)
+      @last_error = "bridge_http_#{response&.code}"
+      Rails.logger.warn("[TiktokLite] Bridge login state for inbox #{@inbox.id} answered #{response&.code}")
+      return nil
+    end
 
     JSON.parse(response.body)
   rescue StandardError => e
+    @last_error = "#{e.class}: #{e.message}"
     log_failure('login state', e)
     nil
+  end
+
+  # Toca na opção "Email" da verificação do TikTok pela ponte
+  # (POST /login/email), que clica pelo botão detectado — sem o toque
+  # por coordenada que errava quando a janela mudava de lugar.
+  def request_email_code
+    response = post(EMAIL_PATH, {})
+    return { ok: true } if response.is_a?(Net::HTTPSuccess)
+
+    { ok: false, error: bridge_error_message(response) }
+  rescue StandardError => e
+    log_failure('email code request', e)
+    { ok: false, error: e.message }
   end
 
   def request_qr
@@ -65,18 +93,6 @@ class TiktokLite::BridgeLoginService
   end
 
   private
-
-  def bridge_url
-    additional_attributes['bridge_url'].to_s.strip.delete_suffix('/')
-  end
-
-  def bridge_token
-    additional_attributes['bridge_status_token'].to_s.strip
-  end
-
-  def additional_attributes
-    @channel.additional_attributes.to_h
-  end
 
   def http_for(uri)
     http = Net::HTTP.new(uri.host, uri.port)

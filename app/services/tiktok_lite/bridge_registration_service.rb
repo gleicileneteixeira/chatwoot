@@ -3,8 +3,15 @@
 # Never raises: any failure returns :failed and is logged, so inbox creation
 # is never blocked by the bridge being down.
 class TiktokLite::BridgeRegistrationService
+  include TiktokLite::BridgeConfig
+
   REGISTRATION_PATH = '/register-inbox'
   TIMEOUT_SECONDS = 5
+
+  # Detalhe do último resultado, para a tela mostrar o motivo real
+  # (ex.: ponte respondeu 401 = token diferente do da stack da ponte)
+  # em vez de só "não foi possível falar com a ponte".
+  attr_reader :last_error
 
   def initialize(inbox)
     @inbox = inbox
@@ -12,29 +19,22 @@ class TiktokLite::BridgeRegistrationService
   end
 
   def call
-    return :skipped if bridge_token.blank?
-    return :skipped if bridge_url.blank?
+    @last_error = bridge_missing_reason
+    return :skipped if @last_error
 
     response = post_registration
-    response.is_a?(Net::HTTPSuccess) ? :registered : :failed
+    return :registered if response.is_a?(Net::HTTPSuccess)
+
+    @last_error = "bridge_http_#{response.code}"
+    Rails.logger.warn("[TiktokLite] Bridge registration for inbox #{@inbox.id} answered #{response.code}")
+    :failed
   rescue StandardError => e
-    Rails.logger.warn("[TiktokLite] Bridge registration failed for inbox #{@inbox.id}: #{e.class}: #{e.message}")
+    @last_error = "#{e.class}: #{e.message}"
+    Rails.logger.warn("[TiktokLite] Bridge registration failed for inbox #{@inbox.id}: #{@last_error}")
     :failed
   end
 
   private
-
-  def bridge_url
-    additional_attributes['bridge_url'].to_s.strip.delete_suffix('/')
-  end
-
-  def bridge_token
-    additional_attributes['bridge_status_token'].to_s.strip
-  end
-
-  def additional_attributes
-    @channel.additional_attributes.to_h
-  end
 
   def post_registration
     uri = URI.parse("#{bridge_url}#{REGISTRATION_PATH}")

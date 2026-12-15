@@ -98,13 +98,14 @@ const copyField = async value => {
 const retryRegistration = async () => {
   isRetrying.value = true;
   try {
-    const status = await store.dispatch(
+    const data = await store.dispatch(
       'inboxes/retryTiktokLiteRegistration',
       createdInbox.value.id
     );
     createdInbox.value = {
       ...createdInbox.value,
-      bridge_registration_status: status,
+      bridge_registration_status: data?.bridge_registration_status,
+      bridge_error: data?.bridge_error,
     };
   } catch (error) {
     useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.RETRY_ERROR'));
