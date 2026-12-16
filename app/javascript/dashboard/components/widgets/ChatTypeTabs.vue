@@ -65,7 +65,7 @@ useKeyboardEvents(keyboardEvents);
 <template>
   <nav
     ref="pillsRef"
-    class="flex w-full gap-1.5 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    class="flex w-full gap-1.5 overflow-x-auto px-3 pb-1.5 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-n-slate-6 [&::-webkit-scrollbar-track]:bg-transparent"
   >
     <button
       v-for="(item, index) in items"
@@ -76,8 +76,8 @@ useKeyboardEvents(keyboardEvents);
       class="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium"
       :class="
         item.key === activeTab
-          ? 'border-transparent bg-n-brand text-white'
-          : 'border-n-weak bg-n-alpha-1 text-n-slate-11 hover:text-n-slate-12'
+          ? 'border-transparent bg-n-brand/80 text-white'
+          : 'border-n-weak/60 bg-n-alpha-2 text-n-slate-11 hover:bg-n-alpha-1 hover:text-n-slate-12'
       "
       @click="onTabChange(index)"
     >
