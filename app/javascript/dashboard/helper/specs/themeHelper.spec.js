@@ -3,6 +3,7 @@ import {
   ensureAccessibleBrandColor,
   getContrastRatio,
   normalizeThemeSettings,
+  resolveBrandLogo,
   setColorTheme,
 } from 'dashboard/helper/themeHelper.js';
 import { LocalStorage } from 'shared/helpers/localStorage';
@@ -58,12 +59,43 @@ describe('themeHelper', () => {
   });
 
   describe('normalizeThemeSettings', () => {
-    it('uses Viper as the default brand', () => {
+    it('uses Chatwoot as the default brand on a fresh installation', () => {
+      window.globalConfig = {};
       expect(normalizeThemeSettings({})).toMatchObject({
         appearance_mode: 'auto',
-        brand_theme: 'viper',
+        brand_theme: 'chatwoot',
         brand_intensity: 'balanced',
       });
+    });
+
+    it('keeps the ATTO mode as default on ATTO and legacy ViperChat installations', () => {
+      window.globalConfig = { INSTALLATION_NAME: 'ATTO CRM' };
+      expect(normalizeThemeSettings({}).brand_theme).toBe('viper');
+      window.globalConfig = { INSTALLATION_NAME: 'ViperChat' };
+      expect(normalizeThemeSettings({}).brand_theme).toBe('viper');
+    });
+
+    it('does not resurrect the retired Viper brown as a custom color', () => {
+      window.globalConfig = {
+        INSTALLATION_NAME: 'ATTO CRM',
+        BRAND_COLOR: '#6F3935',
+      };
+      const settings = normalizeThemeSettings({});
+      expect(settings.brand_theme).toBe('viper');
+      expect(settings.custom_brand_color).toBe('#3B82F6');
+    });
+
+    it('retires a saved Chatwoot mode on the ATTO installation', () => {
+      window.globalConfig = { INSTALLATION_NAME: 'ATTO CRM' };
+      expect(
+        normalizeThemeSettings({ brand_theme: 'chatwoot' }).brand_theme
+      ).toBe('viper');
+    });
+
+    it('maps the legacy original theme to Chatwoot', () => {
+      expect(
+        normalizeThemeSettings({ brand_theme: 'original' }).brand_theme
+      ).toBe('chatwoot');
     });
 
     it('normalizes colors and limits recent colors', () => {
@@ -114,6 +146,91 @@ describe('themeHelper', () => {
       expect(document.body.style.getPropertyValue('--brand-color')).toBe(
         '170 187 204'
       );
+    });
+
+    it('drops the forced Viper palette class and paints mobile edges with the chosen mode', () => {
+      document.documentElement.classList.add('brand-viper');
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.remove();
+
+      applyBrandTheme({ brand_theme: 'chatwoot' }, false);
+
+      expect(document.documentElement.classList.contains('brand-viper')).toBe(
+        false
+      );
+      expect(
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.getAttribute('content')
+      ).toBe('#1F6FEB');
+      expect(document.documentElement.style.backgroundColor).toBe(
+        'rgb(247, 247, 247)'
+      );
+
+      applyBrandTheme({ brand_theme: 'viper' }, false);
+      expect(document.documentElement.classList.contains('brand-viper')).toBe(
+        true
+      );
+      expect(
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.getAttribute('content')
+      ).toBe('#3B82F6');
+    });
+
+    it('paints ATTO dark edges navy', () => {
+      applyBrandTheme({ brand_theme: 'viper' }, true);
+      expect(document.documentElement.style.backgroundColor).toBe(
+        'rgb(11, 18, 32)'
+      );
+    });
+
+    it('lets an uploaded white-label logo win over the mode preset', () => {
+      const globalConfig = {
+        logoThumbnail: '/rails/active_storage/blobs/minha-logo.png',
+        favicon: '/rails/active_storage/blobs/meu-favicon.png',
+      };
+
+      expect(
+        resolveBrandLogo({ brand_theme: 'chatwoot' }, globalConfig)
+      ).toBe('/rails/active_storage/blobs/minha-logo.png');
+      expect(resolveBrandLogo({ brand_theme: 'viper' }, globalConfig)).toBe(
+        '/rails/active_storage/blobs/minha-logo.png'
+      );
+    });
+
+    it('keeps the mode logo when the installation still uses stock paths', () => {
+      const globalConfig = {
+        logoThumbnail: '/brand-assets/logo_thumbnail_chatwoot.svg',
+        favicon: '',
+      };
+
+      expect(
+        resolveBrandLogo({ brand_theme: 'chatwoot' }, globalConfig)
+      ).toBe('/brand-assets/logo_thumbnail_chatwoot.svg');
+      // ATTO carries its embedded logo: without an upload it shows
+      // ATTO, never Chatwoot or the retired Viper path.
+      expect(resolveBrandLogo({ brand_theme: 'viper' }, globalConfig)).toBe(
+        '/brand-assets/logo_thumbnail_atto.svg'
+      );
+      expect(
+        resolveBrandLogo(
+          { brand_theme: 'viper' },
+          { logoThumbnail: '/brand-assets/logo_thumbnail.svg', favicon: '' }
+        )
+      ).toBe('/brand-assets/logo_thumbnail_atto.svg');
+    });
+
+    it('uses a custom favicon as the small logo without a custom thumbnail', () => {
+      const globalConfig = {
+        logoThumbnail: '/brand-assets/logo_thumbnail_chatwoot.svg',
+        favicon: '/rails/active_storage/blobs/meu-favicon.png',
+      };
+
+      expect(
+        resolveBrandLogo({ brand_theme: 'chatwoot' }, globalConfig)
+      ).toBe('/rails/active_storage/blobs/meu-favicon.png');
     });
 
     it('keeps custom dark surfaces visibly tinted instead of mixing them with pure black', () => {

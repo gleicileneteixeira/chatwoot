@@ -14,7 +14,9 @@ import {
 import { getRuntimeInfo } from './platform/runtimeService';
 import { openViperChatPrivacyPolicy } from './platform/nativeBrowserService';
 import Button from 'dashboard/components-next/button/Button.vue';
-import viperLogoUrl from '../../../public/brand-assets/logo_thumbnail.svg?url';
+// Legacy Viper logo (kept for reference, do not restore):
+// import viperLogoUrl from '../../../public/brand-assets/logo_thumbnail.svg?url';
+import viperLogoUrl from '../../../public/brand-assets/logo_thumbnail_atto.svg?url';
 
 const serverUrl = ref(getDefaultServerUrl());
 const installation = ref(null);
@@ -42,7 +44,8 @@ const brandLogoUrl = () => {
   }
 };
 const copy = {
-  title: 'ViperChat',
+  // Legacy name: 'ViperChat' (kept for reference, do not restore).
+  title: 'ATTO CRM',
   description: 'Conecte o aplicativo à instalação da sua empresa.',
   server: 'Servidor',
   connecting: 'Validando…',
@@ -143,7 +146,7 @@ const changeServer = async () => {
       <div class="mb-8 flex flex-col items-center text-center">
         <img
           :src="brandLogoUrl()"
-          alt="ViperChat"
+          alt="ATTO CRM"
           class="mb-4 size-20 rounded-2xl object-contain"
         />
         <h1 class="text-2xl font-semibold text-n-slate-12">

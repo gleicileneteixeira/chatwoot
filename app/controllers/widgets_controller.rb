@@ -21,7 +21,7 @@ class WidgetsController < ActionController::Base
       'DIRECT_UPLOADS_ENABLED',
       'INSTALLATION_NAME',
       'MAXIMUM_FILE_UPLOAD_SIZE'
-    )
+    ).merge(InstallationBranding.global_config_overrides)
   end
 
   def set_web_widget

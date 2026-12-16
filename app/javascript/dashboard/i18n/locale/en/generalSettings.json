@@ -100,7 +100,7 @@
         "ERROR": ""
       },
       "AUTO_RESOLVE_IGNORE_WAITING": {
-        "LABEL": "Exclude unattended conversations",
+        "LABEL": "Exclude unanswered conversations",
         "HELP": "When enabled, the system will skip resolving conversations that are still waiting for an agent's reply."
       },
       "AUDIO_TRANSCRIPTION": {
@@ -130,15 +130,11 @@
       },
       "MESSAGE_COMPOSER": {
         "TITLE": "Use classic message editor",
-        "NOTE": "Enable this to return to the previous editor. When disabled, ViperChat uses the new compact editor for chat channels; email inboxes keep the classic editor.",
+        "NOTE": "Enable this to return to the previous editor. When disabled, ATTO CRM uses the new compact editor for chat channels; email inboxes keep the classic editor.",
         "API": {
           "SUCCESS": "Editor preference updated successfully",
           "ERROR": "Failed to update the editor preference"
         }
-      },
-      "WAITING_CONVERSATIONS_SECTION": {
-        "TITLE": "Waiting conversations",
-        "NOTE": "Open conversations that are waiting for a reply in the Waiting tab by default."
       },
       "AUTO_RESOLVE_DURATION": {
         "LABEL": "Inactivity duration for resolution",
@@ -159,11 +155,11 @@
         "CUSTOM_EMAIL_DOMAIN_ENABLED": "You can receive emails in your custom domain now."
       }
     },
-    "UPDATE_CHATWOOT": "An update {latestViperChatVersion} for ViperChat is available. Please update your instance.",
+    "UPDATE_CHATWOOT": "An update {latestATTO CRMVersion} for ATTO CRM is available. Please update your instance.",
     "LEARN_MORE": "Learn more",
-    "PAYMENT_PENDING": "Your payment is pending. Please update your payment information to continue using ViperChat",
-    "UPGRADE": "Upgrade to continue using ViperChat",
-    "LIMITS_UPGRADE": "Your account has exceeded the usage limits, please upgrade your plan to continue using ViperChat",
+    "PAYMENT_PENDING": "Your payment is pending. Please update your payment information to continue using ATTO CRM",
+    "UPGRADE": "Upgrade to continue using ATTO CRM",
+    "LIMITS_UPGRADE": "Your account has exceeded the usage limits, please upgrade your plan to continue using ATTO CRM",
     "OPEN_BILLING": "Open billing"
   },
   "FORMS": {

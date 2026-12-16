@@ -1,11 +1,11 @@
 class Notification::PushTestService
-  pattr_initialize [:user!, :subscription_ids!, :title, :body]
+  pattr_initialize [:user!, :subscription_ids!, :title, :body, :tag]
 
   DEFAULT_TITLE = '%<installation_name>s notification test'.freeze
   DEFAULT_BODY = 'This is a test from our team to check notification delivery on your device. No action needed.'.freeze
 
   def self.default_title
-    format(DEFAULT_TITLE, installation_name: GlobalConfigService.load('INSTALLATION_NAME', 'Chatwoot'))
+    format(DEFAULT_TITLE, installation_name: InstallationBranding.installation_name)
   end
 
   def self.default_body
@@ -45,6 +45,11 @@ class Notification::PushTestService
 
     WebPush.payload_send(**browser_push_payload(subscription))
     result(subscription, 'browser_push', :success, 'Web push accepted by endpoint')
+  rescue WebPush::ExpiredSubscription, WebPush::InvalidSubscription, WebPush::Unauthorized => e
+    # Inscrição morta (navegador cancelou ou chave VAPID antiga): apaga a
+    # linha para o próximo ativar criar uma nova, em vez de falhar para sempre.
+    subscription.destroy!
+    result(subscription, 'browser_push', :failure, "#{e.class.name}: #{e.message}")
   rescue StandardError => e
     result(subscription, 'browser_push', :failure, "#{e.class.name}: #{e.message}")
   end
@@ -93,7 +98,11 @@ class Notification::PushTestService
     {
       message: JSON.generate(
         title: resolved_title,
-        tag: "super_admin_test_#{Time.zone.now.to_i}",
+        body: resolved_body,
+        icon: '/favicon-512x512.png',
+        badge: '/favicon-96x96.png',
+        tag: tag.presence || "super_admin_test_#{Time.zone.now.to_i}",
+        renotify: true,
         url: ENV.fetch('FRONTEND_URL', 'https://app.chatwoot.com')
       ),
       endpoint: subscription.subscription_attributes['endpoint'],

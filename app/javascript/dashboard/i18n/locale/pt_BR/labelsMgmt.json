@@ -38,6 +38,8 @@
       "SHOW_ON_SIDEBAR": {
         "LABEL": "Exibir etiqueta na barra lateral"
       },
+      "PIN_TO_SIDEBAR": "Trazer para a barra lateral",
+      "UNPIN_FROM_SIDEBAR": "Tirar da barra lateral",
       "EDIT": "Alterar",
       "CREATE": "Criar",
       "DELETE": "Excluir",
@@ -50,7 +52,7 @@
         "DESELECT": "Desmarcar etiqueta",
         "DISMISS": "Descartar sugestão"
       },
-      "POWERED_BY": "ViperChat AI",
+      "POWERED_BY": "ATTO CRM AI",
       "DISMISS": "Recusar",
       "ADD_SELECTED_LABELS": "Adicionar etiquetas selecionadas",
       "ADD_SELECTED_LABEL": "Adicionar etiqueta selecionada",

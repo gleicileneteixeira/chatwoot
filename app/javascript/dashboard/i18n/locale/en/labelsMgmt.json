@@ -38,6 +38,8 @@
       "SHOW_ON_SIDEBAR": {
         "LABEL": "Show label on sidebar"
       },
+      "PIN_TO_SIDEBAR": "Pin to sidebar",
+      "UNPIN_FROM_SIDEBAR": "Unpin from sidebar",
       "EDIT": "Edit",
       "CREATE": "Create",
       "DELETE": "Delete",
@@ -50,7 +52,7 @@
         "DESELECT": "Deselect label",
         "DISMISS": "Dismiss suggestion"
       },
-      "POWERED_BY": "ViperChat AI",
+      "POWERED_BY": "ATTO CRM AI",
       "DISMISS": "Dismiss",
       "ADD_SELECTED_LABELS": "Add selected labels",
       "ADD_SELECTED_LABEL": "Add selected label",

@@ -16,7 +16,7 @@
     "CREATE_FLOW": {
       "CHANNEL": {
         "TITLE": "Choose Channel",
-        "BODY": "Choose the provider you want to integrate with ViperChat."
+        "BODY": "Choose the provider you want to integrate with ATTO CRM."
       },
       "INBOX": {
         "TITLE": "Create Inbox",
@@ -42,7 +42,7 @@
         "PLACEHOLDER": "Enter your website name (eg: Acme Inc)"
       },
       "FB": {
-        "HELP": "PS: By signing in, we only get access to your Page's messages. Your private messages can never be accessed by ViperChat.",
+        "HELP": "PS: By signing in, we only get access to your Page's messages. Your private messages can never be accessed by ATTO CRM.",
         "CHOOSE_PAGE": "Choose Page",
         "CHOOSE_PLACEHOLDER": "Select a page from the list",
         "INBOX_NAME": "Inbox Name",
@@ -69,6 +69,141 @@
         "ERROR_MESSAGE": "There was an error connecting to TikTok, please try again",
         "ERROR_AUTH": "There was an error connecting to TikTok, please try again",
         "NORTH_AMERICA_WARNING": "TikTok connections for North American accounts are temporarily unavailable while we wait for an update from the TikTok team."
+      },
+      "TIKTOK_LITE": {
+        "TITLE": "TikTok Lite channel",
+        "DESC": "Connect TikTok with the robot bridge: no business account or developer app needed. Messages arrive here like WhatsApp — DMs and comments, with replies sent back to TikTok.",
+        "CHANNEL_NAME": {
+          "LABEL": "Channel Name",
+          "PLACEHOLDER": "Please enter a channel name",
+          "ERROR": "This field is required"
+        },
+        "BRIDGE_URL": {
+          "LABEL": "Bridge URL",
+          "PLACEHOLDER": "https://tiktok-ponte.bigcreditos.com.br",
+          "SUBTITLE": "Address of your TikTok bridge (the page that shows the QR code).",
+          "ERROR": "Enter a valid URL starting with http"
+        },
+        "STATUS_TOKEN": {
+          "LABEL": "Status page token (optional)",
+          "PLACEHOLDER": "Bridge status token",
+          "SUBTITLE": "Token that opens the bridge status page. With it, the link below opens the QR code directly."
+        },
+        "SUBMIT_BUTTON": "Create TikTok Lite Channel",
+        "CREATED_TITLE": "TikTok Lite channel created",
+        "CREATED_DESC": "Copy these values — the bridge needs the webhook URL, and the identifier and secret identify this inbox. Then open the status page and scan the QR code with TikTok on your phone.",
+        "WEBHOOK_URL_LABEL": "Webhook URL",
+        "IDENTIFIER_LABEL": "Inbox identifier",
+        "SECRET_LABEL": "Secret",
+        "SETTINGS": {
+          "DESC": "Open the QR code to connect (or reconnect) TikTok to this inbox. When TikTok asks for verification, the code field appears right here.",
+          "OPEN_QR_BUTTON": "Open QR code",
+          "CLOSE_BUTTON": "Close",
+          "CHECKING": "Checking the bridge registration…",
+          "NO_TOKEN": "Bridge token is missing: set TIKTOK_BRIDGE_STATUS_TOKEN in the Chatwoot stack (same value as BRIDGE_STATUS_TOKEN in the tiktok-bridge stack) and restart, or recreate the inbox with the token filled in. Without it registration and login do not work.",
+          "BRIDGE_ERROR_DETAIL": "Detail: {error}. bridge_http_401 means this token differs from the bridge token. A connection error means the bridge is down: check the tiktok-bridge stack in Portainer."
+        },
+        "STATUS_LINK_LABEL": "Bridge status page (QR code)",
+        "STATUS_LINK_HINT": "Add the status token to the bridge URL to open the QR code directly: {url}?token=YOUR_TOKEN",
+        "CONTINUE_BUTTON": "Add agents and finish",
+        "COPIED": "Copied to clipboard",
+        "ERROR_MESSAGE": "We were not able to save the TikTok Lite channel",
+        "BRIDGE_REGISTERED": "Connected to the bridge — this inbox is already registered. Open the status page and scan the QR code to finish.",
+        "BRIDGE_REGISTRATION_FAILED": "The bridge could not be reached, so this inbox was not registered automatically. Try again, or copy the values below and register it manually.",
+        "RETRY_BUTTON": "Try connecting again",
+        "RETRY_ERROR": "Still could not reach the bridge. Please try again later.",
+        "LOGIN": {
+          "TITLE": "TikTok login",
+          "CONNECTED": "Connected to TikTok as {username}",
+          "CONNECTED_NO_ACCOUNT": "Connected to TikTok",
+          "SCAN_QR": "Open TikTok on your phone and scan the QR code to log in.",
+          "QR_ALT": "TikTok login QR code",
+          "REQUEST_QR_BUTTON": "Get QR code",
+          "REFRESH_QR_BUTTON": "Get another QR code",
+          "WAITING": "Waiting for the TikTok login…",
+          "CODE_LABEL": "Verification code",
+          "CODE_PLACEHOLDER": "Enter the code from TikTok",
+          "CODE_BUTTON": "Send code",
+          "SEND_EMAIL_CODE_BUTTON": "Send code by email",
+          "PUZZLE_TITLE": "Complete the verification",
+          "PUZZLE_HINT": "Drag the puzzle piece to the right place.",
+          "PUZZLE_ALT": "TikTok verification puzzle",
+          "PUZZLE_LOAD_ERROR": "Could not load the verification image. Try again.",
+          "PUZZLE_RETRY_BUTTON": "Try again",
+          "PUZZLE_SENDING": "Sending…",
+          "BRIDGE_ERROR": "Could not reach the TikTok bridge. Check that the bridge is running and try again.",
+          "QR_ERROR": "Could not get the QR code. Try again.",
+          "CODE_ERROR": "Could not send the code. Try again.",
+          "LOG_TITLE": "Log",
+          "LOG_QR_REQUESTED": "QR code requested",
+          "LOG_EMAIL_CODE_REQUESTED": "Email code requested",
+          "LOG_CODE_SENT": "Code sent — waiting for TikTok…",
+          "LOG_CODE_FAILED": "Could not send the code: {error}",
+          "LOG_CODE_STATE": "TikTok replied: {state}",
+          "LOG_PUZZLE_ERROR": "The verification image did not load",
+          "TAP_ERROR": "Could not send the verification. Try again.",
+          "STATUS_LINK_FALLBACK": "Open the bridge status page instead",
+          "BRIDGE_ERROR_DETAIL": "Detail: {error}. missing_bridge_token = TIKTOK_BRIDGE_STATUS_TOKEN is missing from the Chatwoot stack. bridge_http_401 = token differs from the bridge. Connection error = bridge is down, check the tiktok-bridge stack.",
+          "LOG_BRIDGE_ERROR": "Could not reach the bridge: {error}",
+          "LOG_EMAIL_CODE_FAILED": "Failed to request the email code: {error}"
+        }
+      },
+      "WHATSAPP_LITE": {
+        "TITLE": "WhatsApp Lite channel",
+        "DESC": "Connect WhatsApp with the WAHA robot: no official WhatsApp API needed. Messages arrive here and replies go back to WhatsApp.",
+        "CHANNEL_NAME": {
+          "LABEL": "Channel Name",
+          "PLACEHOLDER": "Please enter a channel name",
+          "ERROR": "This field is required"
+        },
+        "WAHA_URL": {
+          "LABEL": "WAHA URL",
+          "PLACEHOLDER": "https://waha-lite.bigcreditos.com.br",
+          "SUBTITLE": "Address of your WAHA server (the robot that logs into WhatsApp).",
+          "ERROR": "Enter a valid URL starting with http"
+        },
+        "API_KEY": {
+          "LABEL": "WAHA API key (optional)",
+          "PLACEHOLDER": "WAHA API key",
+          "SUBTITLE": "If empty, the key from the Chatwoot stack (WHATSAPP_LITE_WAHA_API_KEY) is used."
+        },
+        "SESSION_NOTE": "The WAHA session is named after the inbox identifier, shown below after creation.",
+        "SUBMIT_BUTTON": "Create WhatsApp Lite Channel",
+        "CREATED_TITLE": "WhatsApp Lite channel created",
+        "CREATED_DESC": "Copy these values — the identifier and secret identify this inbox. Then connect WhatsApp with the QR code in the inbox settings.",
+        "IDENTIFIER_LABEL": "Inbox identifier",
+        "SECRET_LABEL": "Secret",
+        "SETTINGS": {
+          "DESC": "Open the QR code to connect (or reconnect) WhatsApp to this inbox. Scan it with WhatsApp on your phone.",
+          "OPEN_QR_BUTTON": "Open QR code",
+          "CLOSE_BUTTON": "Close",
+          "CHECKING": "Checking the WAHA session…",
+          "NO_KEY": "This inbox was created without a WAHA API key and the Chatwoot stack has none set (WHATSAPP_LITE_WAHA_API_KEY). Set the stack variable, or delete this inbox and create another one with the API key filled in."
+        },
+        "CONTINUE_BUTTON": "Add agents and finish",
+        "COPIED": "Copied to clipboard",
+        "ERROR_MESSAGE": "We were not able to save the WhatsApp Lite channel",
+        "SESSION_CREATED": "Connected to WAHA — the session is ready. Open the QR code in the inbox settings to connect WhatsApp.",
+        "SESSION_EXISTS": "The WAHA session already exists. Open the QR code in the inbox settings to connect WhatsApp.",
+        "SESSION_FAILED": "WAHA could not be reached, so the session was not created. Try again.",
+        "SESSION_SKIPPED": "No WAHA URL or API key is configured, so the session was not created. Fill in the key or set the stack variable (WHATSAPP_LITE_WAHA_API_KEY).",
+        "RETRY_BUTTON": "Try connecting again",
+        "RETRY_ERROR": "Still could not reach WAHA. Please try again later.",
+        "LOGIN": {
+          "TITLE": "WhatsApp login",
+          "CONNECTED": "Connected to WhatsApp as {account}",
+          "CONNECTED_NO_ACCOUNT": "Connected to WhatsApp",
+          "SCAN_QR": "Open WhatsApp on your phone and scan the QR code to log in.",
+          "QR_ALT": "WhatsApp login QR code",
+          "REQUEST_QR_BUTTON": "Get QR code",
+          "REFRESH_QR_BUTTON": "Get another QR code",
+          "WAITING": "Waiting for the WhatsApp login…",
+          "WAHA_ERROR": "Could not reach WAHA. Check that WAHA is running and try again.",
+          "QR_ERROR": "Could not get the QR code. Try again.",
+          "LOGOUT_BUTTON": "Disconnect",
+          "LOGOUT_CONFIRM": "Disconnect this WhatsApp number? You will need to scan the QR code again to reconnect.",
+          "LOGOUT_ERROR": "Could not disconnect. Try again."
+        }
       },
       "TWITTER": {
         "HELP": "To add your Twitter profile as a channel, you need to authenticate your Twitter Profile by clicking on 'Sign in with Twitter' ",
@@ -773,7 +908,7 @@
       },
       "AUTH": {
         "TITLE": "Choose a channel",
-        "DESC": "ViperChat supports live-chat widgets, Facebook Messenger, WhatsApp, Emails, etc., as channels. If you want to build a custom channel, you can create it using the API channel. To get started, choose one of the channels below.",
+        "DESC": "ATTO CRM supports live-chat widgets, Facebook Messenger, WhatsApp, Emails, etc., as channels. If you want to build a custom channel, you can create it using the API channel. To get started, choose one of the channels below.",
         "TITLE_NEXT": "Complete the setup",
         "TITLE_FINISH": "Voilà!",
         "CHANNEL": {
@@ -817,9 +952,17 @@
             "TITLE": "TikTok",
             "DESCRIPTION": "Connect your TikTok account"
           },
+          "TIKTOK_LITE": {
+            "TITLE": "TikTok Lite",
+            "DESCRIPTION": "Read and reply to TikTok DMs and comments with the robot (QR login, no official API)"
+          },
+          "WHATSAPP_LITE": {
+            "TITLE": "WhatsApp Lite",
+            "DESCRIPTION": "Read and reply to WhatsApp messages with the WAHA robot (QR login, no official API)"
+          },
           "INTERNAL": {
             "TITLE": "Internal chat",
-            "DESCRIPTION": "Chat between your agents inside ViperChat"
+            "DESCRIPTION": "Chat between your agents inside ATTO CRM"
           },
           "VOICE": {
             "TITLE": "Voice",
@@ -835,11 +978,11 @@
       },
       "DETAILS": {
         "TITLE": "Inbox Details",
-        "DESC": "From the dropdown below, select the Facebook Page you want to connect to ViperChat. You can also give a custom name to your inbox for better identification."
+        "DESC": "From the dropdown below, select the Facebook Page you want to connect to ATTO CRM. You can also give a custom name to your inbox for better identification."
       },
       "FINISH": {
         "TITLE": "Nailed It!",
-        "DESC": "You have successfully finished integrating your Facebook Page with ViperChat. Next time a customer messages your Page, the conversation will automatically appear on your inbox.<br>We are also providing you with a widget script that you can easily add to your website. Once this is live on your website, customers can message you right from your website without the help of any external tool and the conversation will appear right here, on ViperChat.<br>Cool, huh? Well, we sure try to be :)"
+        "DESC": "You have successfully finished integrating your Facebook Page with ATTO CRM. Next time a customer messages your Page, the conversation will automatically appear on your inbox.<br>We are also providing you with a widget script that you can easily add to your website. Once this is live on your website, customers can message you right from your website without the help of any external tool and the conversation will appear right here, on ATTO CRM.<br>Cool, huh? Well, we sure try to be :)"
       },
       "EMAIL_PROVIDER": {
         "TITLE": "Select your email provider",
@@ -966,7 +1109,9 @@
       "ACCOUNT_HEALTH": "Account Health",
       "CSAT": "CSAT",
       "UNOAPI_CONFIGURATION": "Unoapi Configuration",
-      "VOICE": "Voice"
+      "VOICE": "Voice",
+      "TIKTOK_LITE_LOGIN": "TikTok login",
+      "WHATSAPP_LITE_LOGIN": "WhatsApp login"
     },
     "VOICE_CONFIGURATION": {
       "ENABLE_VOICE": {
@@ -1074,7 +1219,13 @@
         "SECRET_KEY": "Secret Key",
         "VIEW_DOCS": "View documentation",
         "REQUIRE_LABEL": "Require identity validation for all conversations",
-        "REQUIRE_DESCRIPTION": "When enabled, users must provide a valid identity token to start conversations. Requests without valid tokens will be rejected."
+        "REQUIRE_DESCRIPTION": "When enabled, users must provide a valid identity token to start conversations. Requests without valid tokens will be rejected.",
+        "RESET_BUTTON": "Generate new secret key",
+        "RESET_TITLE": "Generate a new secret key?",
+        "RESET_DESCRIPTION": "The current secret stops working immediately. Conversations already verified keep working, but your website or app must be updated with the new secret, otherwise new users will fail identity validation.",
+        "RESET_CONFIRM": "Generate new secret",
+        "RESET_SUCCESS": "New secret key generated. Update it on your website or app.",
+        "RESET_ERROR": "Could not generate a new secret key"
       },
       "INBOX_AGENTS": "Agents",
       "INBOX_AGENTS_SUB_TEXT": "Add or remove agents from this inbox",
@@ -1446,10 +1597,10 @@
     },
     "SMTP": {
       "TITLE": "SMTP",
-      "SUBTITLE": "Set your SMTP details",
+      "SUBTITLE": "Set your SMTP details for sending email. It works with or without IMAP.",
       "UPDATE": "Update SMTP settings",
       "TOGGLE_AVAILABILITY": "Enable SMTP configuration for this inbox",
-      "TOGGLE_HELP": "Enabling SMTP will help the user to send email",
+      "TOGGLE_HELP": "Sending (SMTP) is independent from receiving (IMAP): you can enable one without the other.",
       "EDIT": {
         "SUCCESS_MESSAGE": "SMTP settings updated successfully",
         "ERROR_MESSAGE": "Unable to update SMTP settings"
@@ -1561,7 +1712,7 @@
         "USER_MESSAGE": "Hi",
         "AGENT_MESSAGE": "Hello"
       },
-      "BRANDING_TEXT": "Powered by ViperChat",
+      "BRANDING_TEXT": "Powered by ATTO CRM",
       "SCRIPT_SETTINGS": "\n      window.chatwootSettings = {options};"
     },
     "EMAIL_PROVIDERS": {
@@ -1590,6 +1741,9 @@
       "LINE": "Line",
       "API": "API Channel",
       "INSTAGRAM": "Instagram",
+      "TIKTOK": "TikTok",
+      "TIKTOK_LITE": "TikTok Lite",
+      "WHATSAPP_LITE": "WhatsApp Lite",
       "NOTIFICA_ME": "NotificaMe",
       "VOICE": "Voice",
       "INTERNAL": "Internal chat"

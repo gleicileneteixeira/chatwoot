@@ -6,6 +6,8 @@ class DashboardController < ActionController::Base
     LOGO
     LOGO_DARK
     LOGO_THUMBNAIL
+    BRAND_COLOR
+    FAVICON
     INSTALLATION_NAME
     WIDGET_BRAND_URL
     TERMS_URL
@@ -46,7 +48,7 @@ class DashboardController < ActionController::Base
 
   def set_global_config
     @global_config = GlobalConfig.get(
-      'LOGO', 'LOGO_DARK', 'LOGO_THUMBNAIL',
+      'LOGO', 'LOGO_DARK', 'LOGO_THUMBNAIL', 'BRAND_COLOR', 'FAVICON',
       'INSTALLATION_NAME',
       'WIDGET_BRAND_URL', 'TERMS_URL',
       'BRAND_URL', 'BRAND_NAME',
@@ -112,7 +114,16 @@ class DashboardController < ActionController::Base
       MAXIMUM_FILE_UPLOAD_SIZE: GlobalConfigService.load('MAXIMUM_FILE_UPLOAD_SIZE', '150'),
       GIT_SHA: GIT_HASH,
       ALLOWED_LOGIN_METHODS: allowed_login_methods,
-      ACTIVE_PLATFORM_BANNERS: active_platform_banners
+      ACTIVE_PLATFORM_BANNERS: active_platform_banners,
+      # Legacy ViperChat name/brown are mapped to ATTO CRM server-side,
+      # so title, login and the theme default already use the new brand.
+      INSTALLATION_NAME: InstallationBranding.installation_name,
+      BRAND_NAME: InstallationBranding.brand_name,
+      LOGO: InstallationBranding.logo,
+      LOGO_DARK: InstallationBranding.logo_dark,
+      LOGO_THUMBNAIL: InstallationBranding.logo_thumbnail,
+      FAVICON: InstallationBranding.favicon,
+      BRAND_COLOR: InstallationBranding.color
     }
   end
 

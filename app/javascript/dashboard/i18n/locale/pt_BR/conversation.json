@@ -92,13 +92,13 @@
       "PERMISSIONS_ERROR": "Não foi possível atualizar as permissões do grupo",
       "LEAVE": "Sair do grupo",
       "LEAVE_CONFIRM_TITLE": "Sair do grupo?",
-      "LEAVE_CONFIRM_DESCRIPTION": "A sessão conectada será removida deste grupo e deixará de receber novas mensagens. Essa ação não pode ser desfeita pelo ViperChat.",
+      "LEAVE_CONFIRM_DESCRIPTION": "A sessão conectada será removida deste grupo e deixará de receber novas mensagens. Essa ação não pode ser desfeita pelo ATTO CRM.",
       "LEAVE_CONFIRM": "Sair do grupo",
       "LEAVE_DELETE_CONVERSATION": "Apagar a conversa e as mídias armazenadas",
       "LEAVE_DELETE_CONVERSATION_HELP": "Remove permanentemente o histórico local e os arquivos do S3 após a saída ser confirmada. Se não marcar agora, esta opção não ficará disponível depois que o grupo sair da lista.",
       "LEAVE_SUCCESS": "A sessão saiu do grupo",
       "LEAVE_ERROR": "Não foi possível sair do grupo",
-      "LEAVE_TIMEOUT_VERIFYING": "A resposta demorou. O ViperChat está verificando o estado do grupo sem repetir a saída.",
+      "LEAVE_TIMEOUT_VERIFYING": "A resposta demorou. O ATTO CRM está verificando o estado do grupo sem repetir a saída.",
       "LEAVE_TIMEOUT_STILL_MEMBER": "A sessão ainda está no grupo. Você pode tentar sair novamente.",
       "LEAVE_STATUS_UNKNOWN": "Não foi possível confirmar se a sessão saiu. Verifique o estado antes de tentar novamente.",
       "VERIFY_LEAVE_STATUS": "Verificar estado",
@@ -128,6 +128,7 @@
     },
     "UNREAD_MESSAGES": "Mensagens não lidas",
     "UNREAD_MESSAGE": "Mensagem não lida",
+    "SCROLL_TO_BOTTOM": "Descer para a última mensagem",
     "CLICK_HERE": "Clique aqui",
     "LOADING_INBOXES": "Carregando caixas de entrada",
     "LOADING_CONVERSATIONS": "Carregando conversas",
@@ -345,6 +346,10 @@
       "TIP_AUDIORECORDER_ICON": "Gravar áudio",
       "TIP_AUDIORECORDER_PERMISSION": "Permitir acesso ao áudio",
       "TIP_AUDIORECORDER_ERROR": "Não foi possível acessar o microfone",
+      "TIP_PAUSE_AUDIO_RECORDING": "Pausar gravação",
+      "TIP_RESUME_AUDIO_RECORDING": "Continuar gravação",
+      "TIP_PLAY_RECORDED_AUDIO": "Ouvir áudio gravado",
+      "TIP_PAUSE_RECORDED_AUDIO": "Pausar áudio gravado",
       "PIX_PAYMENT": {
         "TOOLTIP": "Enviar solicitação de pagamento PIX",
         "CONFIRM_TITLE": "Enviar chave PIX?",
@@ -563,6 +568,15 @@
       "LOAD_ERROR": "Não foi possível carregar os anexos. Tente novamente.",
       "LOAD_MORE": "Carregar mais",
       "THIS_MONTH": "Este mês"
+    },
+    "NOTIFICATION_QUICK_REPLY": {
+      "TITLE": "Responder",
+      "CLOSE": "Fechar",
+      "CANCEL": "Cancelar",
+      "SENDING": "Enviando...",
+      "SENT": "Resposta enviada",
+      "ERROR": "Não consegui enviar. Abra a conversa e tente de novo.",
+      "ERROR_DETAIL": "Não consegui enviar (%{detail}). Abra a conversa e tente de novo."
     }
   },
   "EMAIL_TRANSCRIPT": {

@@ -1,24 +1,96 @@
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 
-export const DEFAULT_THEME_SETTINGS = Object.freeze({
-  appearance_mode: 'auto',
-  brand_theme: 'viper',
-  custom_brand_color: '#6F3935',
-  custom_brand_color_dark: '#895D59',
-  custom_brand_color_dark_enabled: false,
-  brand_intensity: 'balanced',
-  recent_brand_colors: [],
-});
-
+// The 'viper' key is the legacy saved-preference name for what is now
+// the ATTO CRM mode; keeping the key means nobody's saved theme breaks.
+export const ATTO_DARK_BACKGROUND = '#0B1220';
+// Legacy identity, kept commented for future reference (owner request
+// 2026-12-16: do not delete, do not restore without her say-so):
+//   ViperChat preset was { light: '#6F3935', dark: '#6F3935' } (brown)
+//   with stock logos logo.svg / logo_dark.svg / logo_thumbnail.svg.
+//   Chatwoot preset below ({ light: '#1F6FEB', dark: '#2F6FCE' },
+//   light blue) only serves brand-new installs and saved prefs; on
+//   the ATTO installation it is retired to the ATTO mode (see
+//   normalizeThemeSettings). Current identity: ATTO CRM, navy
+//   #0B1220 + blue #3B82F6 accent (5.1:1 on navy); light-theme text
+//   uses the darker palette steps, so writing stays readable.
 export const BRAND_THEME_PRESETS = Object.freeze({
-  viper: { light: '#6F3935', dark: '#895D59' },
-  original: { light: '#1F6FEB', dark: '#2F6FCE' },
+  viper: { light: '#3B82F6', dark: '#3B82F6' },
+  chatwoot: { light: '#1F6FEB', dark: '#2F6FCE' },
   glow: { light: '#7C3AED', dark: '#6D28D9' },
 });
 
+// A mode is a color + logo package. ATTO CRM carries its embedded logo
+// (no manual upload needed); Glow and Custom keep the installation
+// logo. An owner upload in the white-label fields always wins.
+export const BRAND_THEME_LOGOS = Object.freeze({
+  viper: {
+    logo: '/brand-assets/logo_atto.svg',
+    logoDark: '/brand-assets/logo_dark_atto.svg',
+    logoThumbnail: '/brand-assets/logo_thumbnail_atto.svg',
+  },
+  chatwoot: {
+    logo: '/brand-assets/logo_chatwoot.svg',
+    logoDark: '/brand-assets/logo_dark_chatwoot.svg',
+    logoThumbnail: '/brand-assets/logo_thumbnail_chatwoot.svg',
+  },
+});
+
+const installationConfig = () =>
+  typeof window !== 'undefined' ? window.globalConfig || {} : {};
+
+// Default mode for a user who never saved a preference: the installation
+// decides. ATTO CRM installations (including the legacy ViperChat name)
+// stay on the ATTO mode; a configured BRAND_COLOR that matches no preset
+// becomes the custom color; anything else is Chatwoot.
+export const getDefaultThemeSettings = () => {
+  const { INSTALLATION_NAME: name, BRAND_COLOR: brandColor } =
+    installationConfig();
+  const configured =
+    typeof brandColor === 'string' && /^#[0-9a-f]{6}$/i.test(brandColor.trim())
+      ? brandColor.trim().toUpperCase()
+      : null;
+  // The old Viper brown and the Chatwoot light blue saved as
+  // BRAND_COLOR are retired with the old identity: neither must
+  // resurrect as a custom color on the ATTO installation.
+  const effectiveConfigured =
+    configured === '#6F3935' ||
+    (configured === '#1F6FEB' && ['ViperChat', 'ATTO CRM'].includes(name))
+      ? null
+      : configured;
+  const preset = Object.entries(BRAND_THEME_PRESETS).find(
+    ([, colors]) => colors.light === effectiveConfigured
+  )?.[0];
+  const brandTheme =
+    preset ||
+    (effectiveConfigured
+      ? 'custom'
+      : ['ViperChat', 'ATTO CRM'].includes(name)
+        ? 'viper'
+        : 'chatwoot');
+  const customColor =
+    effectiveConfigured ||
+    BRAND_THEME_PRESETS[brandTheme]?.light ||
+    '#1F6FEB';
+
+  return Object.freeze({
+    appearance_mode: 'auto',
+    brand_theme: brandTheme,
+    custom_brand_color: customColor,
+    custom_brand_color_dark:
+      BRAND_THEME_PRESETS[brandTheme]?.dark || customColor,
+    custom_brand_color_dark_enabled: false,
+    brand_intensity: 'balanced',
+    recent_brand_colors: [],
+  });
+};
+
+export const DEFAULT_THEME_SETTINGS = getDefaultThemeSettings();
+
 const APPEARANCE_MODES = new Set(['auto', 'light', 'dark']);
-const BRAND_THEMES = new Set(['viper', 'original', 'glow', 'custom']);
+const BRAND_THEMES = new Set(['viper', 'chatwoot', 'glow', 'custom']);
+// Saved preferences from before the rename used 'original' for Chatwoot.
+const LEGACY_BRAND_THEMES = { original: 'chatwoot' };
 const BRAND_INTENSITIES = new Set(['soft', 'balanced', 'vibrant']);
 const WOOT_STEPS = [25, 50, 75, 100, 200, 300, 400, 500, 600, 700, 800, 900];
 const THEME_COLOR_VARIABLES = [
@@ -90,7 +162,8 @@ const createPalette = (
   color,
   isDark,
   intensity,
-  enhanceDarkSurfaces = false
+  enhanceDarkSurfaces = false,
+  darkSurfaceColor = null
 ) => {
   const base = adjustSaturation(
     hexToRgb(color),
@@ -100,7 +173,11 @@ const createPalette = (
   const black = { r: 0, g: 0, b: 0 };
 
   if (isDark) {
-    const darkSurface = enhanceDarkSurfaces ? { r: 18, g: 18, b: 20 } : black;
+    const darkSurface = darkSurfaceColor
+      ? hexToRgb(darkSurfaceColor)
+      : enhanceDarkSurfaces
+        ? { r: 18, g: 18, b: 20 }
+        : black;
     const darkMixAmounts = enhanceDarkSurfaces
       ? [0.9, 0.78, 0.64, 0.52, 0.42, 0.32, 0.22, 0.12]
       : [0.91, 0.84, 0.76, 0.67, 0.58, 0.48, 0.37, 0.24];
@@ -170,26 +247,36 @@ export const normalizeThemeSettings = (uiSettings = {}) => {
   const cachedAppearance = LocalStorage.get(LOCAL_STORAGE_KEYS.COLOR_SCHEME);
   const fallbackAppearance = APPEARANCE_MODES.has(cachedAppearance)
     ? cachedAppearance
-    : DEFAULT_THEME_SETTINGS.appearance_mode;
+    : getDefaultThemeSettings().appearance_mode;
   const appearanceMode = APPEARANCE_MODES.has(uiSettings.appearance_mode)
     ? uiSettings.appearance_mode
     : fallbackAppearance;
-  const brandTheme = BRAND_THEMES.has(uiSettings.brand_theme)
-    ? uiSettings.brand_theme
-    : DEFAULT_THEME_SETTINGS.brand_theme;
+  let requestedTheme =
+    LEGACY_BRAND_THEMES[uiSettings.brand_theme] || uiSettings.brand_theme;
+  // On the ATTO installation a saved Chatwoot mode is retired: the
+  // visible brand is ATTO CRM, never Chatwoot.
+  if (
+    requestedTheme === 'chatwoot' &&
+    ['ATTO CRM', 'ViperChat'].includes(installationConfig().INSTALLATION_NAME)
+  ) {
+    requestedTheme = 'viper';
+  }
+  const brandTheme = BRAND_THEMES.has(requestedTheme)
+    ? requestedTheme
+    : getDefaultThemeSettings().brand_theme;
   const brandIntensity = BRAND_INTENSITIES.has(uiSettings.brand_intensity)
     ? uiSettings.brand_intensity
-    : DEFAULT_THEME_SETTINGS.brand_intensity;
+    : getDefaultThemeSettings().brand_intensity;
 
   return {
     appearance_mode: appearanceMode,
     brand_theme: brandTheme,
     custom_brand_color:
       normalizeHexColor(uiSettings.custom_brand_color) ||
-      DEFAULT_THEME_SETTINGS.custom_brand_color,
+      getDefaultThemeSettings().custom_brand_color,
     custom_brand_color_dark:
       normalizeHexColor(uiSettings.custom_brand_color_dark) ||
-      DEFAULT_THEME_SETTINGS.custom_brand_color_dark,
+      getDefaultThemeSettings().custom_brand_color_dark,
     custom_brand_color_dark_enabled:
       uiSettings.custom_brand_color_dark_enabled === true,
     brand_intensity: brandIntensity,
@@ -212,6 +299,47 @@ export const resolveBrandColor = (settings, isDark = false) => {
   return BRAND_THEME_PRESETS[normalized.brand_theme][isDark ? 'dark' : 'light'];
 };
 
+// Stock logo paths shipped with the presets. An installation logo that
+// differs from these was uploaded/linked by the owner (white label), so
+// it must win over the mode preset in every mode; otherwise uploading a
+// logo in ATTO/Chatwoot mode silently keeps showing the original.
+const STOCK_BRAND_LOGOS = new Set([
+  ...Object.values(BRAND_THEME_LOGOS).flatMap(logos => Object.values(logos)),
+  // Retired Viper stock paths: never shown again, and an installation
+  // still pointing at them counts as "no custom logo uploaded yet".
+  '/brand-assets/logo.svg',
+  '/brand-assets/logo_dark.svg',
+  '/brand-assets/logo_thumbnail.svg',
+]);
+
+const customInstallationLogo = (globalConfig, variant) => {
+  const configured = globalConfig[variant];
+  if (configured && !STOCK_BRAND_LOGOS.has(configured)) return configured;
+  // A custom favicon doubles as the small logo when no custom thumbnail
+  // was uploaded (e.g. set only through the branding fields).
+  if (variant === 'logoThumbnail') {
+    const { favicon } = globalConfig;
+    if (favicon && !STOCK_BRAND_LOGOS.has(favicon)) return favicon;
+  }
+  return null;
+};
+
+// Logo for the owner's white label first; without one, the chosen mode
+// package decides (ATTO and Chatwoot carry their own embedded logos,
+// Glow/Custom use the installation logo from the branding config).
+export const resolveBrandLogo = (settings, globalConfig = {}, variant = 'logoThumbnail') => {
+  const { brand_theme: brandTheme } = normalizeThemeSettings(settings);
+  const installationLogo = STOCK_BRAND_LOGOS.has(globalConfig[variant])
+    ? null
+    : globalConfig[variant];
+  return (
+    customInstallationLogo(globalConfig, variant) ||
+    BRAND_THEME_LOGOS[brandTheme]?.[variant] ||
+    installationLogo ||
+    BRAND_THEME_LOGOS.chatwoot[variant]
+  );
+};
+
 export const applyBrandTheme = (settings = {}, isDark = false) => {
   const normalized = normalizeThemeSettings(settings);
   const color = resolveBrandColor(normalized, isDark);
@@ -219,7 +347,8 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
     color,
     isDark,
     normalized.brand_intensity,
-    normalized.brand_theme === 'custom'
+    normalized.brand_theme === 'custom',
+    normalized.brand_theme === 'viper' ? ATTO_DARK_BACKGROUND : null
   );
   const targets = [document.documentElement, document.body].filter(Boolean);
 
@@ -249,8 +378,41 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
   setThemeProperty('--solid-iris', rgbValue(palette[isDark ? 5 : 3]));
   setThemeProperty('--solid-purple', rgbValue(palette[isDark ? 5 : 3]));
 
-  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  // Legacy palette class name for the ATTO mode (kept so saved markup and
+  // stylesheets keep matching); the inline palette above paints the
+  // actual ATTO colors over it. The class must follow the chosen mode so
+  // no residue survives on surfaces the inline palette does not override
+  // (mobile edges).
+  document.documentElement.classList.toggle(
+    'brand-viper',
+    normalized.brand_theme === 'viper'
+  );
+  document.body?.classList.toggle(
+    'brand-viper',
+    normalized.brand_theme === 'viper'
+  );
+
+  // Mobile browser bars (top and bottom) are painted from theme-color;
+  // create the meta when the layout did not render one.
+  let themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  if (!themeColorMeta && document.head) {
+    themeColorMeta = document.createElement('meta');
+    themeColorMeta.setAttribute('name', 'theme-color');
+    document.head.appendChild(themeColorMeta);
+  }
   themeColorMeta?.setAttribute('content', color);
+
+  // Overscroll and safe-area edges show the html/body background, which
+  // had no color at all. Paint it with the app background so the exterior
+  // of the page follows light/dark instead of a leftover brand color.
+  const pageBackground = isDark
+    ? normalized.brand_theme === 'viper'
+      ? ATTO_DARK_BACKGROUND
+      : '#1C1D20'
+    : '#F7F7F7';
+  targets.forEach(target => {
+    target.style.backgroundColor = pageBackground;
+  });
 };
 
 export const clearBrandTheme = () => {

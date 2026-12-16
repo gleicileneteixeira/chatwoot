@@ -3,9 +3,12 @@ import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { useAdmin } from 'dashboard/composables/useAdmin';
+import { useMapGetter } from 'dashboard/composables/store';
+import BrandingAPI from 'dashboard/api/branding';
 import {
   BRAND_THEME_PRESETS,
-  DEFAULT_THEME_SETTINGS,
+  getDefaultThemeSettings,
   ensureAccessibleBrandColor,
   getContrastRatio,
   normalizeHexColor,
@@ -23,11 +26,95 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 const { t } = useI18n();
 const { uiSettings, updateUISettings } = useUISettings();
+const { isAdmin } = useAdmin();
+const currentUser = useMapGetter('getCurrentUser');
+// Installation branding is admin-only; the server enforces the same rule.
+const canEditBranding = computed(
+  () => isAdmin.value || currentUser.value?.type === 'SuperAdmin'
+);
+const branding = reactive({
+  installation_name: '',
+  logo: '',
+  logo_dark: '',
+  favicon: '',
+  brand_color: '',
+});
+const brandingFiles = reactive({ logo: null, logo_dark: null, favicon: null });
+const brandingPreviews = reactive({ logo: '', logo_dark: '', favicon: '' });
+const brandingLoaded = ref(false);
+const brandingDirty = ref(false);
+
+const brandingFields = computed(() => [
+  { field: 'logo', label: t('THEME_SETTINGS.BRANDING.LOGO_LIGHT') },
+  { field: 'logo_dark', label: t('THEME_SETTINGS.BRANDING.LOGO_DARK') },
+  { field: 'favicon', label: t('THEME_SETTINGS.BRANDING.FAVICON') },
+]);
+
+const loadBranding = async () => {
+  if (!canEditBranding.value || brandingLoaded.value) return;
+  try {
+    const { data } = await BrandingAPI.show();
+    Object.assign(branding, {
+      installation_name: data.installation_name || '',
+      logo: data.logo || '',
+      logo_dark: data.logo_dark || '',
+      favicon: data.favicon || '',
+      brand_color: data.brand_color || '',
+    });
+    brandingPreviews.logo = branding.logo;
+    brandingPreviews.logo_dark = branding.logo_dark;
+    brandingPreviews.favicon = branding.favicon;
+    brandingLoaded.value = true;
+  } catch (error) {
+    // Non-admins never see the section; a load failure just keeps it empty.
+  }
+};
+
+const setBrandingLink = (field, value) => {
+  branding[field] = value;
+  brandingFiles[field] = null;
+  brandingPreviews[field] = value;
+  brandingDirty.value = true;
+};
+
+const setBrandingFile = (field, event) => {
+  const [file] = event.target.files || [];
+  if (!file) return;
+  brandingFiles[field] = file;
+  brandingPreviews[field] = URL.createObjectURL(file);
+  brandingDirty.value = true;
+};
+
+const saveBranding = async () => {
+  if (!canEditBranding.value || !brandingDirty.value) return false;
+  const formData = new FormData();
+  ['logo', 'logo_dark', 'favicon'].forEach(field => {
+    if (brandingFiles[field]) {
+      formData.append(`${field}_file`, brandingFiles[field]);
+    } else if (brandingLoaded.value || branding[field]) {
+      // Without a successful load the fields start empty; sending those
+      // blanks would erase the saved logo/favicon on the server. Only a
+      // loaded field may be cleared on purpose.
+      formData.append(field, branding[field]);
+    }
+  });
+  if (brandingLoaded.value || branding.brand_color) {
+    formData.append('brand_color', branding.brand_color);
+  }
+  if (brandingLoaded.value || branding.installation_name) {
+    formData.append('installation_name', branding.installation_name.trim());
+  }
+  await BrandingAPI.update(formData);
+  brandingDirty.value = false;
+  return true;
+};
 
 const dialogRef = ref(null);
 const isSaving = ref(false);
 const showAdvanced = ref(false);
-const form = reactive({ ...DEFAULT_THEME_SETTINGS });
+const form = reactive({ ...getDefaultThemeSettings() });
+// Menu lateral totalmente oculto (só a bolinha), preferência por usuário.
+const sidebarTotallyHidden = ref(true);
 
 const appearanceOptions = computed(() => [
   {
@@ -47,12 +134,16 @@ const appearanceOptions = computed(() => [
   },
 ]);
 
+// Legacy options, kept commented for reference (do not restore):
+//   { value: 'viper', label: 'Viper' } and
+//   { value: 'chatwoot', label: 'Chatwoot', color: '#1F6FEB' }
+// The 'viper' value below is only the saved-preference key; the
+// visible mode is ATTO CRM.
 const brandOptions = computed(() => [
-  { value: 'viper', label: 'Viper', color: BRAND_THEME_PRESETS.viper.light },
   {
-    value: 'original',
-    label: t('THEME_SETTINGS.BRAND.ORIGINAL'),
-    color: BRAND_THEME_PRESETS.original.light,
+    value: 'viper',
+    label: t('THEME_SETTINGS.BRAND.ATTO'),
+    color: BRAND_THEME_PRESETS.viper.light,
   },
   { value: 'glow', label: 'Glow', color: BRAND_THEME_PRESETS.glow.light },
   {
@@ -94,6 +185,8 @@ const hasAccessibleContrast = computed(() => contrastRatio.value >= 4.5);
 
 const syncForm = () => {
   Object.assign(form, normalizeThemeSettings(uiSettings.value));
+  sidebarTotallyHidden.value =
+    uiSettings.value.sidebar_totally_hidden ?? true;
   showAdvanced.value = false;
 };
 
@@ -102,6 +195,7 @@ watch(
   async show => {
     if (!show) return;
     syncForm();
+    loadBranding();
     await nextTick();
     dialogRef.value?.open();
   },
@@ -129,7 +223,7 @@ const useRecentColor = color => {
 };
 
 const restoreDefaults = () => {
-  Object.assign(form, DEFAULT_THEME_SETTINGS);
+  Object.assign(form, getDefaultThemeSettings());
   showAdvanced.value = false;
 };
 
@@ -158,10 +252,34 @@ const save = async () => {
       custom_brand_color_dark_enabled: form.custom_brand_color_dark_enabled,
       brand_intensity: form.brand_intensity,
       recent_brand_colors: recentColors,
+      sidebar_totally_hidden: sidebarTotallyHidden.value,
     });
     if (result === false) throw new Error('Unable to save theme settings');
+    // A cor escolhida vale em tudo: tela inicial, rodapé do atalho e
+    // login leem a cor da instalação (manifest/meta do servidor), então
+    // ela acompanha o modo escolhido em vez de ficar no azul padrão.
+    const chosenColor = resolveBrandColor(
+      {
+        ...form,
+        custom_brand_color: lightColor,
+        custom_brand_color_dark: darkColor,
+      },
+      false
+    );
+    if (
+      canEditBranding.value &&
+      brandingLoaded.value &&
+      branding.brand_color !== chosenColor
+    ) {
+      branding.brand_color = chosenColor;
+      brandingDirty.value = true;
+    }
+    const brandingChanged = await saveBranding();
     useAlert(t('THEME_SETTINGS.MESSAGES.SAVED'));
     close();
+    // Logo/favicon/color of the installation are rendered by the server,
+    // so reload once to apply them everywhere.
+    if (brandingChanged) window.location.reload();
   } catch (error) {
     useAlert(t('THEME_SETTINGS.MESSAGES.ERROR'));
   } finally {
@@ -212,9 +330,39 @@ const save = async () => {
 
       <section class="flex flex-col gap-2.5">
         <h4 class="text-sm font-medium text-n-slate-12">
+          {{ t('THEME_SETTINGS.SIDEBAR.LABEL') }}
+        </h4>
+        <label
+          class="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-n-weak bg-n-alpha-1 p-3.5"
+          for="sidebar-totally-hidden"
+        >
+          <span class="flex min-w-0 flex-col gap-1">
+            <span class="text-sm font-medium text-n-slate-12">
+              {{ t('THEME_SETTINGS.SIDEBAR.TOTALLY_HIDDEN') }}
+            </span>
+            <span class="text-xs text-n-slate-10">
+              {{ t('THEME_SETTINGS.SIDEBAR.TOTALLY_HIDDEN_HINT') }}
+            </span>
+          </span>
+          <input
+            id="sidebar-totally-hidden"
+            v-model="sidebarTotallyHidden"
+            type="checkbox"
+            role="switch"
+            class="peer sr-only"
+          />
+          <span
+            aria-hidden="true"
+            class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-n-slate-6 transition-colors after:absolute after:start-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-n-brand peer-checked:after:translate-x-5 rtl:peer-checked:after:-translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-n-brand"
+          />
+        </label>
+      </section>
+
+      <section class="flex flex-col gap-2.5">
+        <h4 class="text-sm font-medium text-n-slate-12">
           {{ t('THEME_SETTINGS.BRAND.LABEL') }}
         </h4>
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div class="grid grid-cols-3 gap-2">
           <button
             v-for="option in brandOptions"
             :key="option.value"
@@ -376,6 +524,97 @@ const save = async () => {
         </div>
       </section>
 
+      <section v-if="canEditBranding" class="flex flex-col gap-2.5">
+        <h4 class="text-sm font-medium text-n-slate-12">
+          {{ t('THEME_SETTINGS.BRANDING.LABEL') }}
+        </h4>
+        <p class="mb-0 text-xs text-n-slate-10">
+          {{ t('THEME_SETTINGS.BRANDING.HINT') }}
+        </p>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium text-n-slate-11">
+            {{ t('THEME_SETTINGS.BRANDING.SYSTEM_NAME') }}
+          </span>
+          <input
+            :value="branding.installation_name"
+            type="text"
+            maxlength="60"
+            :placeholder="t('THEME_SETTINGS.BRANDING.SYSTEM_NAME_PLACEHOLDER')"
+            class="h-10 rounded-lg border border-n-weak bg-n-solid-1 px-3 text-sm text-n-slate-12 outline-none focus:border-n-brand"
+            @change="
+              branding.installation_name = $event.target.value;
+              brandingDirty = true;
+            "
+          />
+          <span class="text-xs text-n-slate-10">
+            {{ t('THEME_SETTINGS.BRANDING.SYSTEM_NAME_HINT') }}
+          </span>
+        </label>
+        <div
+          v-for="item in brandingFields"
+          :key="item.field"
+          class="flex flex-col gap-1.5"
+        >
+          <span class="text-xs font-medium text-n-slate-11">
+            {{ item.label }}
+          </span>
+          <span class="flex min-w-0 flex-wrap items-center gap-2">
+            <img
+              v-if="brandingPreviews[item.field]"
+              :src="brandingPreviews[item.field]"
+              :alt="item.label"
+              class="h-10 w-16 shrink-0 rounded-lg border border-n-weak bg-n-solid-1 object-contain p-1"
+            />
+            <input
+              :value="branding[item.field]"
+              type="url"
+              :placeholder="t('THEME_SETTINGS.BRANDING.LINK_PLACEHOLDER')"
+              class="h-10 min-w-0 flex-1 rounded-lg border border-n-weak bg-n-solid-1 px-3 text-sm text-n-slate-12 outline-none focus:border-n-brand"
+              @change="setBrandingLink(item.field, $event.target.value)"
+            />
+            <label
+              class="flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-n-weak bg-n-solid-1 px-3 text-xs text-n-slate-11 hover:text-n-slate-12"
+            >
+              <span class="i-lucide-upload size-4" />
+              {{ t('THEME_SETTINGS.BRANDING.UPLOAD') }}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                class="hidden"
+                @change="setBrandingFile(item.field, $event)"
+              />
+            </label>
+          </span>
+        </div>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium text-n-slate-11">
+            {{ t('THEME_SETTINGS.BRANDING.INSTALLATION_COLOR') }}
+          </span>
+          <span class="flex min-w-0 gap-2">
+            <input
+              :value="branding.brand_color"
+              type="color"
+              class="h-10 w-11 cursor-pointer rounded-lg border border-n-weak bg-n-solid-1 p-1"
+              :aria-label="t('THEME_SETTINGS.BRANDING.INSTALLATION_COLOR')"
+              @input="
+                branding.brand_color = $event.target.value.toUpperCase();
+                brandingDirty = true;
+              "
+            />
+            <input
+              :value="branding.brand_color"
+              type="text"
+              maxlength="7"
+              class="h-10 min-w-0 flex-1 rounded-lg border border-n-weak bg-n-solid-1 px-3 text-sm uppercase text-n-slate-12 outline-none focus:border-n-brand"
+              @change="
+                branding.brand_color = $event.target.value.toUpperCase();
+                brandingDirty = true;
+              "
+            />
+          </span>
+        </label>
+      </section>
+
       <section
         class="grid gap-3 sm:grid-cols-[minmax(0,1.35fr)_minmax(160px,.65fr)]"
       >
@@ -390,7 +629,10 @@ const save = async () => {
           >
             <div class="theme-preview__header">
               {{
-                ['ViperChat', t('THEME_SETTINGS.PREVIEW_REAL_TIME')].join(' · ')
+                [
+                  branding.installation_name || 'ATTO CRM',
+                  t('THEME_SETTINGS.PREVIEW_REAL_TIME'),
+                ].join(' · ')
               }}
             </div>
             <div class="grid min-h-28 grid-cols-[88px_1fr]">
