@@ -29,6 +29,15 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
       errors.concat(i.errors.full_messages) unless i.save
     end
 
+    if errors.empty? && @config == 'custom_branding'
+      # Saving branding here is the buyer taking over the brand; only
+      # then do saved name/logo/color win over the ATTO defaults.
+      customized = InstallationConfig.find_or_initialize_by(name: 'BRAND_WHITE_LABEL_CUSTOMIZED')
+      customized.value = 'true'
+      customized.save!
+      GlobalConfig.clear_cache
+    end
+
     if errors.any?
       redirect_to super_admin_app_config_path(config: @config), alert: errors.join(', ')
     else

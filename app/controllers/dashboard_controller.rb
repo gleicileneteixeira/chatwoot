@@ -118,6 +118,11 @@ class DashboardController < ActionController::Base
       # Legacy ViperChat name/brown are mapped to ATTO CRM server-side,
       # so title, login and the theme default already use the new brand.
       INSTALLATION_NAME: InstallationBranding.installation_name,
+      BRAND_NAME: InstallationBranding.brand_name,
+      LOGO: InstallationBranding.logo,
+      LOGO_DARK: InstallationBranding.logo_dark,
+      LOGO_THUMBNAIL: InstallationBranding.logo_thumbnail,
+      FAVICON: InstallationBranding.favicon,
       BRAND_COLOR: InstallationBranding.color
     }
   end

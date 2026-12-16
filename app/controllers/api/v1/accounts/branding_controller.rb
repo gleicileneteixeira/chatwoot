@@ -3,7 +3,7 @@
 # administrators (and Super Admins) may change it; everyone else is
 # rejected here on the server, not just hidden in the UI.
 class Api::V1::Accounts::BrandingController < Api::V1::Accounts::BaseController
-  CONFIG_KEYS = %w[LOGO LOGO_DARK LOGO_THUMBNAIL FAVICON BRAND_COLOR].freeze
+  CONFIG_KEYS = %w[LOGO LOGO_DARK LOGO_THUMBNAIL FAVICON BRAND_COLOR INSTALLATION_NAME].freeze
   UPLOAD_KEYS = %w[LOGO LOGO_DARK FAVICON].freeze
   ALLOWED_CONTENT_TYPES = %w[image/jpeg image/png image/gif image/webp].freeze
   MAX_UPLOAD_SIZE = 2.megabytes
@@ -36,6 +36,14 @@ class Api::V1::Accounts::BrandingController < Api::V1::Accounts::BaseController
       config.value = value.presence
       config.save!
     end
+    # Saving here is the buyer taking over the brand: from now on the
+    # saved name/logo/color win over the embedded ATTO defaults.
+    customized = InstallationConfig.find_or_initialize_by(name: 'BRAND_WHITE_LABEL_CUSTOMIZED')
+    customized.value = 'true'
+    customized.save!
+    # GlobalConfig caches for a day; without clearing, the old brand
+    # keeps being served after saving.
+    GlobalConfig.clear_cache
     render json: branding_payload
   end
 
@@ -50,10 +58,11 @@ class Api::V1::Accounts::BrandingController < Api::V1::Accounts::BaseController
 
   def branding_payload
     {
-      logo: GlobalConfig.get_value('LOGO'),
-      logo_dark: GlobalConfig.get_value('LOGO_DARK'),
-      logo_thumbnail: GlobalConfig.get_value('LOGO_THUMBNAIL'),
-      favicon: GlobalConfig.get_value('FAVICON'),
+      installation_name: InstallationBranding.installation_name,
+      logo: InstallationBranding.logo,
+      logo_dark: InstallationBranding.logo_dark,
+      logo_thumbnail: InstallationBranding.logo_thumbnail,
+      favicon: InstallationBranding.favicon,
       brand_color: InstallationBranding.color
     }
   end
@@ -71,6 +80,9 @@ class Api::V1::Accounts::BrandingController < Api::V1::Accounts::BaseController
   end
 
   def validation_error(values)
+    name = values['INSTALLATION_NAME']
+    return 'invalid installation name' if name.present? && (name.length > 60 || name.match?(/[<>"]/))
+
     color = values['BRAND_COLOR']
     return 'invalid brand color' if color.present? && !HEX_COLOR.match?(color)
 

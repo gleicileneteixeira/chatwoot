@@ -85,6 +85,13 @@ describe('themeHelper', () => {
       expect(settings.custom_brand_color).toBe('#3B82F6');
     });
 
+    it('retires a saved Chatwoot mode on the ATTO installation', () => {
+      window.globalConfig = { INSTALLATION_NAME: 'ATTO CRM' };
+      expect(
+        normalizeThemeSettings({ brand_theme: 'chatwoot' }).brand_theme
+      ).toBe('viper');
+    });
+
     it('maps the legacy original theme to Chatwoot', () => {
       expect(
         normalizeThemeSettings({ brand_theme: 'original' }).brand_theme
@@ -202,17 +209,17 @@ describe('themeHelper', () => {
       expect(
         resolveBrandLogo({ brand_theme: 'chatwoot' }, globalConfig)
       ).toBe('/brand-assets/logo_thumbnail_chatwoot.svg');
-      // ATTO has no stock logo package and the retired Viper path is
-      // never served: without an upload it falls back to Chatwoot.
+      // ATTO carries its embedded logo: without an upload it shows
+      // ATTO, never Chatwoot or the retired Viper path.
       expect(resolveBrandLogo({ brand_theme: 'viper' }, globalConfig)).toBe(
-        '/brand-assets/logo_thumbnail_chatwoot.svg'
+        '/brand-assets/logo_thumbnail_atto.svg'
       );
       expect(
         resolveBrandLogo(
           { brand_theme: 'viper' },
           { logoThumbnail: '/brand-assets/logo_thumbnail.svg', favicon: '' }
         )
-      ).toBe('/brand-assets/logo_thumbnail_chatwoot.svg');
+      ).toBe('/brand-assets/logo_thumbnail_atto.svg');
     });
 
     it('uses a custom favicon as the small logo without a custom thumbnail', () => {

@@ -130,7 +130,7 @@
       },
       "MESSAGE_COMPOSER": {
         "TITLE": "Usar editor clássico de mensagens",
-        "NOTE": "Ative para voltar ao editor anterior. Desativado, o ViperChat usa o novo editor compacto para canais de conversa; caixas de e-mail continuam usando o editor clássico.",
+        "NOTE": "Ative para voltar ao editor anterior. Desativado, o ATTO CRM usa o novo editor compacto para canais de conversa; caixas de e-mail continuam usando o editor clássico.",
         "API": {
           "SUCCESS": "Preferência do editor atualizada com sucesso",
           "ERROR": "Falha ao atualizar a preferência do editor"
@@ -155,11 +155,11 @@
         "CUSTOM_EMAIL_DOMAIN_ENABLED": "Você pode receber e-mails em seu domínio personalizado agora."
       }
     },
-    "UPDATE_CHATWOOT": "Uma atualização {latestViperChatVersion} para o ViperChat está disponível. Por favor, atualize sua instância.",
+    "UPDATE_CHATWOOT": "Uma atualização {latestATTO CRMVersion} para o ATTO CRM está disponível. Por favor, atualize sua instância.",
     "LEARN_MORE": "Saiba mais",
-    "PAYMENT_PENDING": "Seu pagamento está pendente. Por favor, atualize suas informações de pagamento para continuar usando o ViperChat",
-    "UPGRADE": "Atualize para continuar usando o ViperChat",
-    "LIMITS_UPGRADE": "Sua conta excedeu os limites de uso. Por favor, faça um upgrade do seu plano para continuar usando o ViperChat",
+    "PAYMENT_PENDING": "Seu pagamento está pendente. Por favor, atualize suas informações de pagamento para continuar usando o ATTO CRM",
+    "UPGRADE": "Atualize para continuar usando o ATTO CRM",
+    "LIMITS_UPGRADE": "Sua conta excedeu os limites de uso. Por favor, faça um upgrade do seu plano para continuar usando o ATTO CRM",
     "OPEN_BILLING": "Abrir faturamento"
   },
   "FORMS": {

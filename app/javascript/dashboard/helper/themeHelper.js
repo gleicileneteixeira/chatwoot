@@ -4,17 +4,31 @@ import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 // The 'viper' key is the legacy saved-preference name for what is now
 // the ATTO CRM mode; keeping the key means nobody's saved theme breaks.
 export const ATTO_DARK_BACKGROUND = '#0B1220';
+// Legacy identity, kept commented for future reference (owner request
+// 2026-12-16: do not delete, do not restore without her say-so):
+//   ViperChat preset was { light: '#6F3935', dark: '#6F3935' } (brown)
+//   with stock logos logo.svg / logo_dark.svg / logo_thumbnail.svg.
+//   Chatwoot preset below ({ light: '#1F6FEB', dark: '#2F6FCE' },
+//   light blue) only serves brand-new installs and saved prefs; on
+//   the ATTO installation it is retired to the ATTO mode (see
+//   normalizeThemeSettings). Current identity: ATTO CRM, navy
+//   #0B1220 + blue #3B82F6 accent (5.1:1 on navy); light-theme text
+//   uses the darker palette steps, so writing stays readable.
 export const BRAND_THEME_PRESETS = Object.freeze({
   viper: { light: '#3B82F6', dark: '#3B82F6' },
   chatwoot: { light: '#1F6FEB', dark: '#2F6FCE' },
   glow: { light: '#7C3AED', dark: '#6D28D9' },
 });
 
-// A mode is a color + logo package. Chatwoot carries its own logo;
-// ATTO CRM, Glow and Custom keep the installation logo (LOGO/LOGO_DARK/
-// LOGO_THUMBNAIL from the branding config), which is where the owner
-// uploads the ATTO CRM logo/favicon in the white-label fields.
+// A mode is a color + logo package. ATTO CRM carries its embedded logo
+// (no manual upload needed); Glow and Custom keep the installation
+// logo. An owner upload in the white-label fields always wins.
 export const BRAND_THEME_LOGOS = Object.freeze({
+  viper: {
+    logo: '/brand-assets/logo_atto.svg',
+    logoDark: '/brand-assets/logo_dark_atto.svg',
+    logoThumbnail: '/brand-assets/logo_thumbnail_atto.svg',
+  },
   chatwoot: {
     logo: '/brand-assets/logo_chatwoot.svg',
     logoDark: '/brand-assets/logo_dark_chatwoot.svg',
@@ -36,9 +50,14 @@ export const getDefaultThemeSettings = () => {
     typeof brandColor === 'string' && /^#[0-9a-f]{6}$/i.test(brandColor.trim())
       ? brandColor.trim().toUpperCase()
       : null;
-  // The old Viper brown saved as BRAND_COLOR is retired with the brand:
-  // it must not resurrect as a custom color on the ATTO installation.
-  const effectiveConfigured = configured === '#6F3935' ? null : configured;
+  // The old Viper brown and the Chatwoot light blue saved as
+  // BRAND_COLOR are retired with the old identity: neither must
+  // resurrect as a custom color on the ATTO installation.
+  const effectiveConfigured =
+    configured === '#6F3935' ||
+    (configured === '#1F6FEB' && ['ViperChat', 'ATTO CRM'].includes(name))
+      ? null
+      : configured;
   const preset = Object.entries(BRAND_THEME_PRESETS).find(
     ([, colors]) => colors.light === effectiveConfigured
   )?.[0];
@@ -232,8 +251,16 @@ export const normalizeThemeSettings = (uiSettings = {}) => {
   const appearanceMode = APPEARANCE_MODES.has(uiSettings.appearance_mode)
     ? uiSettings.appearance_mode
     : fallbackAppearance;
-  const requestedTheme =
+  let requestedTheme =
     LEGACY_BRAND_THEMES[uiSettings.brand_theme] || uiSettings.brand_theme;
+  // On the ATTO installation a saved Chatwoot mode is retired: the
+  // visible brand is ATTO CRM, never Chatwoot.
+  if (
+    requestedTheme === 'chatwoot' &&
+    ['ATTO CRM', 'ViperChat'].includes(installationConfig().INSTALLATION_NAME)
+  ) {
+    requestedTheme = 'viper';
+  }
   const brandTheme = BRAND_THEMES.has(requestedTheme)
     ? requestedTheme
     : getDefaultThemeSettings().brand_theme;
@@ -298,8 +325,8 @@ const customInstallationLogo = (globalConfig, variant) => {
 };
 
 // Logo for the owner's white label first; without one, the chosen mode
-// package decides (Chatwoot carries its own, ATTO/Glow/Custom use the
-// installation logo from the branding config).
+// package decides (ATTO and Chatwoot carry their own embedded logos,
+// Glow/Custom use the installation logo from the branding config).
 export const resolveBrandLogo = (settings, globalConfig = {}, variant = 'logoThumbnail') => {
   const { brand_theme: brandTheme } = normalizeThemeSettings(settings);
   const installationLogo = STOCK_BRAND_LOGOS.has(globalConfig[variant])

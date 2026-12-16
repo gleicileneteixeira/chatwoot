@@ -33,6 +33,7 @@ const canEditBranding = computed(
   () => isAdmin.value || currentUser.value?.type === 'SuperAdmin'
 );
 const branding = reactive({
+  installation_name: '',
   logo: '',
   logo_dark: '',
   favicon: '',
@@ -54,6 +55,7 @@ const loadBranding = async () => {
   try {
     const { data } = await BrandingAPI.show();
     Object.assign(branding, {
+      installation_name: data.installation_name || '',
       logo: data.logo || '',
       logo_dark: data.logo_dark || '',
       favicon: data.favicon || '',
@@ -99,6 +101,9 @@ const saveBranding = async () => {
   if (brandingLoaded.value || branding.brand_color) {
     formData.append('brand_color', branding.brand_color);
   }
+  if (brandingLoaded.value || branding.installation_name) {
+    formData.append('installation_name', branding.installation_name.trim());
+  }
   await BrandingAPI.update(formData);
   brandingDirty.value = false;
   return true;
@@ -129,16 +134,16 @@ const appearanceOptions = computed(() => [
   },
 ]);
 
+// Legacy options, kept commented for reference (do not restore):
+//   { value: 'viper', label: 'Viper' } and
+//   { value: 'chatwoot', label: 'Chatwoot', color: '#1F6FEB' }
+// The 'viper' value below is only the saved-preference key; the
+// visible mode is ATTO CRM.
 const brandOptions = computed(() => [
   {
     value: 'viper',
     label: t('THEME_SETTINGS.BRAND.ATTO'),
     color: BRAND_THEME_PRESETS.viper.light,
-  },
-  {
-    value: 'chatwoot',
-    label: t('THEME_SETTINGS.BRAND.CHATWOOT'),
-    color: BRAND_THEME_PRESETS.chatwoot.light,
   },
   { value: 'glow', label: 'Glow', color: BRAND_THEME_PRESETS.glow.light },
   {
@@ -357,7 +362,7 @@ const save = async () => {
         <h4 class="text-sm font-medium text-n-slate-12">
           {{ t('THEME_SETTINGS.BRAND.LABEL') }}
         </h4>
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div class="grid grid-cols-3 gap-2">
           <button
             v-for="option in brandOptions"
             :key="option.value"
@@ -526,6 +531,25 @@ const save = async () => {
         <p class="mb-0 text-xs text-n-slate-10">
           {{ t('THEME_SETTINGS.BRANDING.HINT') }}
         </p>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium text-n-slate-11">
+            {{ t('THEME_SETTINGS.BRANDING.SYSTEM_NAME') }}
+          </span>
+          <input
+            :value="branding.installation_name"
+            type="text"
+            maxlength="60"
+            :placeholder="t('THEME_SETTINGS.BRANDING.SYSTEM_NAME_PLACEHOLDER')"
+            class="h-10 rounded-lg border border-n-weak bg-n-solid-1 px-3 text-sm text-n-slate-12 outline-none focus:border-n-brand"
+            @change="
+              branding.installation_name = $event.target.value;
+              brandingDirty = true;
+            "
+          />
+          <span class="text-xs text-n-slate-10">
+            {{ t('THEME_SETTINGS.BRANDING.SYSTEM_NAME_HINT') }}
+          </span>
+        </label>
         <div
           v-for="item in brandingFields"
           :key="item.field"
@@ -605,7 +629,10 @@ const save = async () => {
           >
             <div class="theme-preview__header">
               {{
-                ['ViperChat', t('THEME_SETTINGS.PREVIEW_REAL_TIME')].join(' · ')
+                [
+                  branding.installation_name || 'ATTO CRM',
+                  t('THEME_SETTINGS.PREVIEW_REAL_TIME'),
+                ].join(' · ')
               }}
             </div>
             <div class="grid min-h-28 grid-cols-[88px_1fr]">

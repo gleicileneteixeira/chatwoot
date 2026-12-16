@@ -291,7 +291,10 @@
       "FAVICON": "Favicon (ícone da aba)",
       "LINK_PLACEHOLDER": "Cole o link da imagem ou suba um arquivo",
       "UPLOAD": "Subir imagem",
-      "INSTALLATION_COLOR": "Cor padrão da instalação (login e tela inicial)"
+      "INSTALLATION_COLOR": "Cor padrão da instalação (login e tela inicial)",
+      "SYSTEM_NAME": "Nome do sistema",
+      "SYSTEM_NAME_PLACEHOLDER": "ATTO CRM",
+      "SYSTEM_NAME_HINT": "Aparece ao lado do favicon, no título da aba e no login. Vale para todo mundo."
     },
     "CUSTOM_COLOR": "Sua cor",
     "LIGHT_COLOR": "Cor no tema claro",

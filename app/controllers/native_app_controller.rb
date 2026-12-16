@@ -7,7 +7,7 @@ class NativeAppController < ApplicationController
       schema: 1,
       product: 'viper-chat',
       installationId: ChatwootHub.installation_identifier,
-      instanceName: GlobalConfigService.load('INSTALLATION_NAME', 'Chatwoot'),
+      instanceName: InstallationBranding.installation_name,
       version: Chatwoot.config[:version],
       apiVersion: NATIVE_API_VERSION,
       features: features,

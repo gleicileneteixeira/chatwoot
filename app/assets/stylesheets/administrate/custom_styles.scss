@@ -22,10 +22,19 @@
   max-width: 100rem;
 }
 
+// Legacy Viper identity (kept for reference, do not restore):
+// .brand-viper {
+//   --admin-brand: #6f3935;        // Viper brown
+//   --admin-brand-dark: #5b2f2b;
+//   --admin-brand-light: #e9e1e1;
+// }
+// ATTO CRM: dark blue from the logo family (#0B1220 navy / #3B82F6
+// blue), darkened to #1d4ed8 so links and white button text keep
+// 6.7:1 contrast on white. Class name stays for saved markup.
 .brand-viper {
-  --admin-brand: #6f3935;
-  --admin-brand-dark: #5b2f2b;
-  --admin-brand-light: #e9e1e1;
+  --admin-brand: #1d4ed8;
+  --admin-brand-dark: #1e40af;
+  --admin-brand-light: #dbeafe;
 }
 
 .brand-viper a {
