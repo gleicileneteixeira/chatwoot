@@ -32,8 +32,8 @@ const props = defineProps({
   defaultCollapsed: { type: Boolean, default: false },
   expandOnly: { type: Boolean, default: false },
   persistKey: { type: String, default: '' },
-  // Own group apart from the queue (Reports, like Kommo): discreet
-  // divider lines above and below, expanded or collapsed.
+  // Own group apart from the queue (Reports on top): one discreet
+  // divider line below, no extra spacing pushing the menu down.
   separated: { type: Boolean, default: false },
 });
 
@@ -321,7 +321,7 @@ watch(
     as="li"
     class="grid gap-1 text-sm cursor-pointer select-none min-w-0"
     :class="{
-      'mt-1.5 pt-2 border-t border-n-weak mb-1.5 pb-2 border-b': separated,
+      'pb-1 border-b border-n-weak': separated,
     }"
   >
     <!-- Collapsed State -->
@@ -336,7 +336,7 @@ watch(
           ref="triggerRef"
           :to="to && !hasChildren ? to : undefined"
           type="button"
-          class="group flex items-center justify-center size-10 rounded-lg"
+          class="group flex items-center justify-center size-9 rounded-lg"
           :class="{
             'text-n-slate-12 bg-n-alpha-2': isActive || hasActiveChild,
             'text-n-slate-11 hover:bg-n-alpha-2': !isActive && !hasActiveChild,

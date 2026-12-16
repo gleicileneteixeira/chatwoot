@@ -557,9 +557,49 @@ const MENU_ITEM_TABS = {
   Settings: 'settings',
 };
 
-// Ordem fixa do topo: Conversas, Leads, Kanban e Relatórios logo em
-// seguida, igual ao Kommo. Não há ordem salva por usuário para os itens
-// de topo; a sequência abaixo é a que vale na tela, expandido ou recolhido.
+// Topo do menu: lupa, lápis (nova conversa) e Relatórios logo abaixo
+// do lápis, os três num bloco azul um pouco mais escuro; abaixo do
+// bloco, um espaço e então Conversas, Leads e Kanban como já estavam.
+// Não há ordem salva por usuário para os itens de topo.
+const reportsItem = computed(() => (  {
+    name: 'Reports',
+    label: t('SIDEBAR.REPORTS'),
+    icon: 'i-lucide-chart-spline',
+    iconAnimation: 'motion-safe:group-hover:animate-sidebar-bounce',
+    children: [
+      {
+        name: 'Report Overview',
+        label: t('SIDEBAR.REPORTS_OVERVIEW'),
+        to: accountScopedRoute('account_overview_reports'),
+      },
+      {
+        name: 'Report Conversation',
+        label: t('SIDEBAR.REPORTS_CONVERSATION'),
+        to: accountScopedRoute('conversation_reports'),
+      },
+      ...reportRoutes.value,
+      {
+        name: 'Reports CSAT',
+        label: t('SIDEBAR.CSAT'),
+        to: accountScopedRoute('csat_reports'),
+      },
+      {
+        name: 'Reports SLA',
+        label: t('SIDEBAR.REPORTS_SLA'),
+        to: accountScopedRoute('sla_reports'),
+      },
+      {
+        name: 'Reports Bot',
+        label: t('SIDEBAR.REPORTS_BOT'),
+        to: accountScopedRoute('bot_reports'),
+      },
+    ],
+  }));
+
+const showReports = computed(() =>
+  isTabAllowed(currentUser.value, accountId.value, MENU_ITEM_TABS.Reports)
+);
+
 const menuItems = computed(() => {
   return [
     {
@@ -660,41 +700,6 @@ const menuItems = computed(() => {
           to: accountScopedRoute('kanban_dashboard', {}, { pipeline_id: pipeline.id }),
           activeOn: ['kanban_dashboard'],
         })),
-      ],
-    },
-    {
-      name: 'Reports',
-      label: t('SIDEBAR.REPORTS'),
-      icon: 'i-lucide-chart-spline',
-      iconAnimation: 'motion-safe:group-hover:animate-sidebar-bounce',
-      separated: true,
-      children: [
-        {
-          name: 'Report Overview',
-          label: t('SIDEBAR.REPORTS_OVERVIEW'),
-          to: accountScopedRoute('account_overview_reports'),
-        },
-        {
-          name: 'Report Conversation',
-          label: t('SIDEBAR.REPORTS_CONVERSATION'),
-          to: accountScopedRoute('conversation_reports'),
-        },
-        ...reportRoutes.value,
-        {
-          name: 'Reports CSAT',
-          label: t('SIDEBAR.CSAT'),
-          to: accountScopedRoute('csat_reports'),
-        },
-        {
-          name: 'Reports SLA',
-          label: t('SIDEBAR.REPORTS_SLA'),
-          to: accountScopedRoute('sla_reports'),
-        },
-        {
-          name: 'Reports Bot',
-          label: t('SIDEBAR.REPORTS_BOT'),
-          to: accountScopedRoute('bot_reports'),
-        },
       ],
     },
     {
@@ -1138,7 +1143,7 @@ const menuItems = computed(() => {
   >
     <section
       class="grid"
-      :class="isEffectivelyCollapsed ? 'mt-3 mb-6 gap-4' : 'mt-1 mb-4 gap-2'"
+      :class="isEffectivelyCollapsed ? 'mt-2 mb-3 gap-2' : 'mt-1 mb-2 gap-1.5'"
     >
       <div
         class="flex gap-2 items-center min-w-0"
@@ -1161,58 +1166,72 @@ const menuItems = computed(() => {
         </template>
       </div>
       <div
-        class="flex gap-2"
-        :class="isEffectivelyCollapsed ? 'flex-col items-center' : 'px-2'"
+        class="grid gap-1 rounded-xl bg-n-brand/15 p-1"
+        :class="isEffectivelyCollapsed ? 'mx-1 justify-items-center' : 'mx-2'"
       >
-        <RouterLink
-          v-if="!isEffectivelyCollapsed"
-          :to="{ name: 'search' }"
-          class="group flex min-w-0 flex-1 gap-2 items-center px-2 py-1 h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
-        >
-          <span class="flex-shrink-0 i-lucide-search size-4 text-n-slate-10 motion-safe:group-hover:animate-sidebar-search" />
-          <span class="flex-grow text-start text-n-slate-10">
-            {{ t('COMBOBOX.SEARCH_PLACEHOLDER') }}
-          </span>
-          <span
-            class="hidden tracking-wide pointer-events-none select-none text-n-slate-10"
-          >
-            {{ searchShortcut }}
-          </span>
-        </RouterLink>
-
-        <RouterLink
-          v-else
-          :to="{ name: 'search' }"
-          class="group flex items-center justify-center size-8 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out hover:bg-n-alpha-2 dark:hover:bg-n-slate-9/30"
-          :title="t('COMBOBOX.SEARCH_PLACEHOLDER')"
-        >
-          <span class="i-lucide-search size-4 text-n-slate-11 motion-safe:group-hover:animate-sidebar-search" />
-        </RouterLink>
         <div
-          class="flex gap-1 flex-shrink-0"
-          :class="isEffectivelyCollapsed ? 'flex-col' : ''"
+          class="flex gap-2"
+          :class="isEffectivelyCollapsed ? 'flex-col items-center' : ''"
         >
-          <ComposeConversation align="start">
-            <template #trigger="{ isOpen }">
-              <Button
-                icon="i-lucide-pen-line"
-                color="slate"
-                size="sm"
-                class="dark:hover:!bg-n-slate-9/30"
-                :class="[
-                  isEffectivelyCollapsed
-                    ? '!size-8 !outline-n-weak !text-n-slate-11'
-                    : '!h-7 !outline-n-weak !text-n-slate-11',
-                  { '!bg-n-alpha-2 dark:!bg-n-slate-9/30': isOpen },
-                ]"
-              />
-            </template>
-          </ComposeConversation>
+          <RouterLink
+            v-if="!isEffectivelyCollapsed"
+            :to="{ name: 'search' }"
+            class="group flex min-w-0 flex-1 gap-2 items-center px-2 py-1 h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
+          >
+            <span class="flex-shrink-0 i-lucide-search size-4 text-n-slate-10 motion-safe:group-hover:animate-sidebar-search" />
+            <span class="flex-grow text-start text-n-slate-10">
+              {{ t('COMBOBOX.SEARCH_PLACEHOLDER') }}
+            </span>
+            <span
+              class="hidden tracking-wide pointer-events-none select-none text-n-slate-10"
+            >
+              {{ searchShortcut }}
+            </span>
+          </RouterLink>
+
+          <RouterLink
+            v-else
+            :to="{ name: 'search' }"
+            class="group flex items-center justify-center size-8 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out hover:bg-n-alpha-2 dark:hover:bg-n-slate-9/30"
+            :title="t('COMBOBOX.SEARCH_PLACEHOLDER')"
+          >
+            <span class="i-lucide-search size-4 text-n-slate-11 motion-safe:group-hover:animate-sidebar-search" />
+          </RouterLink>
+          <div
+            class="flex gap-1 flex-shrink-0"
+            :class="isEffectivelyCollapsed ? 'flex-col' : ''"
+          >
+            <ComposeConversation align="start">
+              <template #trigger="{ isOpen }">
+                <Button
+                  v-tooltip.right="t('NEW_CONVERSATION.TITLE')"
+                  :aria-label="t('NEW_CONVERSATION.TITLE')"
+                  icon="i-lucide-pen-line"
+                  color="slate"
+                  size="sm"
+                  class="dark:hover:!bg-n-slate-9/30"
+                  :class="[
+                    isEffectivelyCollapsed
+                      ? '!size-8 !outline-n-weak !text-n-slate-11'
+                      : '!h-7 !outline-n-weak !text-n-slate-11',
+                    { '!bg-n-alpha-2 dark:!bg-n-slate-9/30': isOpen },
+                  ]"
+                />
+              </template>
+            </ComposeConversation>
+          </div>
         </div>
+        <ul
+          v-if="showReports"
+          class="m-0 flex max-h-72 list-none flex-col gap-1 overflow-y-auto no-scrollbar"
+          :class="{ 'items-center': isEffectivelyCollapsed }"
+        >
+          <SidebarGroup v-bind="reportsItem" />
+        </ul>
       </div>
     </section>
     <nav
-      class="grid overflow-y-scroll flex-grow gap-2 pb-5 no-scrollbar min-w-0"
+      class="grid overflow-y-scroll flex-grow gap-1 pt-2 pb-2 no-scrollbar min-w-0"
       :class="isEffectivelyCollapsed ? 'px-1' : 'px-2'"
     >
       <ul
