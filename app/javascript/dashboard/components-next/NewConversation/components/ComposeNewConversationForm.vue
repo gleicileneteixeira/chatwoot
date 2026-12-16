@@ -265,6 +265,22 @@ const handleInboxAction = ({ value, action, channelType, medium, ...rest }) => {
   state.attachedFiles = [];
 };
 
+// Caixa única para este contato: seleciona sozinho e não pergunta
+// "Via:" — o campo só aparece quando há mais de uma caixa para escolher.
+const hasSingleContactableInbox = computed(
+  () => contactableInboxesList.value.length === 1
+);
+
+watch(
+  [contactableInboxesList, () => props.targetInbox?.id],
+  ([inboxes, targetInboxId]) => {
+    if (inboxes.length === 1 && targetInboxId !== inboxes[0].id) {
+      handleInboxAction(inboxes[0]);
+    }
+  },
+  { immediate: true }
+);
+
 const removeSignatureFromMessage = () => {
   // Always remove the signature from message content when inbox/contact is removed
   // to ensure no leftover signature content remains
@@ -450,7 +466,7 @@ useKeyboardEvents({
       </div>
       <InboxEmptyState v-if="showNoInboxAlert" />
       <InboxSelector
-        v-else
+        v-else-if="!hasSingleContactableInbox"
         :target-inbox="targetInbox"
         :selected-contact="selectedContact"
         :show-inboxes-dropdown="showInboxesDropdown"

@@ -12,6 +12,10 @@ class TiktokLite::BridgeLoginService
   TAP_PATH = '/login/tap'
   SCREENSHOT_PATH = '/login/screenshot'
   TIMEOUT_SECONDS = 5
+  # Clicar na opção Email leva mais que uma leitura de estado: a ponte
+  # consulta o TikSocket e clica; 5s estourava e a tela dizia que não
+  # clicou mesmo com o clique a caminho.
+  EMAIL_TIMEOUT_SECONDS = 20
 
   # Detalhe da última falha (configuração faltando, HTTP da ponte ou
   # exceção), para a tela mostrar o motivo real e o próximo passo.
@@ -44,7 +48,7 @@ class TiktokLite::BridgeLoginService
   # (POST /login/email), que clica pelo botão detectado — sem o toque
   # por coordenada que errava quando a janela mudava de lugar.
   def request_email_code
-    response = post(EMAIL_PATH, {})
+    response = post(EMAIL_PATH, {}, timeout: EMAIL_TIMEOUT_SECONDS)
     return { ok: true } if response.is_a?(Net::HTTPSuccess)
 
     { ok: false, error: bridge_error_message(response) }
@@ -94,11 +98,11 @@ class TiktokLite::BridgeLoginService
 
   private
 
-  def http_for(uri)
+  def http_for(uri, timeout: TIMEOUT_SECONDS)
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = uri.scheme == 'https'
     http.open_timeout = TIMEOUT_SECONDS
-    http.read_timeout = TIMEOUT_SECONDS
+    http.read_timeout = timeout
     http
   end
 
@@ -113,7 +117,7 @@ class TiktokLite::BridgeLoginService
     http_for(uri).request(Net::HTTP::Get.new(uri.request_uri, headers))
   end
 
-  def post(path, body)
+  def post(path, body, timeout: TIMEOUT_SECONDS)
     return nil if bridge_url.blank? || bridge_token.blank?
 
     uri = URI.parse("#{bridge_url}#{path}")
@@ -122,7 +126,7 @@ class TiktokLite::BridgeLoginService
       headers.merge('Content-Type' => 'application/json')
     )
     request.body = body.to_json
-    http_for(uri).request(request)
+    http_for(uri, timeout: timeout).request(request)
   end
 
   def bridge_error_message(response)

@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, ref } from 'vue';
+import { nextTick, onBeforeUnmount, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAccount } from 'dashboard/composables/useAccount';
 
@@ -17,17 +17,61 @@ const { accountScopedRoute } = useAccount();
 const isOpen = ref(false);
 const term = ref('');
 const inputRef = ref(null);
+const buttonRef = ref(null);
+const panelStyle = ref({});
+
+const GAP = 8;
+const MAX_WIDTH = 448; // 28rem
+
+// A caixa abre logo abaixo da lupa, nunca no meio da tela. Em Conversas
+// ela fica dentro da coluna da esquerda (prévia de contatos), sem
+// ultrapassar para os lados; nas demais telas, alinhada à direita da
+// lupa e sempre dentro da janela (celular sem corte).
+const positionPanel = () => {
+  const button = buttonRef.value;
+  if (!button) return;
+  const rect = button.getBoundingClientRect();
+  const top = rect.bottom + GAP;
+  const column = button.closest('.conversations-list-wrap');
+  if (column) {
+    const columnRect = column.getBoundingClientRect();
+    panelStyle.value = {
+      top: `${top}px`,
+      left: `${columnRect.left + GAP}px`,
+      width: `${Math.min(Math.max(columnRect.width - GAP * 2, 0), MAX_WIDTH)}px`,
+    };
+    return;
+  }
+  const width = Math.min(MAX_WIDTH, window.innerWidth - GAP * 2);
+  const left = Math.min(
+    Math.max(rect.right - width, GAP),
+    window.innerWidth - width - GAP
+  );
+  panelStyle.value = {
+    top: `${top}px`,
+    left: `${left}px`,
+    width: `${width}px`,
+  };
+};
 
 const close = () => {
   isOpen.value = false;
+  window.removeEventListener('resize', positionPanel);
 };
 
 const open = async () => {
+  positionPanel();
   isOpen.value = true;
+  window.addEventListener('resize', positionPanel);
   await nextTick();
+  positionPanel();
   inputRef.value?.focus();
   inputRef.value?.select();
 };
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', positionPanel);
+});
 
 const submit = () => {
   const query = term.value.trim();
@@ -38,6 +82,7 @@ const submit = () => {
 
 <template>
   <button
+    ref="buttonRef"
     type="button"
     v-tooltip.top-end="$t('CHAT_LIST.SEARCH.GLOBAL')"
     :aria-label="$t('CHAT_LIST.SEARCH.GLOBAL')"
@@ -47,8 +92,9 @@ const submit = () => {
   >
     <span class="i-lucide-search size-4" />
   </button>
-  <!-- Campo flutuante fixo e centralizado: largura limitada à tela
-    (100vw - 2rem), então nunca é cortado, no desktop nem no celular. -->
+  <!-- Campo flutuante ancorado abaixo da lupa (posição calculada em
+    positionPanel; style inline é exceção orientada a dado, pois depende
+    da posição real do botão/coluna na tela). -->
   <Teleport to="body">
     <div v-if="isOpen" class="fixed inset-0 z-[100]">
       <div class="absolute inset-0 bg-n-alpha-black2" @click="close" />
@@ -56,7 +102,8 @@ const submit = () => {
         role="dialog"
         aria-modal="true"
         :aria-label="$t('CHAT_LIST.SEARCH.GLOBAL')"
-        class="absolute left-1/2 top-16 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-1 rounded-xl border border-n-weak bg-n-solid-1 p-1.5 shadow-lg"
+        :style="panelStyle"
+        class="absolute flex items-center gap-1 rounded-xl border border-n-weak bg-n-solid-1 p-1.5 shadow-lg"
         @keydown.esc.prevent="close"
       >
         <input
