@@ -100,6 +100,10 @@ class Api::V1::Accounts::DealsController < Api::V1::Accounts::BaseController
     # Permissões do atendente: "só os meus" recorta no servidor (principal
     # ou participante), e a exportação usa este mesmo escopo.
     deals = deals.visible_to_user(Current.user) if Current.account_user&.deal_visibility == 'mine'
+    # Números sem acesso: negócio do contato bloqueado some do quadro,
+    # da lista e da exportação (mesmo escopo).
+    blocked_ids = Current.account_user&.blocked_contact_ids
+    deals = deals.where.not(contact_id: blocked_ids) if blocked_ids.present?
     deals = deals.where(pipeline_id: params[:pipeline_id]) if params[:pipeline_id].present?
     deals = deals.where(stage_id: params[:stage_id]) if params[:stage_id].present?
     deals = deals.where(status: params[:status]) if params[:status].present?

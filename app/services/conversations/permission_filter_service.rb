@@ -49,7 +49,7 @@ class Conversations::PermissionFilterService
     allowed_ids = (internal_access_ids + internal_participant_ids + inbox_access_ids + team_access_ids).uniq
     return base_scope.none if allowed_ids.empty?
 
-    apply_conversation_visibility(base_scope.where(id: allowed_ids))
+    apply_conversation_visibility(exclude_blocked_phones(base_scope.where(id: allowed_ids)))
   end
 
   # Permissões do atendente: quais conversas ele vê. Vale aqui, no
@@ -67,8 +67,18 @@ class Conversations::PermissionFilterService
     end
   end
 
+  # Números sem acesso (permissões do atendente): a conversa some da
+  # lista, do Leads, da busca e dos contadores, porque todos passam
+  # por aqui.
+  def exclude_blocked_phones(scope)
+    blocked_ids = account_user&.blocked_contact_ids
+    return scope if blocked_ids.blank?
+
+    scope.where.not(contact_id: blocked_ids)
+  end
+
   def account_user
-    AccountUser.find_by(account_id: account.id, user_id: user.id)
+    @account_user ||= AccountUser.find_by(account_id: account.id, user_id: user.id)
   end
 
   def user_role

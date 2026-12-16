@@ -37,6 +37,7 @@ const loadAgents = async () => {
       ...agent,
       tabs: [...(agent.tabs || AGENT_PERMISSION_TABS)],
       inbox_ids: [...(agent.inbox_ids || [])],
+      blocked_phones_text: (agent.blocked_phones || []).join('\n'),
     }));
   } catch (error) {
     useAlert(t('AGENT_PERMISSIONS.API.ERROR'));
@@ -74,11 +75,13 @@ const saveAgent = async agent => {
       conversation_visibility: agent.conversation_visibility,
       deal_visibility: agent.deal_visibility,
       can_delete_deals: agent.can_delete_deals,
+      blocked_phones: agent.blocked_phones_text,
       inbox_ids: agent.inbox_ids,
     });
     Object.assign(agent, data.payload, {
       tabs: [...data.payload.tabs],
       inbox_ids: [...data.payload.inbox_ids],
+      blocked_phones_text: (data.payload.blocked_phones || []).join('\n'),
     });
     useAlert(t('AGENT_PERMISSIONS.API.SUCCESS'));
   } catch (error) {
@@ -256,6 +259,21 @@ const sortedInboxes = computed(() =>
                   <span>{{ t('AGENT_PERMISSIONS.CAN_DELETE_DEALS') }}</span>
                 </label>
               </fieldset>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <h2 class="text-heading-3 text-n-slate-12">
+                {{ t('AGENT_PERMISSIONS.BLOCKED_PHONES_TITLE') }}
+              </h2>
+              <p class="text-body-main text-n-slate-11">
+                {{ t('AGENT_PERMISSIONS.BLOCKED_PHONES_HINT') }}
+              </p>
+              <textarea
+                v-model="agent.blocked_phones_text"
+                rows="3"
+                class="w-full rounded-lg border border-n-weak bg-n-alpha-1 px-3 py-2 text-body-main text-n-slate-12"
+                :placeholder="t('AGENT_PERMISSIONS.BLOCKED_PHONES_PLACEHOLDER')"
+              />
             </div>
 
             <div class="flex justify-end">

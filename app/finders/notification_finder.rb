@@ -35,6 +35,7 @@ class NotificationFinder
     filter_snoozed_notifications
     filter_read_notifications
     filter_unanswered_conversations
+    filter_blocked_phones
   end
 
   def find_all_notifications
@@ -62,6 +63,19 @@ class NotificationFinder
     @notifications = @notifications.where(
       'EXISTS (SELECT 1 FROM conversations WHERE conversations.id = notifications.primary_actor_id ' \
       'AND conversations.waiting_since IS NOT NULL)'
+    )
+  end
+
+  # Números sem acesso: notificação de conversa bloqueada não aparece
+  # nem conta no sino.
+  def filter_blocked_phones
+    account_user = @current_account.account_users.find_by(user_id: @current_user.id)
+    blocked_ids = account_user&.blocked_contact_ids
+    return if blocked_ids.blank?
+
+    @notifications = @notifications.where(
+      'NOT EXISTS (SELECT 1 FROM conversations WHERE conversations.id = notifications.primary_actor_id ' \
+      'AND conversations.contact_id IN (?))', blocked_ids
     )
   end
 

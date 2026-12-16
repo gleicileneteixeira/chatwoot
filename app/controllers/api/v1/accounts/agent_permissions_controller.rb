@@ -36,6 +36,7 @@ class Api::V1::Accounts::AgentPermissionsController < Api::V1::Accounts::BaseCon
       conversation_visibility: account_user.conversation_visibility,
       deal_visibility: account_user.deal_visibility,
       can_delete_deals: account_user.can_delete_deals?,
+      blocked_phones: account_user.blocked_phones,
       inbox_ids: inbox_ids_for(account_user)
     }
   end
@@ -54,8 +55,17 @@ class Api::V1::Accounts::AgentPermissionsController < Api::V1::Accounts::BaseCon
       'tabs' => tabs,
       'conversation_visibility' => sanitized_value(params[:conversation_visibility], AccountUser::CONVERSATION_VISIBILITIES),
       'deal_visibility' => sanitized_value(params[:deal_visibility], AccountUser::DEAL_VISIBILITIES),
-      'can_delete_deals' => params[:can_delete_deals] == true
+      'can_delete_deals' => params[:can_delete_deals] == true,
+      'blocked_phones' => sanitized_blocked_phones
     }
+  end
+
+  # Aceita lista ou texto com um número por linha/vírgula, com ou sem
+  # máscara/DDI. Guarda só dígitos, sem repetir, no máximo 200.
+  def sanitized_blocked_phones
+    raw = params[:blocked_phones]
+    list = raw.is_a?(Array) ? raw : raw.to_s.split(/[\n,;]+/)
+    list.map { |phone| AccountUser.normalize_phone(phone) }.reject { |digits| digits.length < 8 }.uniq.first(200)
   end
 
   def sanitized_value(value, allowed)

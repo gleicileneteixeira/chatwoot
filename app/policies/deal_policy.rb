@@ -4,6 +4,8 @@ class DealPolicy < ApplicationPolicy
   end
 
   def show?
+    return false if @account_user.blocked_contact?(record.contact)
+
     @account_user.administrator? || @account_user.agent?
   end
 
@@ -12,6 +14,8 @@ class DealPolicy < ApplicationPolicy
   end
 
   def update?
+    return false if @account_user.blocked_contact?(record.contact)
+
     @account_user.administrator? || @account_user.agent?
   end
 

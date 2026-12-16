@@ -162,6 +162,9 @@
       "SUCCESS": "Permissions saved",
       "ERROR": "Could not save permissions",
       "NO_TAB": "Leave at least one tab checked"
-    }
+    },
+    "BLOCKED_PHONES_TITLE": "Numbers without access",
+    "BLOCKED_PHONES_HINT": "One number per line, with or without country code or formatting. Conversations and deals from these numbers disappear for this agent everywhere: list, Leads, Kanban, search, notifications and counters.",
+    "BLOCKED_PHONES_PLACEHOLDER": "E.g. +1 555 000 1234"
   }
 }

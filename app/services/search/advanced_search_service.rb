@@ -146,6 +146,7 @@ class Search::AdvancedSearchService
     return Deal.none.page(page).per(per_page) unless can_see_deals?
 
     scope = current_account.deals.includes(:contact, :pipeline, :stage, :assignee)
+    scope = exclude_blocked_contacts(scope)
     scope = apply_deal_visibility(scope) if deal_visibility_restricted?
     scope = apply_deal_query(scope) if search_query.present?
     scope = scope.where(pipeline_id: params[:pipeline_id]) if params[:pipeline_id].present?
@@ -205,6 +206,15 @@ class Search::AdvancedSearchService
     )
   end
 
+  # Números sem acesso: negócio/tarefa do contato bloqueado não
+  # aparece na busca.
+  def exclude_blocked_contacts(scope)
+    blocked_ids = account_user&.blocked_contact_ids
+    return scope if blocked_ids.blank?
+
+    scope.where.not(contact_id: blocked_ids)
+  end
+
   def apply_deal_visibility(scope)
     responsible_scope(scope, current_user.id)
   end
@@ -216,6 +226,7 @@ class Search::AdvancedSearchService
                            .where(kind: 'activity')
                            .where.not(deal_id: nil)
                            .includes(:contact, deal: [:pipeline, :stage, :assignee])
+    scope = exclude_blocked_contacts(scope)
     scope = apply_task_visibility(scope) if deal_visibility_restricted?
     scope = apply_task_query(scope) if search_query.present?
     scope = apply_task_status(scope)

@@ -162,6 +162,9 @@
       "SUCCESS": "Permissões salvas",
       "ERROR": "Não foi possível salvar as permissões",
       "NO_TAB": "Deixe pelo menos uma aba marcada"
-    }
+    },
+    "BLOCKED_PHONES_TITLE": "Números sem acesso",
+    "BLOCKED_PHONES_HINT": "Um número por linha, com ou sem DDI e máscara. As conversas e negócios desses números somem para este atendente em tudo: lista, Leads, Kanban, busca, notificações e contadores.",
+    "BLOCKED_PHONES_PLACEHOLDER": "Ex.: 31 99999-9999"
   }
 }

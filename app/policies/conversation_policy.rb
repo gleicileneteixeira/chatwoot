@@ -9,6 +9,7 @@ class ConversationPolicy < ApplicationPolicy
 
   def show?
     return true if administrator? || agent_bot?
+    return false if account_user&.blocked_contact?(record.contact)
     return false unless agent_can_view_conversation? || participant_access?
 
     conversation_visibility_allows?

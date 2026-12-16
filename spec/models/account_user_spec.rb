@@ -124,4 +124,26 @@ RSpec.describe AccountUser do
       expect(invalidator).to have_received(:user_visibility_changed!).with(user_id: user.id).twice
     end
   end
+
+  describe 'blocked phones (números sem acesso)' do
+    it 'matches with or without country code, mask and the ninth digit' do
+      account_user.update!(agent_permissions: { 'blocked_phones' => ['(31) 98888-7777'] })
+      contact = create(:contact, account: account_user.account, phone_number: '+5531988887777')
+      old_format = create(:contact, account: account_user.account, phone_number: '+553188887777')
+      other = create(:contact, account: account_user.account, phone_number: '+5531977776666')
+
+      expect(account_user.blocked_contact?(contact)).to be(true)
+      expect(account_user.blocked_contact?(old_format)).to be(true)
+      expect(account_user.blocked_contact?(other)).to be(false)
+      expect(account_user.blocked_contact_ids).to contain_exactly(contact.id, old_format.id)
+    end
+
+    it 'never blocks an administrator' do
+      account_user.update!(role: :administrator, agent_permissions: { 'blocked_phones' => ['31988887777'] })
+      contact = create(:contact, account: account_user.account, phone_number: '+5531988887777')
+
+      expect(account_user.blocked_phones).to eq([])
+      expect(account_user.blocked_contact?(contact)).to be(false)
+    end
+  end
 end

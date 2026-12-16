@@ -105,7 +105,69 @@ class AccountUser < ApplicationRecord
     administrator? || agent_permissions&.dig('can_delete_deals') == true
   end
 
+  # Números sem acesso: telefones que este atendente não pode ver de
+  # jeito nenhum (conversa, negócio, busca, notificação, contador).
+  # Guardados só com dígitos; a comparação aceita com/sem DDI, com/sem
+  # máscara e com/sem o 9 do celular brasileiro. Administradora nunca
+  # é bloqueada.
+  def blocked_phones
+    return [] if administrator?
+
+    Array(agent_permissions&.dig('blocked_phones')).map { |phone| self.class.normalize_phone(phone) }.reject(&:blank?).uniq
+  end
+
+  def self.normalize_phone(phone)
+    phone.to_s.gsub(/\D/, '')
+  end
+
+  def self.phone_variants(phone)
+    digits = normalize_phone(phone)
+    return [] if digits.blank?
+
+    variants = [digits]
+    national = digits.start_with?('55') && digits.length > 11 ? digits[2..] : digits
+    variants << national
+    variants << "55#{national}" if national.length.in?([10, 11])
+    if national.length == 11 && national[2] == '9'
+      without_nine = national[0, 2] + national[3..]
+      variants << without_nine << "55#{without_nine}"
+    elsif national.length == 10
+      with_nine = "#{national[0, 2]}9#{national[2..]}"
+      variants << with_nine << "55#{with_nine}"
+    end
+    variants.uniq
+  end
+
+  def blocked_phone_variants
+    blocked_phones.flat_map { |phone| self.class.phone_variants(phone) }.uniq
+  end
+
+  # Contatos da conta cujo telefone/identificador bate com um número
+  # bloqueado. É a lista que some de todas as superfícies.
+  def blocked_contact_ids
+    variants = blocked_phone_variants
+    return [] if variants.empty?
+
+    account.contacts.where(
+      "regexp_replace(COALESCE(contacts.phone_number, ''), '\\D', '', 'g') IN (:variants) OR " \
+      "regexp_replace(COALESCE(contacts.identifier, ''), '\\D', '', 'g') IN (:variants)",
+      variants: variants
+    ).pluck(:id)
+  end
+
+  def blocked_contact?(contact)
+    return false if blocked_phones.empty? || contact.nil?
+
+    variants = blocked_phone_variants
+    [contact.phone_number, contact.identifier].any? do |value|
+      digits = self.class.normalize_phone(value)
+      digits.present? && variants.include?(digits)
+    end
+  end
+
   # O que o front recebe no payload do usuário atual, já normalizado.
+  # Os números bloqueados NÃO vão para o atendente: quem configura é a
+  # administradora, na tela de permissões.
   def agent_permission_settings
     {
       tabs: allowed_tabs,
@@ -139,7 +201,7 @@ class AccountUser < ApplicationRecord
   end
 
   def filtered_unread_count_visibility_changed?
-    previous_changes.key?('role') || previous_changes.key?('custom_role_id')
+    previous_changes.key?('role') || previous_changes.key?('custom_role_id') || previous_changes.key?('agent_permissions')
   end
 
   def invalidate_filtered_unread_count_visibility
