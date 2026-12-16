@@ -606,6 +606,18 @@ const longPressStartPoint = ref(null);
 const longPressPoint = ref(null);
 const longPressTarget = ref(null);
 
+// Swipe para a direita (estilo WhatsApp no celular): arrastar a mensagem
+// revela a setinha e, soltando depois do limite, abre o responder citando.
+const SWIPE_REPLY_THRESHOLD = 56;
+const SWIPE_MAX_OFFSET = 72;
+const swipeStartPoint = ref(null);
+const swipeOffset = ref(0);
+const swipeEngaged = ref(false);
+
+const canSwipeReply = computed(
+  () => contextMenuEnabledOptions.value.replyTo && !props.isForwardSelectionActive
+);
+
 function openContextMenu(e) {
   const shouldSkipContextMenu =
     e.target?.classList.contains('skip-context-menu') ||
@@ -671,6 +683,9 @@ function handleTouchStart(e) {
   if (e.touches?.length !== 1) return;
   const point = getTouchPoint(e);
   if (!point) return;
+  swipeStartPoint.value = { x: point.pageX, y: point.pageY };
+  swipeOffset.value = 0;
+  swipeEngaged.value = false;
   longPressStartPoint.value = { x: point.pageX, y: point.pageY };
   longPressPoint.value = point;
   longPressTarget.value = e.target;
@@ -679,9 +694,25 @@ function handleTouchStart(e) {
 }
 
 function handleTouchMove(e) {
-  if (!longPressStartPoint.value) return;
   const point = getTouchPoint(e);
   if (!point) return;
+
+  if (canSwipeReply.value && swipeStartPoint.value) {
+    const swipeX = point.pageX - swipeStartPoint.value.x;
+    const swipeY = Math.abs(point.pageY - swipeStartPoint.value.y);
+    if (!swipeEngaged.value && swipeX > 12 && swipeX > swipeY * 1.5) {
+      swipeEngaged.value = true;
+      cancelLongPress();
+    }
+    if (swipeEngaged.value) {
+      // Gesto horizontal assumido: não rola a conversa junto.
+      e.preventDefault();
+      swipeOffset.value = Math.max(0, Math.min(swipeX, SWIPE_MAX_OFFSET));
+      return;
+    }
+  }
+
+  if (!longPressStartPoint.value) return;
   const deltaX = Math.abs(point.pageX - longPressStartPoint.value.x);
   const deltaY = Math.abs(point.pageY - longPressStartPoint.value.y);
   if (deltaX > 10 || deltaY > 10) {
@@ -691,11 +722,23 @@ function handleTouchMove(e) {
   longPressPoint.value = point;
 }
 
+function resetSwipe() {
+  swipeStartPoint.value = null;
+  swipeOffset.value = 0;
+  swipeEngaged.value = false;
+}
+
 function handleTouchEnd() {
+  if (swipeEngaged.value && swipeOffset.value >= SWIPE_REPLY_THRESHOLD) {
+    navigator.vibrate?.(10);
+    handleReplyTo();
+  }
+  resetSwipe();
   cancelLongPress();
 }
 
 function handleTouchCancel() {
+  resetSwipe();
   cancelLongPress();
 }
 
@@ -849,7 +892,7 @@ provideMessageContext({
         }"
         @contextmenu="openContextMenu($event)"
         @touchstart.passive="handleTouchStart"
-        @touchmove.passive="handleTouchMove"
+        @touchmove="handleTouchMove"
         @touchend.passive="handleTouchEnd"
         @touchcancel.passive="handleTouchCancel"
       >
@@ -864,8 +907,17 @@ provideMessageContext({
             @change="emit('toggle-forward-selection', props.id)"
           />
         </div>
+        <span
+          v-if="swipeOffset > 0"
+          class="i-lucide-reply size-5 shrink-0 self-center text-n-slate-11"
+          :style="{ opacity: Math.min(swipeOffset / SWIPE_REPLY_THRESHOLD, 1) }"
+        />
         <div
           class="relative inline-flex flex-col max-w-full"
+          :style="{
+            transform: `translateX(${swipeOffset}px)`,
+            transition: swipeEngaged ? 'none' : 'transform 0.18s ease',
+          }"
           :class="{
             'w-full': variant === MESSAGE_VARIANTS.EMAIL,
           }"

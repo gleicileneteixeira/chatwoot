@@ -205,12 +205,22 @@ const pauseRecording = () => {
 };
 
 const resumeRecording = () => {
+  pausePlayingMedia();
   if (isRecording.value) {
     record.value?.resumeRecording?.();
   }
 };
 
+// Estilo WhatsApp: começar a gravar pausa qualquer áudio/vídeo tocando
+// na tela, para a gravação não sair com o outro áudio junto.
+const pausePlayingMedia = () => {
+  document.querySelectorAll('audio, video').forEach(media => {
+    if (!media.paused) media.pause();
+  });
+};
+
 const startRecording = async () => {
+  pausePlayingMedia();
   try {
     await record.value.startRecording();
     if (isUnmounting) {

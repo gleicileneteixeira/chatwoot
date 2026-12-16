@@ -259,6 +259,11 @@ const playOrPause = () => {
   }
 };
 
+// Pausa externa (ex.: começar a gravar um áudio) também volta o ícone.
+const onPause = () => {
+  isPlaying.value = false;
+};
+
 const onEnd = () => {
   isPlaying.value = false;
   currentTime.value = 0;
@@ -339,6 +344,7 @@ onBeforeUnmount(() => {
     @loadeddata="clearMetadataTimer"
     @canplay="clearMetadataTimer"
     @timeupdate="onTimeUpdate"
+    @pause="onPause"
     @ended="onEnd"
     @error="handlePlaybackError"
     @stalled="handlePlaybackError"
