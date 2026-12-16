@@ -15,7 +15,7 @@ class ManifestController < ActionController::Base
       scope: '/',
       lang: 'pt-BR',
       display: 'standalone',
-      background_color: InstallationBranding.color,
+      background_color: InstallationBranding.background_color,
       theme_color: InstallationBranding.color
     }
   end

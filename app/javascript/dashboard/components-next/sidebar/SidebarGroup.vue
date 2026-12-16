@@ -18,6 +18,8 @@ const props = defineProps({
   name: { type: String, required: true },
   label: { type: String, required: true },
   icon: { type: [String, Object, Function], default: null },
+  // Animação leve do ícone no hover (estilo Muse), só motion-safe.
+  iconAnimation: { type: String, default: '' },
   to: { type: Object, default: null },
   activeOn: { type: Array, default: () => [] },
   children: { type: Array, default: undefined },
@@ -334,7 +336,7 @@ watch(
           ref="triggerRef"
           :to="to && !hasChildren ? to : undefined"
           type="button"
-          class="flex items-center justify-center size-10 rounded-lg"
+          class="group flex items-center justify-center size-10 rounded-lg"
           :class="{
             'text-n-slate-12 bg-n-alpha-2': isActive || hasActiveChild,
             'text-n-slate-11 hover:bg-n-alpha-2': !isActive && !hasActiveChild,
@@ -342,7 +344,7 @@ watch(
           :title="label"
           @click="hasChildren ? handleCollapsedClick() : undefined"
         >
-          <Icon v-if="icon" :icon="icon" class="size-4" />
+          <Icon v-if="icon" :icon="icon" class="size-4" :class="iconAnimation" />
         </component>
         <SidebarCollapsedPopover
           v-if="hasChildren && isPopoverOpen"
@@ -365,6 +367,7 @@ watch(
       <div class="group/sidebar-section min-w-0">
         <SidebarGroupHeader
           :icon
+          :icon-animation="iconAnimation"
           :name
           :label
           :to

@@ -10,7 +10,7 @@ class SuperAdmin::InstanceStatusesController < SuperAdmin::ApplicationController
   end
 
   def chatwoot_edition
-    @metrics['ViperChat edition'] = if ChatwootApp.enterprise?
+    @metrics['ATTO CRM edition'] = if ChatwootApp.enterprise?
                                      'Enterprise'
                                    elsif ChatwootApp.custom?
                                      'Custom'
@@ -24,7 +24,7 @@ class SuperAdmin::InstanceStatusesController < SuperAdmin::ApplicationController
   end
 
   def chatwoot_version
-    @metrics['ViperChat version'] = Chatwoot.config[:version]
+    @metrics['ATTO CRM version'] = Chatwoot.config[:version]
   end
 
   def sha

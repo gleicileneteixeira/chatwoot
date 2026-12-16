@@ -57,13 +57,21 @@ const install = async () => {
   if (outcome === 'accepted') isInstalled.value = true;
 };
 
+const DISMISS_DAYS = 30;
+
 const dismiss = () => {
   isDismissed.value = true;
-  LocalStorage.set(dismissalKey.value, true);
+  LocalStorage.set(dismissalKey.value, Date.now());
 };
 
 onMounted(() => {
-  isDismissed.value = Boolean(LocalStorage.get(dismissalKey.value));
+  const dismissedAt = LocalStorage.get(dismissalKey.value);
+  // Valor antigo (true) era dispensa permanente: continua dispensado.
+  // Valor novo é o instante do fechamento: só volta depois de 30 dias.
+  isDismissed.value =
+    dismissedAt === true ||
+    (typeof dismissedAt === 'number' &&
+      Date.now() - dismissedAt < DISMISS_DAYS * 24 * 60 * 60 * 1000);
   isInstalled.value = isStandalone();
   window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
   window.addEventListener('appinstalled', onAppInstalled);
@@ -81,31 +89,37 @@ onUnmounted(() => {
       v-if="shouldShow"
       role="status"
       aria-live="polite"
-      class="mx-2 mt-2 mb-1 flex min-h-16 items-center gap-3 rounded-2xl border border-n-brand/20 bg-n-brand/10 px-3 py-2.5 text-n-slate-12 dark:bg-n-brand/15"
+      class="mx-2 mt-1.5 mb-1 flex h-10 items-center gap-2 rounded-full border border-n-brand/20 bg-n-brand/10 pr-1 pl-3 text-n-slate-12 dark:bg-n-brand/15"
     >
       <span
-        class="i-lucide-smartphone size-7 flex-shrink-0 text-n-brand"
+        class="i-lucide-smartphone size-5 flex-shrink-0 text-n-brand"
         aria-hidden="true"
       />
-      <div class="min-w-0 flex-1 text-sm leading-5">
-        <p class="m-0 font-medium">
-          {{ $t('CHAT_LIST.INSTALL_APP.TITLE') }}
-        </p>
-        <button
-          v-if="deferredPrompt"
-          type="button"
-          class="font-semibold text-n-brand hover:underline"
-          @click="install"
-        >
-          {{ $t('CHAT_LIST.INSTALL_APP.INSTALL') }}
-        </button>
-        <p v-else class="m-0 text-n-slate-11">
-          {{ $t('CHAT_LIST.INSTALL_APP.IOS_INSTRUCTIONS') }}
-        </p>
-      </div>
+      <p
+        class="m-0 min-w-0 flex-1 truncate text-[13px] leading-5 font-medium"
+        :title="
+          deferredPrompt
+            ? $t('CHAT_LIST.INSTALL_APP.TITLE')
+            : $t('CHAT_LIST.INSTALL_APP.IOS_INSTRUCTIONS')
+        "
+      >
+        {{
+          deferredPrompt
+            ? $t('CHAT_LIST.INSTALL_APP.TITLE_SHORT')
+            : $t('CHAT_LIST.INSTALL_APP.IOS_INSTRUCTIONS')
+        }}
+      </p>
+      <button
+        v-if="deferredPrompt"
+        type="button"
+        class="h-8 flex-shrink-0 rounded-full bg-n-brand px-3 text-[13px] font-semibold whitespace-nowrap text-white transition hover:brightness-110"
+        @click="install"
+      >
+        {{ $t('CHAT_LIST.INSTALL_APP.INSTALL_SHORT') }}
+      </button>
       <button
         type="button"
-        class="grid size-8 flex-shrink-0 place-items-center rounded-lg text-n-slate-11 transition-colors hover:bg-n-brand/10 hover:text-n-brand"
+        class="grid size-8 flex-shrink-0 place-items-center rounded-full text-n-slate-11 transition-colors hover:bg-n-brand/10 hover:text-n-brand"
         :aria-label="$t('CHAT_LIST.INSTALL_APP.CLOSE')"
         @click="dismiss"
       >

@@ -575,7 +575,8 @@
       "CANCEL": "Cancelar",
       "SENDING": "Enviando...",
       "SENT": "Resposta enviada",
-      "ERROR": "Não consegui enviar. Abra a conversa e tente de novo."
+      "ERROR": "Não consegui enviar. Abra a conversa e tente de novo.",
+      "ERROR_DETAIL": "Não consegui enviar (%{detail}). Abra a conversa e tente de novo."
     }
   },
   "EMAIL_TRANSCRIPT": {

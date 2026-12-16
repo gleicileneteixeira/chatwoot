@@ -18,7 +18,9 @@
     },
     "INSTALL_APP": {
       "TITLE": "Install the app on this device to get message notifications.",
+      "TITLE_SHORT": "Install the app to get notifications",
       "INSTALL": "Install app",
+      "INSTALL_SHORT": "Install",
       "IOS_INSTRUCTIONS": "On iPhone: tap Share, then \"Add to Home Screen\".",
       "CLOSE": "Dismiss install suggestion"
     },
@@ -28,10 +30,10 @@
     "SEARCH": {
       "INPUT": "Search for People, Chats, Saved Replies ..",
       "GLOBAL": "Search everything",
-      "QUICK_PLACEHOLDER": "Name or end of phone number...",
-      "PLACEHOLDER_OR_NEW": "Search or start a new conversation"
+      "QUICK_PLACEHOLDER": "Name or end of phone number..."
     },
     "FILTER_ALL": "All",
+    "TABS_MENU_LABEL": "All tabs",
     "ASSIGNEE_TYPE_TABS": {
       "waiting": "Unanswered",
       "me": "Mine",

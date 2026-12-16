@@ -63,6 +63,7 @@ class MessageApi extends ApiClient {
   }
 
   create({
+    accountId,
     conversationId,
     message,
     private: isPrivate,
@@ -81,9 +82,16 @@ class MessageApi extends ApiClient {
     const normalizedContentAttributes =
       contentAttributes || contentAttributesSnake;
     const normalizedContentType = contentType || contentTypeSnake;
+    // accountId explícito (resposta pela notificação): a conta vem da
+    // notificação, não da rota aberta — sem conta na rota a URL saía
+    // sem /accounts/N (404) e em outra conta podia cair na conversa de
+    // mesmo número da conta errada.
+    const baseUrl = accountId
+      ? `${this.apiVersion}/accounts/${accountId}/conversations`
+      : this.url;
     return axios({
       method: 'post',
-      url: `${this.url}/${conversationId}/messages`,
+      url: `${baseUrl}/${conversationId}/messages`,
       data: buildCreatePayload({
         message,
         isPrivate,

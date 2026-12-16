@@ -481,7 +481,8 @@
       "CANCEL": "Cancel",
       "SENDING": "Sending...",
       "SENT": "Reply sent",
-      "ERROR": "Could not send. Open the conversation and try again."
+      "ERROR": "Could not send. Open the conversation and try again.",
+      "ERROR_DETAIL": "Could not send (%{detail}). Open the conversation and try again."
     }
   },
   "EMAIL_TRANSCRIPT": {

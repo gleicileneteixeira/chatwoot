@@ -69,9 +69,9 @@ export const getters = {
   get: $state => $state,
   isOnChatwootCloud: $state => $state.deploymentEnv === 'cloud',
   isACustomBrandedInstance: $state =>
-    !['ViperChat', 'Chatwoot'].includes($state.installationName),
+    !['ViperChat', 'ATTO CRM', 'Chatwoot'].includes($state.installationName),
   isAChatwootInstance: $state =>
-    ['ViperChat', 'Chatwoot'].includes($state.installationName),
+    ['ViperChat', 'ATTO CRM', 'Chatwoot'].includes($state.installationName),
 };
 
 export const actions = {};

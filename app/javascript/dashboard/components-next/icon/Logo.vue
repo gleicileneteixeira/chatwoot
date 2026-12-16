@@ -8,8 +8,8 @@ const attrs = useAttrs();
 const globalConfig = useMapGetter('globalConfig/get');
 const { uiSettings } = useUISettings();
 
-// The chosen mode is a color + logo package: Viper/Chatwoot show their own
-// logo, Glow/Custom show the installation logo.
+// The chosen mode is a color + logo package: Chatwoot shows its own
+// logo, ATTO CRM/Glow/Custom show the installation logo.
 const logoSource = computed(() =>
   resolveBrandLogo(uiSettings.value, globalConfig.value, 'logoThumbnail')
 );

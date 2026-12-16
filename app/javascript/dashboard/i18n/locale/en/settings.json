@@ -282,7 +282,7 @@
   },
   "THEME_SETTINGS": {
     "TITLE": "Change theme",
-    "DESCRIPTION": "Personalize your ViperChat experience",
+    "DESCRIPTION": "Personalize your experience",
     "APPEARANCE": {
       "LABEL": "Appearance",
       "SYSTEM": "System",
@@ -291,6 +291,7 @@
     },
     "BRAND": {
       "LABEL": "Primary color",
+      "ATTO": "ATTO CRM",
       "CHATWOOT": "Chatwoot",
       "CUSTOM": "Custom"
     },
@@ -332,6 +333,11 @@
     "MESSAGES": {
       "SAVED": "Theme saved successfully",
       "ERROR": "Unable to save theme"
+    },
+    "SIDEBAR": {
+      "LABEL": "Sidebar",
+      "TOTALLY_HIDDEN": "Sidebar fully hidden",
+      "TOTALLY_HIDDEN_HINT": "On: only the dot button stays; clicking opens the collapsed sidebar and it hides itself 5 seconds after the mouse leaves. Off: the collapsed sidebar stays visible."
     }
   },
   "APP_GLOBAL": {

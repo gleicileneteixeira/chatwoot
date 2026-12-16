@@ -317,6 +317,7 @@ const showDirectNotification = (title, options) => {
       window.dispatchEvent(
         new CustomEvent('notification-quick-reply', {
           detail: {
+            accountId: options.data.accountId,
             conversationId: options.data.conversationId,
             title: options.data.title || title,
             body: options.data.body || options.body || '',

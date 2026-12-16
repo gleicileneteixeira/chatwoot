@@ -26,13 +26,13 @@ const displayUnreadCount = computed(() =>
     :to="to"
     :title="isCollapsed ? label : undefined"
     :aria-label="label"
-    class="flex items-center gap-2 rounded-lg p-1 text-n-slate-11 hover:bg-n-alpha-1 hover:text-n-slate-12 min-w-0"
+    class="group flex items-center gap-2 rounded-lg p-1 text-n-slate-11 hover:bg-n-alpha-1 hover:text-n-slate-12 min-w-0"
     :class="isCollapsed ? 'justify-center' : 'w-full'"
     active-class="bg-n-alpha-2 text-n-slate-12"
     @click="emit('navigate')"
   >
     <span class="relative grid size-8 flex-shrink-0 place-content-center">
-      <span class="i-lucide-bell size-4" />
+      <span class="i-lucide-bell size-4 origin-top motion-safe:group-hover:animate-sidebar-bell" />
       <span
         v-if="isCollapsed && normalizedUnreadCount"
         data-test-id="sidebar-notifications-badge"

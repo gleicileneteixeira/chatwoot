@@ -18,7 +18,9 @@
     },
     "INSTALL_APP": {
       "TITLE": "Instale o aplicativo neste aparelho para receber as notificações de mensagens.",
+      "TITLE_SHORT": "Instale o app para receber notificações",
       "INSTALL": "Instalar aplicativo",
+      "INSTALL_SHORT": "Instalar",
       "IOS_INSTRUCTIONS": "No iPhone: toque em Compartilhar e depois em \"Adicionar à Tela de Início\".",
       "CLOSE": "Fechar sugestão de instalação"
     },
@@ -28,10 +30,10 @@
     "SEARCH": {
       "INPUT": "Pesquisar pessoas, conversas, respostas salvas ..",
       "GLOBAL": "Pesquisar em tudo",
-      "QUICK_PLACEHOLDER": "Nome ou final do telefone...",
-      "PLACEHOLDER_OR_NEW": "Pesquisar ou começar uma nova conversa"
+      "QUICK_PLACEHOLDER": "Nome ou final do telefone..."
     },
     "FILTER_ALL": "Todos",
+    "TABS_MENU_LABEL": "Todas as abas",
     "ASSIGNEE_TYPE_TABS": {
       "waiting": "Não respondidas",
       "me": "Minhas",

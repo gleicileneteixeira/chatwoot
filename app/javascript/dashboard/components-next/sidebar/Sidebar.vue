@@ -148,6 +148,7 @@ const {
   snapToCollapsed,
   snapToExpanded,
   snapToDot,
+  sidebarTotallyHidden,
   COLLAPSED_THRESHOLD,
   MIN_WIDTH,
 } = useSidebarResize();
@@ -156,7 +157,7 @@ const {
 // só destaca a própria bolinha; clicar nela abre a barra recolhida.
 // Para sumir de volta: clicar no botão equivalente no rodapé da barra
 // ou esperar o tempo abaixo sem interação com ela.
-const SIDEBAR_AUTO_DOT_DELAY_MS = 15_000;
+const SIDEBAR_AUTO_DOT_DELAY_MS = 5_000;
 
 const isDotMode = computed(() => !isMobile.value && sidebarMode.value === 'dot');
 
@@ -196,7 +197,12 @@ const returnToDot = () => {
 };
 
 const checkAutoDot = () => {
-  if (!openedFromDot.value || isMobile.value || sidebarMode.value === 'dot') {
+  if (
+    !openedFromDot.value ||
+    !sidebarTotallyHidden.value ||
+    isMobile.value ||
+    sidebarMode.value === 'dot'
+  ) {
     stopAutoDotTimer();
     return;
   }
@@ -227,7 +233,12 @@ const checkAutoDot = () => {
 
 const startAutoDotTimer = () => {
   stopAutoDotTimer();
-  if (!openedFromDot.value || isMobile.value || sidebarMode.value === 'dot') {
+  if (
+    !openedFromDot.value ||
+    !sidebarTotallyHidden.value ||
+    isMobile.value ||
+    sidebarMode.value === 'dot'
+  ) {
     return;
   }
   markSidebarInteraction();
@@ -235,6 +246,19 @@ const startAutoDotTimer = () => {
 };
 
 watch([openedFromDot, isMobile, sidebarMode], startAutoDotTimer);
+
+// Ligar "menu lateral totalmente oculto" nas configurações arma o
+// retorno automático: mouse saiu do rumo, 5 segundos e volta a bolinha.
+// Desligar desarma na hora (o recolhido fica fixo).
+watch(sidebarTotallyHidden, hidden => {
+  if (hidden && sidebarMode.value !== 'dot') {
+    openedFromDot.value = true;
+    markSidebarInteraction();
+  } else if (!hidden) {
+    openedFromDot.value = false;
+    stopAutoDotTimer();
+  }
+});
 onBeforeUnmount(stopAutoDotTimer);
 
 const pinCollapsedSidebar = () => {
@@ -542,6 +566,7 @@ const menuItems = computed(() => {
       name: 'Conversation',
       label: t('SIDEBAR.CONVERSATIONS'),
       icon: 'i-lucide-message-circle',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-chat origin-bottom',
       children: [
         {
           name: 'All',
@@ -619,6 +644,7 @@ const menuItems = computed(() => {
       name: 'Leads',
       label: t('SIDEBAR.LEADS'),
       icon: 'i-lucide-users-round',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-wave',
       to: accountScopedRoute('conversation_kanban'),
       activeOn: ['conversation_kanban'],
     },
@@ -626,6 +652,7 @@ const menuItems = computed(() => {
       name: 'Kanban',
       label: t('SIDEBAR.KANBAN'),
       icon: 'i-lucide-kanban-square',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-columns',
       children: [
         ...pipelines.value.map(pipeline => ({
           name: `Kanban pipeline ${pipeline.id}`,
@@ -639,6 +666,7 @@ const menuItems = computed(() => {
       name: 'Reports',
       label: t('SIDEBAR.REPORTS'),
       icon: 'i-lucide-chart-spline',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-bounce',
       separated: true,
       children: [
         {
@@ -673,6 +701,7 @@ const menuItems = computed(() => {
       name: 'Inboxes',
       label: t('SIDEBAR.INBOXES'),
       icon: 'i-lucide-mailbox',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-bounce',
       ...buildSortConfig(SIDEBAR_SORT_SECTIONS.CHANNELS),
       // Own sidebar item: collapsed, hover/tap on its icon opens a
       // flyout with the inboxes and counts; expanded, only the title
@@ -699,6 +728,7 @@ const menuItems = computed(() => {
       name: 'Labels',
       label: t('SIDEBAR.LABELS'),
       icon: 'i-lucide-tag',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-tag origin-top-left',
       ...buildSortConfig(SIDEBAR_SORT_SECTIONS.LABELS),
       // Same behaviour as inboxes; expanding shows create/edit on
       // top, a divider, then the existing labels, pinned first.
@@ -732,6 +762,7 @@ const menuItems = computed(() => {
       name: 'Contacts',
       label: t('SIDEBAR.CONTACTS'),
       icon: 'i-lucide-contact',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-wave',
       children: [
         {
           name: 'All Contacts',
@@ -810,13 +841,15 @@ const menuItems = computed(() => {
       name: 'Schedules',
       label: t('KANBAN.SCHEDULES'),
       icon: 'i-lucide-calendar-clock',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-clock',
       to: accountScopedRoute('kanban_schedules'),
       activeOn: ['kanban_schedules'],
     },
     {
       name: 'Settings',
       label: t('SIDEBAR.SETTINGS'),
-      icon: 'i-lucide-bolt',
+      icon: 'i-lucide-settings',
+      iconAnimation: 'motion-safe:group-hover:animate-sidebar-gear',
       children: [
         {
           name: 'Settings Account Settings',
@@ -1134,9 +1167,9 @@ const menuItems = computed(() => {
         <RouterLink
           v-if="!isEffectivelyCollapsed"
           :to="{ name: 'search' }"
-          class="flex min-w-0 flex-1 gap-2 items-center px-2 py-1 h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
+          class="group flex min-w-0 flex-1 gap-2 items-center px-2 py-1 h-7 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out"
         >
-          <span class="flex-shrink-0 i-lucide-search size-4 text-n-slate-10" />
+          <span class="flex-shrink-0 i-lucide-search size-4 text-n-slate-10 motion-safe:group-hover:animate-sidebar-search" />
           <span class="flex-grow text-start text-n-slate-10">
             {{ t('COMBOBOX.SEARCH_PLACEHOLDER') }}
           </span>
@@ -1150,10 +1183,10 @@ const menuItems = computed(() => {
         <RouterLink
           v-else
           :to="{ name: 'search' }"
-          class="flex items-center justify-center size-8 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out hover:bg-n-alpha-2 dark:hover:bg-n-slate-9/30"
+          class="group flex items-center justify-center size-8 rounded-lg outline outline-1 outline-n-weak bg-n-button-color transition-all duration-100 ease-out hover:bg-n-alpha-2 dark:hover:bg-n-slate-9/30"
           :title="t('COMBOBOX.SEARCH_PLACEHOLDER')"
         >
-          <span class="i-lucide-search size-4 text-n-slate-11" />
+          <span class="i-lucide-search size-4 text-n-slate-11 motion-safe:group-hover:animate-sidebar-search" />
         </RouterLink>
         <div
           class="flex gap-1 flex-shrink-0"
@@ -1221,7 +1254,7 @@ const menuItems = computed(() => {
           :class="isEffectivelyCollapsed ? 'flex-col items-center' : 'justify-end'"
         >
           <Button
-            v-if="isEffectivelyCollapsed"
+            v-if="isEffectivelyCollapsed && sidebarTotallyHidden"
             v-tooltip.right="t('SIDEBAR.HIDE_SIDEBAR')"
             :aria-label="t('SIDEBAR.HIDE_SIDEBAR')"
             icon="i-lucide-menu"
@@ -1274,9 +1307,9 @@ const menuItems = computed(() => {
     type="button"
     v-tooltip.right="t('SIDEBAR.PIN_SIDEBAR')"
     :aria-label="t('SIDEBAR.PIN_SIDEBAR')"
-    class="fixed bottom-4 ltr:left-4 rtl:right-4 z-50 hidden md:grid size-11 place-content-center rounded-full bg-n-alpha-2 backdrop-blur-lg shadow transition hover:shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand text-n-slate-12"
+    class="group fixed bottom-4 ltr:left-4 rtl:right-4 z-50 hidden md:grid size-11 place-content-center rounded-full bg-n-alpha-2 backdrop-blur-lg shadow transition hover:shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand text-n-slate-12"
     @click="pinCollapsedSidebar"
   >
-    <span class="i-lucide-menu size-5" />
+    <span class="i-lucide-menu size-5 motion-safe:group-hover:animate-sidebar-wave" />
   </button>
 </template>

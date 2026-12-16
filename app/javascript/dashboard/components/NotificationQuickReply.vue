@@ -12,6 +12,7 @@ import { useAlert } from 'dashboard/composables';
 const { t } = useI18n();
 
 const visible = ref(false);
+const accountId = ref(null);
 const conversationId = ref(null);
 const title = ref('');
 const preview = ref('');
@@ -22,6 +23,10 @@ const textarea = ref(null);
 
 const open = payload => {
   if (!payload?.conversationId) return;
+  // A conta vem da notificação: usar a conta da rota aberta mandava a
+  // resposta para a conta errada (ou 404 sem conta na rota) e a
+  // mensagem sumia sem chegar ao cliente.
+  accountId.value = payload.accountId || null;
   conversationId.value = payload.conversationId;
   title.value = payload.title || '';
   preview.value = payload.body || '';
@@ -44,18 +49,31 @@ const send = async () => {
   sending.value = true;
   error.value = '';
   try {
-    await MessageApi.create({
+    const { data } = await MessageApi.create({
+      accountId: accountId.value,
       conversationId: conversationId.value,
       message: content,
       private: false,
     });
+    if (data?.status === 'failed') {
+      throw new Error(data.external_error || 'send_failed');
+    }
     sending.value = false;
     visible.value = false;
     message.value = '';
     useAlert(t('CONVERSATION.NOTIFICATION_QUICK_REPLY.SENT'));
   } catch (e) {
     sending.value = false;
-    error.value = t('CONVERSATION.NOTIFICATION_QUICK_REPLY.ERROR');
+    // Erro visível com o motivo (status HTTP/mensagem do servidor) e
+    // texto preservado na caixinha: nada some em silêncio.
+    const detail =
+      e?.response?.data?.error ||
+      (e?.response?.status ? `HTTP ${e.response.status}` : e?.message);
+    // eslint-disable-next-line no-console
+    console.error('Notification quick reply failed:', detail);
+    error.value = detail
+      ? t('CONVERSATION.NOTIFICATION_QUICK_REPLY.ERROR_DETAIL', { detail })
+      : t('CONVERSATION.NOTIFICATION_QUICK_REPLY.ERROR');
   }
 };
 
@@ -84,12 +102,14 @@ onMounted(() => {
   const quickReplyId = params.get('quick_reply');
   if (quickReplyId) {
     open({
+      accountId: params.get('quick_reply_account') || null,
       conversationId: quickReplyId,
       title: params.get('quick_reply_title') || '',
       body: params.get('quick_reply_body') || '',
       draft: params.get('quick_reply_draft') || '',
     });
     params.delete('quick_reply');
+    params.delete('quick_reply_account');
     params.delete('quick_reply_title');
     params.delete('quick_reply_body');
     params.delete('quick_reply_draft');

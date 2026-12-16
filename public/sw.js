@@ -194,6 +194,7 @@ self.addEventListener('notificationclick', event => {
           return appClient.focus().then(focusedClient => {
             (focusedClient || appClient).postMessage({
               type: 'notification-quick-reply',
+              accountId: data.accountId,
               conversationId: data.conversationId,
               title: data.title,
               body: data.body,
@@ -203,6 +204,7 @@ self.addEventListener('notificationclick', event => {
         }
         const params = new URLSearchParams({
           quick_reply: String(data.conversationId),
+          quick_reply_account: String(data.accountId || ''),
           quick_reply_title: data.title || '',
           quick_reply_body: data.body || '',
           quick_reply_draft: draft || '',

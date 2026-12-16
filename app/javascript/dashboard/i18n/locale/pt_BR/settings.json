@@ -270,7 +270,7 @@
   },
   "THEME_SETTINGS": {
     "TITLE": "Alterar tema",
-    "DESCRIPTION": "Personalize sua experiência no ViperChat",
+    "DESCRIPTION": "Personalize sua experiência",
     "APPEARANCE": {
       "LABEL": "Aparência",
       "SYSTEM": "Sistema",
@@ -279,6 +279,7 @@
     },
     "BRAND": {
       "LABEL": "Cor principal",
+      "ATTO": "ATTO CRM",
       "CHATWOOT": "Chatwoot",
       "CUSTOM": "Personalizada"
     },
@@ -320,6 +321,11 @@
     "MESSAGES": {
       "SAVED": "Tema salvo com sucesso",
       "ERROR": "Não foi possível salvar o tema"
+    },
+    "SIDEBAR": {
+      "LABEL": "Menu lateral",
+      "TOTALLY_HIDDEN": "Menu lateral totalmente oculto",
+      "TOTALLY_HIDDEN_HINT": "Ligado: fica só a bolinha; clicar abre o menu recolhido e ele some sozinho 5 segundos depois que o mouse sai. Desligado: o menu recolhido fica sempre visível."
     }
   },
   "APP_GLOBAL": {

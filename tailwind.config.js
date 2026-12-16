@@ -244,6 +244,58 @@ const tailwindConfig = {
           transform: 'translateX(1px)',
         },
       },
+      // Ícones animados do menu lateral no hover (estilo Muse):
+      // leves, uma vez por passagem do mouse, só com motion-safe.
+      'sidebar-chat': {
+        '0%, 100%': { transform: 'rotate(0deg)' },
+        '25%': { transform: 'rotate(-10deg)' },
+        '55%': { transform: 'rotate(8deg)' },
+        '80%': { transform: 'rotate(-4deg)' },
+      },
+      'sidebar-search': {
+        '0%, 100%': { transform: 'rotate(0deg) scale(1)' },
+        '40%': { transform: 'rotate(24deg) scale(1.12)' },
+        '75%': { transform: 'rotate(-14deg) scale(1.06)' },
+      },
+      'sidebar-wave': {
+        '0%, 100%': { transform: 'translateY(0) rotate(0deg)' },
+        '35%': { transform: 'translateY(-2px) rotate(-6deg)' },
+        '70%': { transform: 'translateY(0) rotate(5deg)' },
+      },
+      'sidebar-columns': {
+        '0%, 100%': { transform: 'translateX(0)' },
+        '30%': { transform: 'translateX(-2px)' },
+        '65%': { transform: 'translateX(2px)' },
+      },
+      'sidebar-flag': {
+        '0%, 100%': { transform: 'rotate(0deg) skewY(0deg)' },
+        '30%': { transform: 'rotate(-7deg) skewY(-5deg)' },
+        '65%': { transform: 'rotate(5deg) skewY(4deg)' },
+      },
+      'sidebar-bounce': {
+        '0%, 100%': { transform: 'translateY(0)' },
+        '40%': { transform: 'translateY(-3px)' },
+        '70%': { transform: 'translateY(1px)' },
+      },
+      'sidebar-tag': {
+        '0%, 100%': { transform: 'rotate(0deg)' },
+        '35%': { transform: 'rotate(-16deg)' },
+        '70%': { transform: 'rotate(10deg)' },
+      },
+      'sidebar-clock': {
+        '0%, 100%': { transform: 'rotate(0deg)' },
+        '100%': { transform: 'rotate(360deg)' },
+      },
+      'sidebar-gear': {
+        '0%': { transform: 'rotate(0deg)' },
+        '100%': { transform: 'rotate(180deg)' },
+      },
+      'sidebar-bell': {
+        '0%, 100%': { transform: 'rotate(0deg)' },
+        '25%': { transform: 'rotate(14deg)' },
+        '55%': { transform: 'rotate(-12deg)' },
+        '80%': { transform: 'rotate(6deg)' },
+      },
       shake: {
         '0%, 100%': { transform: 'translateX(0)' },
         '25%': { transform: 'translateX(0.234375rem)' },
@@ -257,6 +309,16 @@ const tailwindConfig = {
       'fade-in-up': 'fade-in-up 0.3s ease-out',
       'loader-pulse': 'loader-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
       'card-select': 'card-select 0.25s ease-in-out',
+      'sidebar-chat': 'sidebar-chat 0.6s ease-in-out',
+      'sidebar-search': 'sidebar-search 0.6s ease-in-out',
+      'sidebar-wave': 'sidebar-wave 0.6s ease-in-out',
+      'sidebar-columns': 'sidebar-columns 0.55s ease-in-out',
+      'sidebar-flag': 'sidebar-flag 0.6s ease-in-out',
+      'sidebar-bounce': 'sidebar-bounce 0.55s ease-in-out',
+      'sidebar-tag': 'sidebar-tag 0.6s ease-in-out',
+      'sidebar-clock': 'sidebar-clock 0.8s ease-in-out',
+      'sidebar-gear': 'sidebar-gear 0.7s ease-in-out',
+      'sidebar-bell': 'sidebar-bell 0.65s ease-in-out',
       shake: 'shake 0.3s ease-in-out 0s 2',
     },
   },

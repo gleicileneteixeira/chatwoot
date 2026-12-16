@@ -82,4 +82,30 @@ describe('useSidebarResize', () => {
     mocks.uiSettings.value = { sidebar_width: 240 };
     expect(useSidebarResize().sidebarMode.value).toBe('expanded');
   });
+  it('defaults to the fully hidden sidebar preference', () => {
+    expect(useSidebarResize().sidebarTotallyHidden.value).toBe(true);
+  });
+
+  it('never rests as a dot when the preference is off', () => {
+    mocks.uiSettings.value = { sidebar_totally_hidden: false };
+    const { sidebarMode, sidebarTotallyHidden, snapToDot } =
+      useSidebarResize();
+
+    expect(sidebarTotallyHidden.value).toBe(false);
+    snapToDot();
+    expect(sidebarMode.value).toBe('collapsed');
+    expect(mocks.updateUISettings).toHaveBeenCalledWith({
+      sidebar_width: 56,
+      sidebar_mode: 'collapsed',
+    });
+  });
+
+  it('restores collapsed instead of the dot when the preference is off', () => {
+    mocks.uiSettings.value = {
+      sidebar_width: 56,
+      sidebar_mode: 'dot',
+      sidebar_totally_hidden: false,
+    };
+    expect(useSidebarResize().sidebarMode.value).toBe('collapsed');
+  });
 });

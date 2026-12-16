@@ -127,6 +127,23 @@ describe('PushNotificationBanner', () => {
     expect(wrapper.text()).toContain('CHAT_LIST.PUSH_NOTIFICATIONS.FAILED');
   });
 
+  it('falha de ativação aparece mesmo com o aviso adiado', async () => {
+    window.Notification.permission = 'granted';
+    window.localStorage.setItem(
+      'push-notification-banner-dismissed-16',
+      String(Date.now())
+    );
+    requestPushPermissions.mockImplementationOnce(({ onError }) =>
+      onError(new Error('subscribe failed'))
+    );
+    const wrapper = mountComponent();
+    await nextTick();
+    await flushPromises();
+
+    expect(wrapper.find('[role="status"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('CHAT_LIST.PUSH_NOTIFICATIONS.FAILED');
+  });
+
   it('não mostra o aviso para quem já concedeu a permissão', async () => {
     window.Notification.permission = 'granted';
     const wrapper = mountComponent();

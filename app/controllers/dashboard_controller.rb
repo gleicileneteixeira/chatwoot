@@ -114,7 +114,11 @@ class DashboardController < ActionController::Base
       MAXIMUM_FILE_UPLOAD_SIZE: GlobalConfigService.load('MAXIMUM_FILE_UPLOAD_SIZE', '150'),
       GIT_SHA: GIT_HASH,
       ALLOWED_LOGIN_METHODS: allowed_login_methods,
-      ACTIVE_PLATFORM_BANNERS: active_platform_banners
+      ACTIVE_PLATFORM_BANNERS: active_platform_banners,
+      # Legacy ViperChat name/brown are mapped to ATTO CRM server-side,
+      # so title, login and the theme default already use the new brand.
+      INSTALLATION_NAME: InstallationBranding.installation_name,
+      BRAND_COLOR: InstallationBranding.color
     }
   end
 

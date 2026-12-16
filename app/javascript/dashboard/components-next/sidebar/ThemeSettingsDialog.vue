@@ -89,11 +89,16 @@ const saveBranding = async () => {
   ['logo', 'logo_dark', 'favicon'].forEach(field => {
     if (brandingFiles[field]) {
       formData.append(`${field}_file`, brandingFiles[field]);
-    } else {
+    } else if (brandingLoaded.value || branding[field]) {
+      // Without a successful load the fields start empty; sending those
+      // blanks would erase the saved logo/favicon on the server. Only a
+      // loaded field may be cleared on purpose.
       formData.append(field, branding[field]);
     }
   });
-  formData.append('brand_color', branding.brand_color);
+  if (brandingLoaded.value || branding.brand_color) {
+    formData.append('brand_color', branding.brand_color);
+  }
   await BrandingAPI.update(formData);
   brandingDirty.value = false;
   return true;
@@ -103,6 +108,8 @@ const dialogRef = ref(null);
 const isSaving = ref(false);
 const showAdvanced = ref(false);
 const form = reactive({ ...getDefaultThemeSettings() });
+// Menu lateral totalmente oculto (só a bolinha), preferência por usuário.
+const sidebarTotallyHidden = ref(true);
 
 const appearanceOptions = computed(() => [
   {
@@ -123,7 +130,11 @@ const appearanceOptions = computed(() => [
 ]);
 
 const brandOptions = computed(() => [
-  { value: 'viper', label: 'Viper', color: BRAND_THEME_PRESETS.viper.light },
+  {
+    value: 'viper',
+    label: t('THEME_SETTINGS.BRAND.ATTO'),
+    color: BRAND_THEME_PRESETS.viper.light,
+  },
   {
     value: 'chatwoot',
     label: t('THEME_SETTINGS.BRAND.CHATWOOT'),
@@ -169,6 +180,8 @@ const hasAccessibleContrast = computed(() => contrastRatio.value >= 4.5);
 
 const syncForm = () => {
   Object.assign(form, normalizeThemeSettings(uiSettings.value));
+  sidebarTotallyHidden.value =
+    uiSettings.value.sidebar_totally_hidden ?? true;
   showAdvanced.value = false;
 };
 
@@ -234,6 +247,7 @@ const save = async () => {
       custom_brand_color_dark_enabled: form.custom_brand_color_dark_enabled,
       brand_intensity: form.brand_intensity,
       recent_brand_colors: recentColors,
+      sidebar_totally_hidden: sidebarTotallyHidden.value,
     });
     if (result === false) throw new Error('Unable to save theme settings');
     // A cor escolhida vale em tudo: tela inicial, rodapé do atalho e
@@ -307,6 +321,36 @@ const save = async () => {
             <span>{{ option.label }}</span>
           </button>
         </div>
+      </section>
+
+      <section class="flex flex-col gap-2.5">
+        <h4 class="text-sm font-medium text-n-slate-12">
+          {{ t('THEME_SETTINGS.SIDEBAR.LABEL') }}
+        </h4>
+        <label
+          class="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-n-weak bg-n-alpha-1 p-3.5"
+          for="sidebar-totally-hidden"
+        >
+          <span class="flex min-w-0 flex-col gap-1">
+            <span class="text-sm font-medium text-n-slate-12">
+              {{ t('THEME_SETTINGS.SIDEBAR.TOTALLY_HIDDEN') }}
+            </span>
+            <span class="text-xs text-n-slate-10">
+              {{ t('THEME_SETTINGS.SIDEBAR.TOTALLY_HIDDEN_HINT') }}
+            </span>
+          </span>
+          <input
+            id="sidebar-totally-hidden"
+            v-model="sidebarTotallyHidden"
+            type="checkbox"
+            role="switch"
+            class="peer sr-only"
+          />
+          <span
+            aria-hidden="true"
+            class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-n-slate-6 transition-colors after:absolute after:start-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-n-brand peer-checked:after:translate-x-5 rtl:peer-checked:after:-translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-n-brand"
+          />
+        </label>
       </section>
 
       <section class="flex flex-col gap-2.5">

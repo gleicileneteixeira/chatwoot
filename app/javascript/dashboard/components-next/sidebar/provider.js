@@ -1,4 +1,4 @@
-import { inject, provide, ref, computed } from 'vue';
+import { inject, provide, ref, computed, watch } from 'vue';
 import { usePolicy } from 'dashboard/composables/usePolicy';
 import { useRouter } from 'vue-router';
 import { useUISettings } from 'dashboard/composables/useUISettings';
@@ -28,13 +28,22 @@ export function useSidebarResize() {
   // ('expanded'). Sem modo salvo, vale o comportamento de sempre,
   // derivado da largura guardada.
   const savedMode = uiSettings.value.sidebar_mode;
+  // Preferência por usuário: menu lateral totalmente oculto (só a
+  // bolinha). Sem escolha salva, vale ligado, igual ao comportamento
+  // atual; desligado, o recolhido fica fixo visível e nunca vira bolinha.
+  const sidebarTotallyHidden = computed(
+    () => uiSettings.value.sidebar_totally_hidden ?? true
+  );
   const sidebarMode = ref(
     ['dot', 'collapsed', 'expanded'].includes(savedMode)
-      ? savedMode
+      ? savedMode === 'dot' && !sidebarTotallyHidden.value
+        ? 'collapsed'
+        : savedMode
       : isCollapsed.value
         ? 'collapsed'
         : 'expanded'
   );
+
 
   const setSidebarWidth = width => {
     sidebarWidth.value = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, width));
@@ -64,10 +73,21 @@ export function useSidebarResize() {
   };
 
   const snapToDot = () => {
+    // Preferência desligada: nunca vira bolinha, fica recolhido fixo.
+    if (!sidebarTotallyHidden.value) {
+      snapToCollapsed();
+      return;
+    }
     sidebarWidth.value = MIN_WIDTH;
     sidebarMode.value = 'dot';
     updateUISettings({ sidebar_width: MIN_WIDTH, sidebar_mode: 'dot' });
   };
+
+  // Desligar a preferência com a bolinha na tela traz o recolhido fixo
+  // de volta na hora, sem esperar recarregar.
+  watch(sidebarTotallyHidden, hidden => {
+    if (!hidden && sidebarMode.value === 'dot') snapToCollapsed();
+  });
 
   return {
     sidebarWidth,
@@ -78,6 +98,7 @@ export function useSidebarResize() {
     snapToCollapsed,
     snapToExpanded,
     snapToDot,
+    sidebarTotallyHidden,
     MIN_WIDTH,
     MAX_WIDTH,
     COLLAPSED_THRESHOLD,

@@ -47,8 +47,12 @@ const shouldShow = computed(
   () =>
     isPushSupported.value &&
     !isCheckingPushState.value &&
-    (permission.value === 'default' || activationFailed.value) &&
-    !isDismissed.value
+    // Falha de ativação aparece mesmo com o aviso adiado: ativar com
+    // sucesso adia por 7 dias, e se a inscrição quebrar depois, o
+    // adiamento escondia o botão de tentar de novo — a pessoa ficava
+    // sem notificação achando que estava tudo ativado.
+    (activationFailed.value ||
+      (permission.value === 'default' && !isDismissed.value))
 );
 
 const syncPushState = async () => {

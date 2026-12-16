@@ -44,6 +44,23 @@ describe('#ConversationAPI', () => {
       );
     });
 
+    it('#create with explicit accountId uses that account, not the route', () => {
+      const axiosFn = vi.fn(() => Promise.resolve({ data: {} }));
+      window.axios = axiosFn;
+      messageAPI.create({
+        accountId: 7,
+        conversationId: 12,
+        message: 'oi',
+        private: false,
+      });
+      expect(axiosFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'post',
+          url: '/api/v1/accounts/7/conversations/12/messages',
+        })
+      );
+    });
+
     it('#edit', () => {
       messageAPI.edit(12, 34, 'edited text');
       expect(axiosMock.post).toHaveBeenCalledWith(
