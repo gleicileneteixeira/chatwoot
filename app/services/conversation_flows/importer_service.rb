@@ -6,7 +6,7 @@ module ConversationFlows
   # (caixa, atendentes etc.) volta como aviso em pt-BR para a pessoa
   # ajustar antes de ativar.
   class ImporterService
-    Result = Struct.new(:flow, :warnings, keyword_init: true)
+    Result = Struct.new(:flow, :flows, :warnings, keyword_init: true)
 
     # Blocos que precisam de uma escolha da instalação de destino:
     # sem ela o bloco não faz nada, então o aviso é obrigatório.
@@ -29,12 +29,21 @@ module ConversationFlows
       @removed = []
     end
 
+    # Um arquivo pode trazer vários fluxos ({flows: [...]}): cria
+    # todos numa transação só — se um estiver inválido, nada é
+    # criado pela metade.
     def perform
-      flow_data = PortableFlow.extract_flow(@payload)
-      trigger_type = validate_trigger!(flow_data)
-      steps_data = validate_steps!(flow_data)
-      flow = create_flow!(flow_data, trigger_type, steps_data)
-      Result.new(flow: flow, warnings: build_warnings(flow_data, steps_data))
+      flows = []
+      warnings = []
+      ConversationFlow.transaction do
+        PortableFlow.extract_flows(@payload).each do |flow_data|
+          trigger_type = validate_trigger!(flow_data)
+          steps_data = validate_steps!(flow_data)
+          flows << create_flow!(flow_data, trigger_type, steps_data)
+          warnings.concat(build_warnings(flow_data, steps_data))
+        end
+      end
+      Result.new(flow: flows.first, flows: flows, warnings: warnings.uniq)
     rescue ActiveRecord::RecordInvalid => e
       raise PortableFlow::InvalidInput, e.record.errors.full_messages.join('; ')
     end

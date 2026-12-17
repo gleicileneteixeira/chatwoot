@@ -14,6 +14,7 @@ const { t } = useI18n();
 
 const flows = ref([]);
 const loading = ref(false);
+const loadError = ref('');
 const importInput = ref(null);
 const importMessage = ref('');
 const importWarnings = ref([]);
@@ -27,11 +28,14 @@ const errorDetail = error => {
 
 const loadFlows = async () => {
   loading.value = true;
+  loadError.value = '';
   try {
     const { data } = await ConversationFlowsAPI.get();
     flows.value = data.payload || data || [];
-  } catch {
-    useAlert(t('CONVERSATION_FLOW.LIST.LOAD_ERROR'));
+  } catch (error) {
+    // Erro visível na tela, com o registro do que aconteceu — nunca
+    // lista vazia silenciosa parecendo que não há fluxo nenhum.
+    loadError.value = `${t('CONVERSATION_FLOW.LIST.LOAD_ERROR')} ${errorDetail(error)}`.trim();
   } finally {
     loading.value = false;
   }
@@ -108,9 +112,15 @@ const onImportFile = async event => {
     const { data } = await ConversationFlowsAPI.importFlow(flowData);
     const payload = data.payload || data;
     importWarnings.value = payload.warnings || [];
-    importMessage.value = t('CONVERSATION_FLOW.LIST.IMPORT_SUCCESS', {
-      name: payload.flow?.name || flowData.flow?.name || flowData.name || file.name,
-    });
+    const imported = payload.flows?.length ? payload.flows : [payload.flow].filter(Boolean);
+    importMessage.value = imported.length > 1
+      ? t('CONVERSATION_FLOW.LIST.IMPORT_SUCCESS_MANY', {
+        count: imported.length,
+        names: imported.map(flow => flow.name).join(', '),
+      })
+      : t('CONVERSATION_FLOW.LIST.IMPORT_SUCCESS', {
+        name: payload.flow?.name || flowData.flow?.name || flowData.name || file.name,
+      });
     await loadFlows();
   } catch (error) {
     importError.value = `${t('CONVERSATION_FLOW.LIST.IMPORT_ERROR')} ${errorDetail(error)}`.trim();
@@ -412,6 +422,19 @@ onMounted(loadFlows);
       {{ importError }}
     </p>
 
+    <div
+      v-if="loadError"
+      class="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
+    >
+      <p class="min-w-0 flex-1 break-words">{{ loadError }}</p>
+      <Button
+        variant="secondary"
+        :label="t('CONVERSATION_FLOW.LIST.RETRY')"
+        icon="i-lucide-refresh-cw"
+        @click="loadFlows"
+      />
+    </div>
+
     <section class="mb-4">
       <p class="text-sm font-semibold text-n-slate-12">
         {{ t('CONVERSATION_FLOW.LIST.TEMPLATES_TITLE') }}
@@ -451,7 +474,7 @@ onMounted(loadFlows);
       {{ t('CONVERSATION_FLOW.LIST.LOADING') }}
     </div>
     <div
-      v-else-if="!flows.length"
+      v-else-if="!flows.length && !loadError"
       class="rounded-xl border border-n-strong bg-n-background p-8 text-center text-sm text-n-slate-11"
     >
       {{ t('CONVERSATION_FLOW.LIST.EMPTY') }}

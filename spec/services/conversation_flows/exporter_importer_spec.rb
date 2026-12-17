@@ -76,6 +76,31 @@ RSpec.describe 'conversation flow export/import' do
     expect(account.conversation_flows.count).to eq(1)
   end
 
+  it 'imports a package with several flows at once, all inactive' do
+    exported = ConversationFlows::ExporterService.new(flow).perform.deep_stringify_keys
+    second = exported['flow'].merge('name' => 'Segundo fluxo')
+    result = ConversationFlows::ImporterService.new(
+      account: account, payload: { 'format' => 'chatwoot_flow', 'version' => 1, 'flows' => [exported['flow'], second] }
+    ).perform
+
+    expect(result.flows.map(&:name)).to eq(['Boas-vindas (importado)', 'Segundo fluxo'])
+    expect(result.flows.map(&:active)).to eq([false, false])
+    expect(result.flow).to eq(result.flows.first)
+  end
+
+  it 'creates nothing when one flow in the package is invalid' do
+    exported = ConversationFlows::ExporterService.new(flow).perform.deep_stringify_keys
+    broken = { 'name' => 'Quebrado', 'trigger_type' => 'manual',
+               'steps' => [{ 'ref' => 'a', 'block_type' => 'bloco_maluco', 'position' => 1, 'config' => {} }] }
+
+    expect do
+      ConversationFlows::ImporterService.new(
+        account: account, payload: { 'flows' => [exported['flow'], broken] }
+      ).perform
+    end.to raise_error(ConversationFlows::PortableFlow::InvalidInput, /bloco_maluco/)
+    expect(account.conversation_flows.count).to eq(1)
+  end
+
   it 'rejects unknown trigger types' do
     payload = { 'flow' => { 'name' => 'X', 'trigger_type' => 'gatilho_maluco',
                             'steps' => [{ 'ref' => 'a', 'block_type' => 'start', 'position' => 1, 'config' => {} }] } }

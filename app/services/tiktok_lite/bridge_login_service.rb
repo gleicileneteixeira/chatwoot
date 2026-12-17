@@ -16,6 +16,10 @@ class TiktokLite::BridgeLoginService
   # consulta o TikSocket e clica; 5s estourava e a tela dizia que não
   # clicou mesmo com o clique a caminho.
   EMAIL_TIMEOUT_SECONDS = 20
+  # A foto do quebra-cabeça sai de um navegador de verdade na ponte e
+  # pode demorar bem mais que uma leitura de estado: com 5s o pedido
+  # estourava, a tela ficava sem imagem e sem erro para ela arrastar.
+  SCREENSHOT_TIMEOUT_SECONDS = 35
 
   # Detalhe da última falha (configuração faltando, HTTP da ponte ou
   # exceção), para a tela mostrar o motivo real e o próximo passo.
@@ -87,7 +91,7 @@ class TiktokLite::BridgeLoginService
   end
 
   def puzzle_screenshot
-    response = get(SCREENSHOT_PATH)
+    response = get(SCREENSHOT_PATH, timeout: SCREENSHOT_TIMEOUT_SECONDS)
     return nil unless response.is_a?(Net::HTTPSuccess)
 
     [response.body, response['Content-Type'] || 'image/jpeg']
@@ -110,11 +114,11 @@ class TiktokLite::BridgeLoginService
     { 'Authorization' => "Bearer #{bridge_token}" }
   end
 
-  def get(path)
+  def get(path, timeout: TIMEOUT_SECONDS)
     return nil if bridge_url.blank? || bridge_token.blank?
 
     uri = URI.parse("#{bridge_url}#{path}")
-    http_for(uri).request(Net::HTTP::Get.new(uri.request_uri, headers))
+    http_for(uri, timeout: timeout).request(Net::HTTP::Get.new(uri.request_uri, headers))
   end
 
   def post(path, body, timeout: TIMEOUT_SECONDS)

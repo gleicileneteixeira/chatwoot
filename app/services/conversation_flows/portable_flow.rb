@@ -83,6 +83,22 @@ module ConversationFlows
       end
     end
 
+    # Pacote com vários fluxos num arquivo só ({flows: [{...}, {...}]},
+    # como no Typebot): devolve a lista; arquivo de um fluxo só vira
+    # lista de um. Importar cria todos de uma vez.
+    def extract_flows(raw)
+      raise InvalidInput, 'Arquivo de fluxo inválido: esperado um objeto JSON.' unless raw.is_a?(Hash)
+
+      raw = stringify_keys(raw)
+      check_format!(raw)
+      flows = raw['flows']
+      return [extract_flow(raw)] unless flows.is_a?(Array)
+
+      raise InvalidInput, 'Pacote de fluxos vazio: a lista flows está vazia.' if flows.empty?
+
+      flows.map { |flow| extract_flow(flow.is_a?(Hash) ? flow : {}) }
+    end
+
     # Aceita o fluxo direto ({name, trigger_type, steps}), embrulhado
     # ({flow: {...}}) e o arquivo inteiro ({format, version, flow: {...}}).
     def extract_flow(raw)

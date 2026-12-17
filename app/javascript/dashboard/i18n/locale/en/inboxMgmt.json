@@ -129,6 +129,7 @@
           "PUZZLE_HINT": "Drag the puzzle piece to the right place.",
           "PUZZLE_ALT": "TikTok verification puzzle",
           "PUZZLE_LOAD_ERROR": "Could not load the verification image. Try again.",
+          "PUZZLE_LOADING": "Loading the verification image…",
           "PUZZLE_RETRY_BUTTON": "Try again",
           "PUZZLE_SENDING": "Sending…",
           "BRIDGE_ERROR": "Could not reach the TikTok bridge. Check that the bridge is running and try again.",

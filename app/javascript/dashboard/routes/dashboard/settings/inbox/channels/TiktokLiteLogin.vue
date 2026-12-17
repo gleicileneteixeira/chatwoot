@@ -27,6 +27,7 @@ const isSendingTap = ref(false);
 const code = ref('');
 const puzzleSrc = ref('');
 const puzzleLoadError = ref(false);
+const isLoadingPuzzle = ref(false);
 const actionLog = ref([]);
 const dragging = ref(false);
 const dragStart = ref(null);
@@ -66,6 +67,8 @@ const showPuzzle = computed(
 // mostrada como endereço local; a tag <img> direto na URL não manda o
 // token e o servidor devolve 401, então a imagem nunca aparecia.
 const loadPuzzleImage = async () => {
+  if (isLoadingPuzzle.value) return;
+  isLoadingPuzzle.value = true;
   if (puzzleObjectUrl) {
     URL.revokeObjectURL(puzzleObjectUrl);
     puzzleObjectUrl = null;
@@ -87,6 +90,8 @@ const loadPuzzleImage = async () => {
   } catch (error) {
     puzzleLoadError.value = true;
     logAction(t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.LOG_PUZZLE_ERROR'));
+  } finally {
+    isLoadingPuzzle.value = false;
   }
 };
 
@@ -126,6 +131,12 @@ const fetchState = async () => {
     }
     pollFailures = data.error ? pollFailures + 1 : 0;
     loginState.value = data.error ? null : data;
+    // A foto pode falhar/demorar na primeira busca: enquanto o
+    // quebra-cabeça estiver pedido e sem imagem, busca de novo a cada
+    // consulta em vez de deixar a tela só com o texto, sem o que arrastar.
+    if (showPuzzle.value && !puzzleSrc.value && !isLoadingPuzzle.value) {
+      loadPuzzleImage();
+    }
     if (data.state === 'open') {
       stopPolling();
     }
@@ -454,6 +465,12 @@ onBeforeUnmount(() => {
         @pointerup="onDragEnd($event)"
         @pointercancel="dragging = false"
       >
+        <p
+          v-if="!puzzleSrc"
+          class="flex items-center justify-center w-full h-48 text-sm border rounded-xl border-n-slate-6 bg-n-solid-1 text-n-slate-11"
+        >
+          {{ $t('INBOX_MGMT.ADD.TIKTOK_LITE.LOGIN.PUZZLE_LOADING') }}
+        </p>
         <img
           v-if="puzzleSrc"
           :src="puzzleSrc"

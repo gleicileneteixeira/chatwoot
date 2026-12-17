@@ -126,6 +126,7 @@
           "PUZZLE_HINT": "Arraste a peça do quebra-cabeça até o lugar certo.",
           "PUZZLE_ALT": "Quebra-cabeça de verificação do TikTok",
           "PUZZLE_LOAD_ERROR": "Não foi possível carregar a imagem da verificação. Tente de novo.",
+          "PUZZLE_LOADING": "Carregando a imagem da verificação…",
           "PUZZLE_RETRY_BUTTON": "Tentar de novo",
           "PUZZLE_SENDING": "Enviando…",
           "BRIDGE_ERROR": "Não foi possível falar com a ponte do TikTok. Confira se a ponte está no ar e tente de novo.",

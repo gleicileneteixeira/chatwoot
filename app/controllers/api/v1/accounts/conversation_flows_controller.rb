@@ -93,6 +93,7 @@ class Api::V1::Accounts::ConversationFlowsController < Api::V1::Accounts::BaseCo
     render json: {
       payload: {
         flow: { id: result.flow.id, name: result.flow.name },
+        flows: result.flows.map { |flow| { id: flow.id, name: flow.name } },
         warnings: result.warnings
       }
     }
