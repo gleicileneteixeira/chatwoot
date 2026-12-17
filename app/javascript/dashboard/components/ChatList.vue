@@ -1088,6 +1088,10 @@ watch(conversationFilters, (newVal, oldVal) => {
 
     <InstallAppBanner :account-id="currentAccountId" />
 
+    <!-- Alvo da busca rápida (GlobalSearchButton): o campo aparece
+      aqui, no topo da lista, acima do primeiro contato. -->
+    <div id="conversationSearchTarget" />
+
     <p
       v-if="!chatListLoading && !conversationList.length"
       class="flex overflow-auto justify-center items-center p-4"
