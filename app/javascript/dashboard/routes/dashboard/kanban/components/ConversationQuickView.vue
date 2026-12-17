@@ -65,6 +65,9 @@ import ReplyToMessage from 'dashboard/components/widgets/conversation/ReplyToMes
 import ScrollToBottomButton from 'dashboard/components/widgets/conversation/ScrollToBottomButton.vue';
 import FlowLauncher from 'dashboard/routes/dashboard/conversation/Flows/FlowLauncher.vue';
 import StickerPickerDialog from 'dashboard/components-next/whatsapp/StickerPickerDialog.vue';
+import CustomSnoozeModal from 'dashboard/components/CustomSnoozeModal.vue';
+import { findSnoozeTime } from 'dashboard/helper/snoozeHelpers';
+import { getUnixTime } from 'date-fns';
 
 const EmojiIconPicker = defineAsyncComponent(
   () =>
@@ -112,6 +115,21 @@ const messages = ref([]);
 const isLoadingMessages = ref(true);
 const isActing = ref(false);
 const replyText = ref('');
+
+// Campo de digitar igual ao de Conversas (CompactReplyComposer):
+// nasce fino, com uma linha, e cresce conforme digita/dá Enter até
+// o teto de 6rem (4,5rem no celular), depois rola por dentro. Sem
+// isso o textarea herdava a altura fixa e o contorno azul do estilo
+// global de formulário, roubando espaço do histórico.
+const resizeComposer = () => {
+  const textarea = replyTextarea.value;
+  if (!textarea) return;
+  const maxHeight = window.innerWidth < 640 ? 72 : 96;
+  textarea.style.height = 'auto';
+  textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+  textarea.style.overflowY =
+    textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+};
 const currentPriority = ref(props.conversation.priority || null);
 const currentStatus = ref(
   props.conversation.status || CONVERSATION_STATUS.OPEN
@@ -300,30 +318,55 @@ const setPriority = async option => {
   }
 };
 
-// Status em um só controle: mostra o atual, setinha abre Abrir
-// conversa / Encerrar / Marcar como pendente.
-const statusLabelKey = computed(() => {
+// Igual ao topo de Conversas (ResolveAction): conversa aberta mostra
+// Resolver (não só "Aberto"), resolvida mostra Reabrir e pendente/
+// adiada mostra Abrir. A setinha abre Adiar (com os mesmos prazos) e
+// Deixar pendente.
+const statusAction = computed(() => {
   if (currentStatus.value === CONVERSATION_STATUS.RESOLVED) {
-    return 'KANBAN.CONVERSATION_KANBAN_RESOLVED';
+    return {
+      labelKey: 'CONVERSATION.HEADER.REOPEN_ACTION',
+      status: CONVERSATION_STATUS.OPEN,
+    };
   }
-  if (currentStatus.value === CONVERSATION_STATUS.PENDING) {
-    return 'KANBAN.CONVERSATION_KANBAN_PENDING';
+  if (
+    currentStatus.value === CONVERSATION_STATUS.PENDING ||
+    currentStatus.value === CONVERSATION_STATUS.SNOOZED
+  ) {
+    return {
+      labelKey: 'CONVERSATION.HEADER.OPEN_ACTION',
+      status: CONVERSATION_STATUS.OPEN,
+    };
   }
-  return 'KANBAN.CONVERSATION_KANBAN_OPEN';
+  return {
+    labelKey: 'CONVERSATION.HEADER.RESOLVE_ACTION',
+    status: CONVERSATION_STATUS.RESOLVED,
+  };
 });
 const showStatusMenu = ref(false);
+const showSnoozeOptions = ref(false);
+const showCustomSnoozeModal = ref(false);
+const snoozeOptions = [
+  { id: 'until_next_reply', labelKey: 'CONVERSATION.RESOLVE_DROPDOWN.SNOOZE.NEXT_REPLY' },
+  { id: 'an_hour_from_now', labelKey: 'KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_SNOOZE_HOUR' },
+  { id: 'until_tomorrow', labelKey: 'CONVERSATION.RESOLVE_DROPDOWN.SNOOZE.TOMORROW' },
+  { id: 'until_next_week', labelKey: 'CONVERSATION.RESOLVE_DROPDOWN.SNOOZE.NEXT_WEEK' },
+];
 
 const closeDialog = () => {
   dialogRef.value?.close?.();
 };
 
-const changeStatus = async status => {
+const changeStatus = async (status, snoozedUntil = null) => {
   if (isActing.value) return;
   isActing.value = true;
+  showStatusMenu.value = false;
+  showSnoozeOptions.value = false;
   try {
     await ConversationApi.toggleStatus({
       conversationId: props.conversation.id,
       status,
+      snoozedUntil,
     });
     currentStatus.value = status;
     emit('conversation-updated', {
@@ -338,6 +381,20 @@ const changeStatus = async status => {
     useAlert(t('KANBAN.API.ERROR'));
   } finally {
     isActing.value = false;
+  }
+};
+
+const snoozeConversation = snoozeType => {
+  changeStatus(
+    CONVERSATION_STATUS.SNOOZED,
+    findSnoozeTime(snoozeType) || null
+  );
+};
+
+const customSnoozeTime = snoozedTime => {
+  showCustomSnoozeModal.value = false;
+  if (snoozedTime) {
+    changeStatus(CONVERSATION_STATUS.SNOOZED, getUnixTime(snoozedTime));
   }
 };
 
@@ -733,7 +790,12 @@ const loadDraft = () => {
   replyText.value = toggleSignatureForDraft(messageFromStore);
 };
 
-watch(replyText, () => autoSaveDraft());
+watch(replyText, () => {
+  autoSaveDraft();
+  // Cresce ao digitar/colar/emoji e volta a fino ao enviar ou
+  // trocar de rascunho, igual ao editor de Conversas.
+  nextTick(resizeComposer);
+});
 
 // Anexo: mesmas caixas e mesmos tipos/limites do ReplyBox.
 const showFileUpload = computed(() => {
@@ -1483,16 +1545,24 @@ onUnmounted(() => {
                 </ul>
               </div>
               <div
-                class="relative"
-                v-on-click-outside="() => (showStatusMenu = false)"
+                class="relative flex"
+                v-on-click-outside="() => { showStatusMenu = false; showSnoozeOptions = false; }"
                 @keydown.esc="showStatusMenu = false"
               >
                 <button
                   type="button"
-                  class="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  :disabled="isActing"
+                  class="rounded-l-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  @click="changeStatus(statusAction.status)"
+                >
+                  {{ t(statusAction.labelKey) }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="isActing"
+                  class="rounded-r-lg border border-l-0 border-slate-300 bg-white px-1.5 py-1.5 text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   @click="showStatusMenu = !showStatusMenu"
                 >
-                  {{ t(statusLabelKey) }}
                   <span
                     class="i-lucide-chevron-down size-4 shrink-0 transition-transform"
                     :class="showStatusMenu ? 'rotate-180' : ''"
@@ -1512,26 +1582,50 @@ onUnmounted(() => {
                       {{ t('KANBAN.OPEN_CONVERSATION') }}
                     </button>
                   </li>
-                  <li>
+                  <li v-if="currentStatus !== CONVERSATION_STATUS.PENDING">
                     <button
                       type="button"
-                      :disabled="isActing"
-                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
-                      @click="changeStatus(CONVERSATION_STATUS.RESOLVED)"
+                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                      @click="showSnoozeOptions = !showSnoozeOptions"
                     >
-                      <span class="i-lucide-check size-4 shrink-0 text-emerald-600" />
-                      {{ t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_RESOLVE') }}
+                      <span class="i-lucide-alarm-clock-minus size-4 shrink-0" />
+                      {{ t('CONVERSATION.RESOLVE_DROPDOWN.SNOOZE_UNTIL') }}
+                      <span
+                        class="i-lucide-chevron-down ml-auto size-4 shrink-0 transition-transform"
+                        :class="showSnoozeOptions ? 'rotate-180' : ''"
+                      />
                     </button>
+                    <ul v-if="showSnoozeOptions" class="pb-1">
+                      <li v-for="option in snoozeOptions" :key="option.id">
+                        <button
+                          type="button"
+                          :disabled="isActing"
+                          class="flex w-full items-center gap-2 py-1.5 pl-9 pr-3 text-left text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700"
+                          @click="snoozeConversation(option.id)"
+                        >
+                          {{ t(option.labelKey) }}
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          type="button"
+                          class="flex w-full items-center gap-2 py-1.5 pl-9 pr-3 text-left text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                          @click="showStatusMenu = false; showCustomSnoozeModal = true"
+                        >
+                          {{ t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_SNOOZE_CUSTOM') }}
+                        </button>
+                      </li>
+                    </ul>
                   </li>
-                  <li>
+                  <li v-if="currentStatus !== CONVERSATION_STATUS.PENDING">
                     <button
                       type="button"
                       :disabled="isActing"
                       class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-700"
                       @click="changeStatus(CONVERSATION_STATUS.PENDING)"
                     >
-                      <span class="i-lucide-clock size-4 shrink-0 text-amber-600" />
-                      {{ t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_MARK_PENDING') }}
+                      <span class="i-lucide-circle-dot-dashed size-4 shrink-0" />
+                      {{ t('CONVERSATION.RESOLVE_DROPDOWN.MARK_PENDING') }}
                     </button>
                   </li>
                 </ul>
@@ -1661,7 +1755,7 @@ onUnmounted(() => {
             direita e enviar sempre visível. Nada some, só muda de
             lugar, e sobra espaço para a conversa. -->
           <div
-            class="relative flex items-end gap-1 rounded-2xl border px-1.5 py-1.5"
+            class="relative flex min-h-14 items-center gap-1 rounded-2xl border px-2 py-1.5 max-sm:min-h-12 max-sm:rounded-xl max-sm:px-1 max-sm:py-1"
             :class="
               isPrivate
                 ? 'border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20'
@@ -1797,14 +1891,14 @@ onUnmounted(() => {
             <textarea
               ref="replyTextarea"
               v-model="replyText"
-              rows="2"
+              rows="1"
               :disabled="isEditorDisabled"
               :placeholder="
                 isPrivate
                   ? t('CONVERSATION.REPLYBOX.COMPACT.PRIVATE_PLACEHOLDER')
                   : t('CONVERSATION.REPLYBOX.COMPACT.PLACEHOLDER')
               "
-              class="max-h-24 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-sm outline-none disabled:opacity-50 dark:text-slate-100"
+              class="m-0 h-auto max-h-24 min-h-6 min-w-0 flex-1 resize-none overflow-hidden border-0 bg-transparent px-1 py-1 text-sm shadow-none outline-none hover:outline-none focus:outline-none disabled:opacity-50 dark:text-slate-100 max-sm:max-h-[4.5rem]"
               @input="onComposerInput"
               @blur="saveDraft()"
               @keydown="onComposerKeydown"
@@ -1883,5 +1977,14 @@ onUnmounted(() => {
         }}
       </p>
     </Dialog>
+    <woot-modal
+      v-model:show="showCustomSnoozeModal"
+      :on-close="() => (showCustomSnoozeModal = false)"
+    >
+      <CustomSnoozeModal
+        @close="showCustomSnoozeModal = false"
+        @choose-time="customSnoozeTime"
+      />
+    </woot-modal>
   </Dialog>
 </template>

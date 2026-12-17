@@ -1,12 +1,17 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useStore } from 'vuex';
+import { useAlert } from 'dashboard/composables';
 import { dynamicTime, shortTimestamp } from 'shared/helpers/timeHelper';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
 import ConversationCardRail from './ConversationCardRail.vue';
 import ConversationQuickReplyBar from './ConversationQuickReplyBar.vue';
+import CardAttributesMore from './CardAttributesMore.vue';
+import CardNotes from './CardNotes.vue';
+import { cardDueInfo, cardDueLabel, cardDueClass } from './cardDue';
 
 const props = defineProps({
   conversation: {
@@ -40,6 +45,37 @@ const emit = defineEmits([
 ]);
 
 const { t } = useI18n();
+const store = useStore();
+
+// Símbolo visível no card para encerrar/reabrir sem abrir a conversa:
+// resolvida mostra reabrir, aberta/pendente/adiada mostra encerrar.
+// Mesma ação da gavetinha e do topo de Conversas (toggleStatus); o
+// quadro recebe o aviso e move o card de coluna sozinho.
+const isResolved = computed(
+  () => props.conversation.status === 'resolved'
+);
+const statusBusy = ref(false);
+const toggleResolve = async () => {
+  if (statusBusy.value) return;
+  const status = isResolved.value ? 'open' : 'resolved';
+  statusBusy.value = true;
+  try {
+    await store.dispatch('toggleStatus', {
+      conversationId: props.conversation.id,
+      status,
+    });
+    emit('conversation-updated', {
+      id: props.conversation.id,
+      status,
+      lead_column_id: null,
+      ...(status === 'resolved' ? { waiting_since: 0 } : {}),
+    });
+  } catch {
+    useAlert(t('KANBAN.API.ERROR'));
+  } finally {
+    statusBusy.value = false;
+  }
+};
 
 const sender = computed(() => props.conversation.meta?.sender || {});
 const contactName = computed(() => sender.value.name || '');
@@ -115,6 +151,48 @@ const labelColor = title => {
   return found?.color || '#94a3b8';
 };
 
+// Selo minimalista do agendamento (adiado): reloginho + tempo curto
+// ("1m", "1h", "Amanhã", "2d"), cor pela urgência, igual ao card de
+// Negócios. Sem agendamento, nada aparece.
+const snoozeInfo = computed(() =>
+  props.conversation.snoozed_until
+    ? cardDueInfo(props.conversation.snoozed_until)
+    : null
+);
+const snoozeLabel = computed(() => cardDueLabel(snoozeInfo.value, t));
+const snoozeClass = computed(() => cardDueClass(snoozeInfo.value?.state));
+const snoozeTitle = computed(() => {
+  if (!props.conversation.snoozed_until) return '';
+  const when = new Date(props.conversation.snoozed_until).toLocaleString(
+    'pt-BR',
+    { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }
+  );
+  return `${t('KANBAN.CONVERSATION_KANBAN_SNOOZED')} · ${when}`;
+});
+
+// "Ver mais": atributos do contato recolhidos (fora da prévia) e
+// expandidos no clique, pílulas clicáveis que copiam. Os dados já
+// vêm no payload (meta.sender.custom_attributes).
+const contactAttributeDefinitions = computed(
+  () => store.getters['attributes/getContactAttributes'] || []
+);
+const attributeItems = computed(() =>
+  Object.entries(sender.value?.custom_attributes || {})
+    .filter(
+      ([, value]) => value !== '' && value !== null && value !== undefined
+    )
+    .map(([key, value]) => {
+      const definition = contactAttributeDefinitions.value.find(
+        item => item.attributeKey === key
+      );
+      return {
+        key: `contact-${key}`,
+        label: definition?.attributeDisplayName || key,
+        value: Array.isArray(value) ? value.join(', ') : String(value),
+      };
+    })
+);
+
 // Simples, como ela pediu: clicar no card (mensagem, "Ler mais" ou
 // corpo) abre a janela flutuante. Arrastar é só pelo nome/cabeçalho
 // (handle do quadro), então clique e arraste não se atrapalham e não
@@ -170,6 +248,42 @@ const labelColor = title => {
             </ContactHovercard>
           </h4>
           <div class="flex shrink-0 items-center gap-1.5">
+            <!-- Notas do contato: mesma nota de Conversas/Negócios. -->
+            <CardNotes :contact-id="sender.id" />
+            <!-- Encerrar/reabrir direto do card, sem abrir a conversa:
+              mesmo tamanho do botão de abrir, sem altura nova no card.
+              O arrastar não rouba este botão. -->
+            <button
+              type="button"
+              class="leads-no-drag flex size-9 items-center justify-center rounded-lg text-green-500 transition hover:bg-green-100 disabled:opacity-50 dark:text-green-400 dark:hover:bg-green-500/20"
+              :disabled="statusBusy"
+              :aria-label="
+                t(
+                  isResolved
+                    ? 'CONVERSATION.HEADER.REOPEN_ACTION'
+                    : 'CONVERSATION.HEADER.RESOLVE_ACTION'
+                )
+              "
+              :title="
+                t(
+                  isResolved
+                    ? 'CONVERSATION.HEADER.REOPEN_ACTION'
+                    : 'CONVERSATION.HEADER.RESOLVE_ACTION'
+                )
+              "
+              @pointerdown.stop
+              @mousedown.stop
+              @touchstart.stop
+              @click.stop="toggleResolve"
+            >
+              <span
+                :class="
+                  isResolved
+                    ? 'i-lucide-rotate-ccw text-lg'
+                    : 'i-lucide-circle-check text-lg'
+                "
+              />
+            </button>
             <!-- Abrir e responder sem depender do clique no card inteiro:
               o arrastar não rouba este botão. -->
             <button
@@ -271,6 +385,20 @@ const labelColor = title => {
     >
       {{ assigneeName }}
     </p>
+
+    <!-- Agendamento + atributos: símbolos minimalistas, só quando há
+      o que mostrar (sem agendamento/atributo, nada aparece). -->
+    <div v-if="snoozeInfo" class="mt-1.5 flex justify-end">
+      <span
+        class="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium"
+        :class="snoozeClass"
+        :title="snoozeTitle"
+      >
+        <span class="i-lucide-clock shrink-0 text-sm" />
+        <span class="shrink-0">{{ snoozeLabel }}</span>
+      </span>
+    </div>
+    <CardAttributesMore :items="attributeItems" />
 
     <ConversationCardRail
       v-if="!selectionMode"

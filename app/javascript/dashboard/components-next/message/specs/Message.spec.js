@@ -36,6 +36,15 @@ vi.mock('dashboard/composables', () => ({
   useTrack: vi.fn(),
 }));
 
+const emitterEmit = vi.fn();
+vi.mock('shared/helpers/mitt', () => ({
+  emitter: { emit: (...args) => emitterEmit(...args) },
+}));
+
+vi.mock('shared/helpers/localStorage', () => ({
+  LocalStorage: { updateJsonStore: vi.fn() },
+}));
+
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: vi.fn(getter => {
     if (getter === 'inboxes/getInbox') {
@@ -244,6 +253,62 @@ describe('Message', () => {
 
     expect(wrapper.text()).toContain('Conteúdo preservado');
     expect(wrapper.findAll('[data-testid="carousel-card"]')).toHaveLength(1);
+  });
+
+  it('swipe para a direita no celular abre o responder citando', async () => {
+    emitterEmit.mockClear();
+    const wrapper = mountMessage({ content: 'Oi' });
+    const bubble = wrapper.get('.touch-pan-y');
+    const touch = x => [{ pageX: x, pageY: 100, clientX: x, clientY: 100 }];
+
+    await bubble.trigger('touchstart', { touches: touch(50) });
+    await bubble.trigger('touchmove', { touches: touch(80) });
+    await bubble.trigger('touchmove', { touches: touch(110) });
+    await bubble.trigger('touchend', { changedTouches: touch(110) });
+
+    expect(emitterEmit).toHaveBeenCalledWith(
+      'TOGGLE_REPLY_TO_MESSAGE',
+      expect.objectContaining({ id: 1 })
+    );
+  });
+
+  it('arrastada curta nao abre o responder citando', async () => {
+    emitterEmit.mockClear();
+    const wrapper = mountMessage({ content: 'Oi' });
+    const bubble = wrapper.get('.touch-pan-y');
+    const touch = x => [{ pageX: x, pageY: 100, clientX: x, clientY: 100 }];
+
+    await bubble.trigger('touchstart', { touches: touch(50) });
+    await bubble.trigger('touchmove', { touches: touch(70) });
+    await bubble.trigger('touchend', { changedTouches: touch(70) });
+
+    expect(emitterEmit).not.toHaveBeenCalledWith(
+      'TOGGLE_REPLY_TO_MESSAGE',
+      expect.anything()
+    );
+  });
+
+  it('arrastar com o mouse para a direita abre o responder citando', async () => {
+    emitterEmit.mockClear();
+    const wrapper = mountMessage({ content: 'Oi' });
+    const bubble = wrapper.get('.touch-pan-y');
+
+    await bubble.trigger('mousedown', {
+      button: 0,
+      clientX: 50,
+      clientY: 100,
+    });
+    window.dispatchEvent(
+      new MouseEvent('mousemove', { clientX: 110, clientY: 100 })
+    );
+    window.dispatchEvent(
+      new MouseEvent('mouseup', { clientX: 110, clientY: 100 })
+    );
+
+    expect(emitterEmit).toHaveBeenCalledWith(
+      'TOGGLE_REPLY_TO_MESSAGE',
+      expect.objectContaining({ id: 1 })
+    );
   });
 
   it('uses a fallback when a carousel image fails', async () => {

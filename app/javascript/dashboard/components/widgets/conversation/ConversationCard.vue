@@ -14,6 +14,7 @@ import VoiceCallStatus from './VoiceCallStatus.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
 import ConversationCardRail from 'dashboard/routes/dashboard/kanban/components/ConversationCardRail.vue';
+import CardNotes from 'dashboard/routes/dashboard/kanban/components/CardNotes.vue';
 
 const props = defineProps({
   chat: { type: Object, required: true },
@@ -242,6 +243,15 @@ watch(
           {{ $t(`CHAT_LIST.NO_MESSAGES`) }}
         </span>
       </p>
+      <!-- Notas do contato: mesma nota de Leads/Negócios, sem abrir
+        a conversa. Grupo não tem contato único, fica sem. -->
+      <CardNotes
+        v-if="!chat.group"
+        :contact-id="currentContact.id"
+        button-class="size-7"
+        class="absolute ltr:right-12 rtl:left-12"
+        :class="showMetaSection ? 'top-6' : 'top-2.5'"
+      />
       <div
         class="absolute flex flex-col ltr:right-3 rtl:left-3"
         :class="showMetaSection ? 'top-8' : 'top-4'"

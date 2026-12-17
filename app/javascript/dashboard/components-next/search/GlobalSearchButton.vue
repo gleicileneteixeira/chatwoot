@@ -27,6 +27,13 @@ const MAX_WIDTH = 448; // 28rem
 // ela fica dentro da coluna da esquerda (prévia de contatos), sem
 // ultrapassar para os lados; nas demais telas, alinhada à direita da
 // lupa e sempre dentro da janela (celular sem corte).
+// A posição é recalculada a cada quadro enquanto a caixa está aberta:
+// o menu lateral recolhe sozinho (bolinha) e a coluna anda para a
+// esquerda sem disparar resize da janela — sem acompanhar, a caixa
+// ficava congelada no lugar antigo, ultrapassando a coluna para a
+// área da conversa.
+let frameId = null;
+
 const positionPanel = () => {
   const button = buttonRef.value;
   if (!button) return;
@@ -54,24 +61,33 @@ const positionPanel = () => {
   };
 };
 
+const trackPanel = () => {
+  positionPanel();
+  frameId = window.requestAnimationFrame(trackPanel);
+};
+
+const stopTracking = () => {
+  if (frameId !== null) window.cancelAnimationFrame(frameId);
+  frameId = null;
+};
+
 const close = () => {
   isOpen.value = false;
-  window.removeEventListener('resize', positionPanel);
+  stopTracking();
 };
 
 const open = async () => {
   positionPanel();
   isOpen.value = true;
-  window.addEventListener('resize', positionPanel);
+  stopTracking();
+  trackPanel();
   await nextTick();
   positionPanel();
   inputRef.value?.focus();
   inputRef.value?.select();
 };
 
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', positionPanel);
-});
+onBeforeUnmount(stopTracking);
 
 const submit = () => {
   const query = term.value.trim();

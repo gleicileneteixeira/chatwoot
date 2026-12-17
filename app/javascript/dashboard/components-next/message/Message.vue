@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, computed, ref, toRefs } from 'vue';
+import { onMounted, onBeforeUnmount, computed, ref, toRefs } from 'vue';
 import { useTimeoutFn } from '@vueuse/core';
 import { provideMessageContext } from './provider.js';
 import { useTrack } from 'dashboard/composables';
@@ -608,11 +608,15 @@ const longPressTarget = ref(null);
 
 // Swipe para a direita (estilo WhatsApp no celular): arrastar a mensagem
 // revela a setinha e, soltando depois do limite, abre o responder citando.
-const SWIPE_REPLY_THRESHOLD = 56;
+// O contêiner da bolha usa `touch-pan-y` (touch-action: pan-y): sem isso o
+// Chrome/PWA assume o arrasto horizontal como rolagem/overscroll, dispara
+// touchcancel e o gesto nunca engata — foi o que ela viu no celular.
+const SWIPE_REPLY_THRESHOLD = 44;
 const SWIPE_MAX_OFFSET = 72;
 const swipeStartPoint = ref(null);
 const swipeOffset = ref(0);
 const swipeEngaged = ref(false);
+const swipeThresholdVibrated = ref(false);
 
 const canSwipeReply = computed(
   () => contextMenuEnabledOptions.value.replyTo && !props.isForwardSelectionActive
@@ -686,6 +690,7 @@ function handleTouchStart(e) {
   swipeStartPoint.value = { x: point.pageX, y: point.pageY };
   swipeOffset.value = 0;
   swipeEngaged.value = false;
+  swipeThresholdVibrated.value = false;
   longPressStartPoint.value = { x: point.pageX, y: point.pageY };
   longPressPoint.value = point;
   longPressTarget.value = e.target;
@@ -693,24 +698,38 @@ function handleTouchStart(e) {
   startLongPressTimer();
 }
 
+// Mesmo arrasto para dedo (celular/tablet/computador touch) e mouse.
+// Retorna true quando o gesto horizontal já engatou.
+function updateSwipe(point, e) {
+  if (!canSwipeReply.value || !swipeStartPoint.value) return false;
+  const swipeX = point.pageX - swipeStartPoint.value.x;
+  const swipeY = Math.abs(point.pageY - swipeStartPoint.value.y);
+  if (!swipeEngaged.value && swipeX > 8 && swipeX > swipeY * 1.2) {
+    swipeEngaged.value = true;
+    cancelLongPress();
+    // Segurar um pouquinho antes de arrastar pode ter aberto o menu
+    // longo: arrastar fecha o menu e vira responder citando.
+    if (showContextMenu.value) closeContextMenu();
+    getSelection()?.removeAllRanges();
+  }
+  if (!swipeEngaged.value) return false;
+  // Gesto horizontal assumido: não rola a conversa junto.
+  e.preventDefault();
+  swipeOffset.value = Math.max(0, Math.min(swipeX, SWIPE_MAX_OFFSET));
+  if (
+    swipeOffset.value >= SWIPE_REPLY_THRESHOLD &&
+    !swipeThresholdVibrated.value
+  ) {
+    swipeThresholdVibrated.value = true;
+    navigator.vibrate?.(10);
+  }
+  return true;
+}
+
 function handleTouchMove(e) {
   const point = getTouchPoint(e);
   if (!point) return;
-
-  if (canSwipeReply.value && swipeStartPoint.value) {
-    const swipeX = point.pageX - swipeStartPoint.value.x;
-    const swipeY = Math.abs(point.pageY - swipeStartPoint.value.y);
-    if (!swipeEngaged.value && swipeX > 12 && swipeX > swipeY * 1.5) {
-      swipeEngaged.value = true;
-      cancelLongPress();
-    }
-    if (swipeEngaged.value) {
-      // Gesto horizontal assumido: não rola a conversa junto.
-      e.preventDefault();
-      swipeOffset.value = Math.max(0, Math.min(swipeX, SWIPE_MAX_OFFSET));
-      return;
-    }
-  }
+  if (updateSwipe(point, e)) return;
 
   if (!longPressStartPoint.value) return;
   const deltaX = Math.abs(point.pageX - longPressStartPoint.value.x);
@@ -726,21 +745,67 @@ function resetSwipe() {
   swipeStartPoint.value = null;
   swipeOffset.value = 0;
   swipeEngaged.value = false;
+  swipeThresholdVibrated.value = false;
 }
 
-function handleTouchEnd() {
-  if (swipeEngaged.value && swipeOffset.value >= SWIPE_REPLY_THRESHOLD) {
-    navigator.vibrate?.(10);
+function finishSwipe(point) {
+  // Arrastada rápida pode soltar antes do último movimento: vale a
+  // posição final, não só o último deslocamento registrado.
+  const finalOffset =
+    point && swipeStartPoint.value
+      ? Math.max(swipeOffset.value, point.pageX - swipeStartPoint.value.x)
+      : swipeOffset.value;
+  if (swipeEngaged.value && finalOffset >= SWIPE_REPLY_THRESHOLD) {
     handleReplyTo();
   }
   resetSwipe();
   cancelLongPress();
 }
 
+function handleTouchEnd(e) {
+  finishSwipe(e ? getTouchPoint(e) : null);
+}
+
 function handleTouchCancel() {
   resetSwipe();
   cancelLongPress();
 }
+
+function handleMouseMove(e) {
+  updateSwipe(e, e);
+}
+
+function handleMouseUp(e) {
+  window.removeEventListener('mousemove', handleMouseMove);
+  window.removeEventListener('mouseup', handleMouseUp);
+  finishSwipe(e);
+}
+
+function handleMouseDown(e) {
+  if (e.button !== 0 || !canSwipeReply.value) return;
+  // Link, botão e controle de mídia continuam clicáveis/arrastáveis
+  // do jeito deles; o gesto vale na bolha da mensagem.
+  if (
+    e.target?.closest?.(
+      'a, button, input, textarea, select, audio, video, [contenteditable]'
+    )
+  ) {
+    return;
+  }
+  // Foto da mensagem não vira arrasto nativo do navegador.
+  if (e.target?.tagName === 'IMG') e.preventDefault();
+  swipeStartPoint.value = { x: e.pageX, y: e.pageY };
+  swipeOffset.value = 0;
+  swipeEngaged.value = false;
+  swipeThresholdVibrated.value = false;
+  window.addEventListener('mousemove', handleMouseMove);
+  window.addEventListener('mouseup', handleMouseUp);
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('mousemove', handleMouseMove);
+  window.removeEventListener('mouseup', handleMouseUp);
+});
 
 function closeContextMenu() {
   showContextMenu.value = false;
@@ -884,7 +949,7 @@ provideMessageContext({
         <Avatar v-bind="avatarInfo" :size="24" />
       </div>
       <div
-        class="[grid-area:bubble] flex min-w-0"
+        class="[grid-area:bubble] flex min-w-0 touch-pan-y max-md:select-none [-webkit-touch-callout:none]"
         :class="{
           'ltr:ml-8 rtl:mr-8 justify-end': orientation === ORIENTATION.RIGHT,
           'ltr:mr-8 rtl:ml-8':
@@ -895,6 +960,7 @@ provideMessageContext({
         @touchmove="handleTouchMove"
         @touchend.passive="handleTouchEnd"
         @touchcancel.passive="handleTouchCancel"
+        @mousedown="handleMouseDown"
       >
         <div
           v-if="props.isForwardSelectionActive"

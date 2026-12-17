@@ -748,6 +748,8 @@ onMounted(async () => {
   store.dispatch('agents/get').catch(() => {});
   store.dispatch('teams/get').catch(() => {});
   store.dispatch('labels/get').catch(() => {});
+  // Nomes dos atributos do contato para o "Ver mais" do card.
+  store.dispatch('attributes/get').catch(() => {});
   await loadBoard();
 });
 

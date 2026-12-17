@@ -9,6 +9,9 @@ import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import ContactHovercard from 'dashboard/components-next/contact-hovercard/ContactHovercard.vue';
 import CardActionRail from './CardActionRail.vue';
+import CardAttributesMore from './CardAttributesMore.vue';
+import CardNotes from './CardNotes.vue';
+import { cardDueInfo, cardDueLabel, cardDueClass } from './cardDue';
 import { canDeleteDeals } from 'dashboard/helper/agentPermissions';
 
 const props = defineProps({
@@ -71,22 +74,36 @@ const visibleCustomFields = computed(() =>
     )
 );
 
-// Clicar no selo do campo copia o valor (o que aparece no card) para a
-// área de transferência; o ícone vira um ✓ por 1,5s para confirmar.
-const copiedFieldId = ref(null);
-
-const copyFieldValue = async field => {
-  if (!field.value || !navigator?.clipboard) return;
-  try {
-    await navigator.clipboard.writeText(field.value);
-    copiedFieldId.value = field.id;
-    setTimeout(() => {
-      if (copiedFieldId.value === field.id) copiedFieldId.value = null;
-    }, 1500);
-  } catch {
-    // Sem acesso à área de transferência; o valor continua visível no card.
-  }
-};
+// "Ver mais" do card: campos do negócio + atributos do contato
+// recolhidos (fora da prévia) e expandidos no clique, como pílulas
+// clicáveis que copiam. Sem nada preenchido, nada aparece.
+const contactAttributeDefinitions = computed(
+  () => store.getters['attributes/getContactAttributes'] || []
+);
+const attributeItems = computed(() => {
+  const fields = visibleCustomFields.value.map(field => ({
+    key: `field-${field.id}`,
+    label: field.label,
+    value: field.value,
+  }));
+  const contactAttributes = Object.entries(
+    props.deal.contact?.custom_attributes || {}
+  )
+    .filter(
+      ([, value]) => value !== '' && value !== null && value !== undefined
+    )
+    .map(([key, value]) => {
+      const definition = contactAttributeDefinitions.value.find(
+        item => item.attributeKey === key
+      );
+      return {
+        key: `contact-${key}`,
+        label: definition?.attributeDisplayName || key,
+        value: Array.isArray(value) ? value.join(', ') : String(value),
+      };
+    });
+  return [...fields, ...contactAttributes];
+});
 
 // O balão da conversa mostra o ícone do canal na cor da marca (WhatsApp
 // verde, TikTok, etc.), igual à lista de conversas; sem canal, o balão
@@ -228,26 +245,13 @@ const formattedAmount = computed(() => {
 // vencimento é por data e hora, não só por dia:
 // - verde: dia futuro; amarelo: vence hoje e ainda não passou da hora;
 // - vermelho: data e hora já passaram.
-const taskDueState = computed(() => {
+const taskDueInfo = computed(() => {
   const nextEvent = props.deal.next_event;
-  if (!nextEvent?.scheduled_at || nextEvent.done) return 'none';
-  const due = new Date(nextEvent.scheduled_at);
-  const now = new Date();
-  if (now > due) return 'overdue';
-  const sameDay =
-    due.getFullYear() === now.getFullYear() &&
-    due.getMonth() === now.getMonth() &&
-    due.getDate() === now.getDate();
-  return sameDay ? 'due_today' : 'future';
+  if (!nextEvent?.scheduled_at || nextEvent.done) return null;
+  return cardDueInfo(nextEvent.scheduled_at);
 });
-
-const taskDueClass = computed(() => {
-  if (taskDueState.value === 'overdue') return 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-200';
-  if (taskDueState.value === 'due_today')
-    return 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200';
-  if (taskDueState.value === 'future') return 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200';
-  return 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400';
-});
+const taskDueState = computed(() => taskDueInfo.value?.state || 'none');
+const taskDueClass = computed(() => cardDueClass(taskDueState.value));
 
 const dueDateTime = computed(() => {
   const due = new Date(props.deal.next_event.scheduled_at);
@@ -259,56 +263,10 @@ const dueDateTime = computed(() => {
   });
 });
 
-// Contador do atraso: menos de 1h em minutos, até 23h59 em horas,
-// a partir de 1 dia em dias (1, 2, 3...).
-const overdueText = computed(() => {
-  const due = new Date(props.deal.next_event.scheduled_at);
-  const diffMs = Date.now() - due.getTime();
-  const diffMinutes = Math.floor(diffMs / 60_000);
-  if (diffMinutes < 60) {
-    return t('KANBAN.OVERDUE_MINUTES', { count: Math.max(diffMinutes, 1) });
-  }
-  const diffHours = Math.floor(diffMs / 3_600_000);
-  if (diffHours < 24) {
-    return t('KANBAN.OVERDUE_HOURS', { count: diffHours });
-  }
-  const diffDays = Math.floor(diffMs / 86_400_000);
-  if (diffDays === 1) return t('KANBAN.OVERDUE_DAY');
-  return t('KANBAN.OVERDUE_DAYS', { count: diffDays });
-});
-
-// Tempo restante em texto curto, igual ao selo do Woofed CRM
-// ("11 horas", "1 dia", "2 dias"): minutos abaixo de 1h, horas
-// abaixo de 1 dia, dias a partir daí.
-const remainingText = computed(() => {
-  const due = new Date(props.deal.next_event.scheduled_at);
-  const diffMs = due.getTime() - Date.now();
-  const diffMinutes = Math.floor(diffMs / 60_000);
-  if (diffMinutes < 60) {
-    return t('KANBAN.DUE_IN_MINUTES', { count: Math.max(diffMinutes, 1) });
-  }
-  const diffHours = Math.floor(diffMs / 3_600_000);
-  if (diffHours < 24) {
-    return diffHours === 1
-      ? t('KANBAN.DUE_IN_HOUR')
-      : t('KANBAN.DUE_IN_HOURS', { count: diffHours });
-  }
-  const diffDays = Math.floor(diffMs / 86_400_000);
-  return diffDays === 1
-    ? t('KANBAN.DUE_IN_DAY')
-    : t('KANBAN.DUE_IN_DAYS', { count: diffDays });
-});
-
-const taskDueText = computed(() => {
-  if (taskDueState.value === 'none') return t('KANBAN.NO_TASK');
-  if (taskDueState.value === 'overdue') return overdueText.value;
-  return remainingText.value;
-});
-
-// Futuro: check verde (em dia). Hoje/atrasado: relógio, igual ao Woofed.
-const taskDueIcon = computed(() =>
-  taskDueState.value === 'future' ? 'i-lucide-circle-check' : 'i-lucide-clock'
-);
+// Selo minimalista, igual ao exemplo aprovado: reloginho + tempo
+// curto ("1m", "1h", "Amanhã", "2d"); vencido em vermelho.
+const taskDueText = computed(() => cardDueLabel(taskDueInfo.value, t));
+const taskDueIcon = 'i-lucide-clock';
 
 // Título do selo: nome da tarefa + data e hora completas do vencimento.
 const taskDueTitle = computed(() => {
@@ -392,9 +350,9 @@ const scoreLabel = computed(() => {
 const secondLine = computed(
   () => props.deal.company_name || props.deal.contact?.name || ''
 );
-// Menu da tarefa direto no card, igual ao Woofed CRM: clicar no selo
-// abre concluir/adiar/editar/excluir sem abrir a gaveta; sem tarefa, o
-// selo "+ Nova tarefa" abre a criação rápida inline. O painel expande
+// Menu da tarefa direto no card: clicar no selo abre
+// concluir/adiar/editar/excluir sem abrir a gaveta; sem tarefa, nada
+// aparece no card e a criação rápida é pela gavetinha. O painel expande
 // dentro do card (não é popover) para não ser cortado pela rolagem da
 // coluna nem estourar no celular.
 const taskPanel = ref(null); // null | 'menu' | 'edit' | 'create'
@@ -615,8 +573,10 @@ const onRailAction = key => {
             class="i-lucide-triangle-alert shrink-0 text-base text-red-500"
             :title="t('KANBAN.STALLED_DAYS', { count: stalledDays })"
           />
+          <!-- Notas do contato: mesma nota de Conversas/Leads. -->
+          <CardNotes :contact-id="deal.contact?.id" button-class="size-7" />
           <button
-            v-if="isVisible('priority')"
+            v-if="isVisible('priority') && deal.priority_level && deal.priority_level !== 'none'"
             type="button"
             class="flex size-7 shrink-0 items-center justify-center rounded-full ring-1 ring-slate-200 hover:bg-slate-100 dark:ring-slate-600 dark:hover:bg-slate-700"
             :title="`${t('KANBAN.PRIORITY')}: ${priorityLabel}`"
@@ -720,7 +680,7 @@ const onRailAction = key => {
       </span>
     </div>
     <div
-      v-if="isVisible('next_task') && (taskDueState !== 'none' || deal.status === 'open')"
+      v-if="isVisible('next_task') && (taskDueState !== 'none' || taskPanel)"
       v-on-click-outside="closeTaskPanel"
       class="mt-2"
       @click.stop
@@ -739,15 +699,6 @@ const onRailAction = key => {
         >
           <span class="shrink-0 text-sm" :class="taskDueIcon" />
           <span class="shrink-0">{{ taskDueText }}</span>
-        </button>
-        <button
-          v-else
-          type="button"
-          class="flex max-w-full items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-200 hover:text-woot-500 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600"
-          @click.stop="openCreateTask"
-        >
-          <span class="i-lucide-plus shrink-0 text-sm" />
-          <span class="shrink-0">{{ t('KANBAN.NEW_TASK') }}</span>
         </button>
       </div>
       <div
@@ -851,31 +802,7 @@ const onRailAction = key => {
         </div>
       </form>
     </div>
-    <div
-      v-if="visibleCustomFields.length > 0"
-      class="mt-2 flex flex-col items-start gap-1"
-    >
-      <button
-        v-for="field in visibleCustomFields"
-        :key="field.id"
-        type="button"
-        class="flex max-w-full items-center gap-1 truncate rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600"
-        :title="
-          copiedFieldId === field.id
-            ? t('KANBAN.COPIED')
-            : t('KANBAN.COPY_VALUE')
-        "
-        @click.stop="copyFieldValue(field)"
-      >
-        <span class="truncate">{{ field.label }}: {{ field.value }}</span>
-        <span
-          class="shrink-0"
-          :class="
-            copiedFieldId === field.id ? 'i-lucide-check' : 'i-lucide-copy'
-          "
-        />
-      </button>
-    </div>
+    <CardAttributesMore :items="attributeItems" />
     <div class="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 dark:border-slate-700">
       <div v-if="isVisible('contact') && deal.contact" class="min-w-0 flex-1">
         <ContactHovercard

@@ -415,6 +415,8 @@ watch(
 const init = async () => {
   if (!agents.value?.length) store.dispatch('agents/get');
   store.dispatch('kanban/getProducts').catch(() => {});
+  // Nomes dos atributos do contato para o "Ver mais" do card.
+  store.dispatch('attributes/get').catch(() => {});
   const loaded = await store.dispatch('kanban/getPipelines');
   const firstPipeline = loaded[0];
   if (!firstPipeline) return;
