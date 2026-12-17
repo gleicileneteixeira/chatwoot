@@ -20,4 +20,16 @@ RSpec.describe Channel::Api do
       end
     end
   end
+
+  describe '#inbox for Lite subclasses' do
+    it 'resolves a TiktokLite inbox when the channel is found as Channel::Api' do
+      account = create(:account)
+      channel = Channel::TiktokLite.create!(account: account)
+      inbox = create(:inbox, account: account, channel: channel)
+
+      found = described_class.find_by!(identifier: channel.identifier)
+
+      expect(found.inbox).to eq(inbox)
+    end
+  end
 end
