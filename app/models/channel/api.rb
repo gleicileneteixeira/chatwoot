@@ -25,6 +25,14 @@ class Channel::Api < ApplicationRecord
   self.table_name = 'channel_api'
   EDITABLE_ATTRS = [:webhook_url, :hmac_mandatory, { additional_attributes: {} }].freeze
 
+  # As subclasses Lite (TiktokLite/WhatsappLite) reaproveitam esta tabela e
+  # gravam o proprio nome em inboxes.channel_type (polymorphic_name). A API
+  # publica busca o canal como Channel::Api pelo identifier; sem incluir as
+  # subclasses aqui, channel.inbox volta nil para caixas Lite e a criacao de
+  # contato quebra com NoMethodError (channel_type for nil) no builder.
+  has_one :inbox, -> { where(channel_type: %w[Channel::Api Channel::TiktokLite Channel::WhatsappLite]) },
+          class_name: 'Inbox', foreign_key: 'channel_id', dependent: :destroy_async, touch: true
+
   has_secure_token :identifier
   has_secure_token :hmac_token
   include WebhookSecretable
