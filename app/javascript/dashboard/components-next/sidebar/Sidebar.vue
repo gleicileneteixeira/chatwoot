@@ -1166,7 +1166,7 @@ const menuItems = computed(() => {
         </template>
       </div>
       <div
-        class="grid gap-1 rounded-xl bg-n-brand/15 p-1"
+        class="grid gap-1 rounded-xl bg-[linear-gradient(90deg,rgb(var(--blue-9)/0.16),rgb(var(--violet-9)/0.16))] p-1"
         :class="isEffectivelyCollapsed ? 'mx-1 justify-items-center' : 'mx-2'"
       >
         <div

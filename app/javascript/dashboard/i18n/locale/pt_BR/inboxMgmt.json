@@ -95,6 +95,8 @@
         "SETTINGS": {
           "DESC": "Abra o QR code para conectar (ou reconectar) o TikTok a esta caixa. Quando o TikTok pedir verificação, o campo do código aparece aqui mesmo.",
           "OPEN_QR_BUTTON": "Abrir QR code",
+          "OPEN_BRIDGE_PAGE_BUTTON": "Abrir página da ponte",
+          "BRIDGE_PAGE_ERROR": "Não foi possível abrir a página da ponte. Confira o token da ponte nesta caixa ou na stack do Chatwoot.",
           "CLOSE_BUTTON": "Fechar",
           "CHECKING": "Verificando o cadastro na ponte…",
           "NO_TOKEN": "Falta o token da ponte: coloque TIKTOK_BRIDGE_STATUS_TOKEN na stack do Chatwoot (mesmo valor do BRIDGE_STATUS_TOKEN da stack tiktok-bridge) e reinicie, ou recrie a caixa preenchendo o token. Sem ele o cadastro e o login não funcionam.",

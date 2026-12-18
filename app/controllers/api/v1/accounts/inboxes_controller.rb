@@ -100,6 +100,20 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     render json: { bridge_registration_status: service.call, bridge_error: service.last_error }
   end
 
+  # URL da página da ponte com o token, só no clique do botão da tela
+  # da caixa (admin, pela autorização padrão de caixas). O token não
+  # vai em nenhuma outra resposta nem fica visível na tela: o
+  # navegador abre a URL direto em nova guia.
+  def tiktok_lite_bridge_page_url
+    return head :not_found unless @inbox.tiktok_lite?
+
+    config = TiktokLite::BridgeRegistrationService.new(@inbox)
+    url = config.bridge_page_url
+    return render json: { error: config.bridge_missing_reason } if url.blank?
+
+    render json: { url: url }
+  end
+
   def retry_whatsapp_lite_session
     return head :not_found unless @inbox.whatsapp_lite?
 

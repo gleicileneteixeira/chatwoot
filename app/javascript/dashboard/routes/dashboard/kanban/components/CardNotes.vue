@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { vOnClickOutside } from '@vueuse/components';
@@ -25,12 +25,22 @@ const props = defineProps({
     type: String,
     default: 'size-9',
   },
+  // Dentro da gavetinha de ações (Conversas): sem botão próprio,
+  // o painel já nasce aberto dentro do painel da gavetinha e o
+  // fechar avisa quem chamou. Leads/Negócios seguem com o
+  // bloquinho na frente do card, como sempre.
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
 });
+
+const emit = defineEmits(['close']);
 
 const { t } = useI18n();
 const store = useStore();
 
-const open = ref(false);
+const open = ref(props.embedded);
 const loaded = ref(false);
 const loading = ref(false);
 const saving = ref(false);
@@ -103,6 +113,17 @@ const toggle = () => {
   if (open.value) load();
 };
 
+const close = () => {
+  open.value = false;
+  emit('close');
+};
+
+// Embutido na gavetinha: já abre carregando, igual ao clique no
+// bloquinho dos Leads/Negócios.
+onMounted(() => {
+  if (props.embedded) load();
+});
+
 const addNote = async () => {
   const content = draft.value.trim();
   if (!content || saving.value || !props.contactId) return;
@@ -140,6 +161,7 @@ const deleteNote = async noteId => {
 <template>
   <span v-if="contactId" class="relative shrink-0">
     <button
+      v-if="!embedded"
       type="button"
       class="leads-no-drag relative flex items-center justify-center rounded-lg text-amber-500 transition hover:bg-amber-100 dark:text-amber-400 dark:hover:bg-amber-500/20"
       :class="buttonClass"
@@ -163,13 +185,18 @@ const deleteNote = async noteId => {
       do contato e adiciona mais, igual nos três lugares. -->
     <div
       v-if="open"
-      v-on-click-outside="() => (open = false)"
-      class="absolute right-0 top-full z-50 mt-1 flex max-h-80 w-72 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-600 dark:bg-slate-800"
+      v-on-click-outside="() => !embedded && close()"
+      class="flex max-h-80 flex-col"
+      :class="
+        embedded
+          ? 'w-full p-1.5'
+          : 'absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-600 dark:bg-slate-800'
+      "
       @click.stop
       @pointerdown.stop
       @mousedown.stop
       @touchstart.stop
-      @keydown.esc.stop="open = false"
+      @keydown.esc.stop="close"
     >
       <div class="mb-2 flex items-center justify-between gap-2">
         <p
@@ -182,7 +209,7 @@ const deleteNote = async noteId => {
           type="button"
           class="flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200"
           :aria-label="t('KANBAN.CANCEL')"
-          @click.stop="open = false"
+          @click.stop="close"
         >
           <span class="i-lucide-x text-base" />
         </button>

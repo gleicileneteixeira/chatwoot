@@ -59,6 +59,19 @@ const avatarSrc = computed(() =>
     : assigneeMeta.value?.thumbnail
 );
 const isUnread = computed(() => !props.inboxItem?.readAt);
+// Aviso do sistema: ícone próprio (calendário no agendamento, canal com
+// alerta na caixa), título + nome/observação no corpo.
+const isSystem = computed(() => Boolean(props.inboxItem?.meta?.system));
+const isTask = computed(() =>
+  ['task_due_soon', 'task_overdue'].includes(props.inboxItem?.notificationType)
+);
+const isStale = computed(() =>
+  ['lead_stale', 'deal_stale'].includes(props.inboxItem?.notificationType)
+);
+const channelInbox = computed(() => ({
+  channel_type: props.inboxItem?.meta?.channel_type,
+  tiktok_lite: props.inboxItem?.meta?.tiktok_lite,
+}));
 const inbox = computed(() => props.stateInbox);
 
 const hasSlaThreshold = computed(() => {
@@ -104,6 +117,11 @@ const conversationById = useMapGetter('getConversationById');
 // está carregada, usa a mensagem mais nova dela ao vivo; senão, a prévia
 // que o servidor calculou. Menção mantém o texto da menção.
 const previewMessage = computed(() => {
+  if (isSystem.value) {
+    return [props.inboxItem?.pushMessageTitle, props.inboxItem?.pushMessageBody]
+      .filter(Boolean)
+      .join(' — ');
+  }
   const serverPreview =
     props.inboxItem?.previewMessageBody || props.inboxItem?.pushMessageBody;
   if (props.inboxItem?.notificationType === 'conversation_mention') {
@@ -192,7 +210,20 @@ onBeforeMount(contextMenuActions.close);
     @click="emit('click')"
   >
     <div class="flex items-start gap-2">
+      <span
+        v-if="isSystem"
+        class="relative flex items-center justify-center flex-shrink-0 mt-0.5 rounded-full size-7"
+        :class="isTask ? 'bg-n-solid-violet text-n-violet-11' : 'bg-n-solid-amber text-n-amber-11'"
+      >
+        <span v-if="isTask" class="i-lucide-calendar-clock size-4" />
+        <span v-else-if="isStale" class="i-lucide-hourglass size-4" />
+        <template v-else>
+          <ChannelIcon :inbox="channelInbox" use-brand-icon class="size-4" />
+          <span class="absolute -top-0.5 -right-0.5 i-lucide-triangle-alert size-3 text-n-ruby-11" />
+        </template>
+      </span>
       <Avatar
+        v-else
         :name="avatarName"
         :src="avatarSrc"
         :size="20"

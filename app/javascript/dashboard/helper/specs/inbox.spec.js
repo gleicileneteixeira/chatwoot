@@ -3,6 +3,7 @@ import {
   getInboxClassByType,
   getInboxIconByType,
   getInboxWarningIconClass,
+  getChannelBubbleClasses,
 } from '../inbox';
 
 describe('#Inbox Helpers', () => {
@@ -156,6 +157,36 @@ describe('#Inbox Helpers', () => {
           );
         });
       });
+    });
+  });
+
+  describe('getChannelBubbleClasses', () => {
+    it('returns official colors per channel', () => {
+      expect(
+        getChannelBubbleClasses({ channel_type: 'Channel::Whatsapp' })
+          .outgoing
+      ).toContain('#075E54');
+      expect(
+        getChannelBubbleClasses({ channel_type: 'Channel::Telegram' })
+          .outgoing
+      ).toContain('#1773A6');
+      expect(
+        getChannelBubbleClasses({ channel_type: 'Channel::Api', tiktok_lite: true })
+          .outgoing
+      ).toContain('bg-black');
+      expect(
+        getChannelBubbleClasses({
+          channel_type: 'Channel::TwilioSms',
+          medium: 'whatsapp',
+        }).outgoing
+      ).toContain('#075E54');
+    });
+
+    it('returns null without an official color', () => {
+      expect(
+        getChannelBubbleClasses({ channel_type: 'Channel::Email' })
+      ).toBeNull();
+      expect(getChannelBubbleClasses(null)).toBeNull();
     });
   });
 

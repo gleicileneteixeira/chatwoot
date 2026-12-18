@@ -33,7 +33,11 @@ const emit = defineEmits([
 
 const { uiSettings, updateUISettings } = useUISettings();
 const { accountScopedRoute } = useAccount();
-const notificationUnreadCount = useMapGetter('notifications/getUnreadCount');
+// Sininho de cima (perto da lupa) não conta avisos do sistema;
+// eles aparecem só no sininho da lateral.
+const notificationUnreadCount = useMapGetter(
+  'notifications/getNonSystemUnreadCount'
+);
 
 const onBasicFilterChange = (value, type) => {
   emit('basicFilterChange', value, type);

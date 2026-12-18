@@ -384,7 +384,7 @@ export default {
           <template #trigger>
             <NextButton
               v-tooltip.top-end="$t('CONTACT_PANEL.MERGE_CONTACT')"
-              icon="i-ph-arrows-merge"
+              icon="i-lucide-git-merge"
               slate
               faded
               sm

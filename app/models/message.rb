@@ -146,6 +146,9 @@ class Message < ApplicationRecord
   after_create_commit :execute_after_create_commit_callbacks
 
   after_update_commit :dispatch_update_event
+  # Caixa que falhou ao enviar vira aviso do sistema no sino (com
+  # anti-spam no serviço: 1 por caixa/hora e enquanto não lido).
+  after_update_commit :notify_inbox_send_failed, if: -> { saved_change_to_status? && failed? && outgoing? }
   after_commit :reindex_for_search, if: :should_index?, on: [:create, :update]
 
   def channel_token
@@ -453,6 +456,10 @@ class Message < ApplicationRecord
     else
       update_waiting_since
     end
+  end
+
+  def notify_inbox_send_failed
+    SystemNotificationService.inbox_send_failed(self)
   end
 
   def dispatch_update_event

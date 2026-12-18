@@ -329,6 +329,13 @@
       "LABEL": "Menu lateral",
       "TOTALLY_HIDDEN": "Menu lateral totalmente oculto",
       "TOTALLY_HIDDEN_HINT": "Ligado: fica só a bolinha; clicar abre o menu recolhido e ele some sozinho 5 segundos depois que o mouse sai. Desligado: o menu recolhido fica sempre visível."
+    },
+    "BUBBLES": {
+      "LABEL": "Cor das mensagens",
+      "CHANNEL": "Cor oficial da caixa",
+      "CHANNEL_HINT": "WhatsApp verde, Telegram azul, Instagram e TikTok nas cores deles",
+      "SYSTEM": "Cor do sistema",
+      "SYSTEM_HINT": "Tom escuro no que você envia, tom claro no que recebe"
     }
   },
   "APP_GLOBAL": {

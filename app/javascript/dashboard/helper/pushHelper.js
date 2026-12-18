@@ -402,9 +402,11 @@ export const showLocalNotification = async notification => {
 
   const conversation = notification.primary_actor || {};
   const accountId = notification.account_id;
-  const conversationId = conversation.id;
-  const url =
-    accountId && conversationId
+  const isSystem = Boolean(notification.meta?.system);
+  const conversationId = isSystem ? null : conversation.id;
+  const url = isSystem
+    ? notification.meta.url || '/app'
+    : accountId && conversationId
       ? `/app/accounts/${accountId}/conversations/${conversationId}`
       : '/app';
 
@@ -427,8 +429,9 @@ export const showLocalNotification = async notification => {
     body,
     icon: '/favicon-512x512.png',
     badge: '/favicon-96x96.png',
-    tag:
-      accountId && conversationId
+    tag: isSystem
+      ? `system_${notification.meta.dedupe_key || notification.id}`
+      : accountId && conversationId
         ? `conversation_${accountId}_${conversationId}`
         : `notification_${notification.id}`,
     // Renotify para cada mensagem nova alertar de novo na mesma conversa.

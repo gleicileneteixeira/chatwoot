@@ -16,6 +16,16 @@ module TiktokLite::BridgeConfig
     value.to_s.strip
   end
 
+  # Endereço da página da ponte já com o token, para o botão
+  # "Abrir página da ponte" da tela da caixa. Só é montado no clique
+  # (endpoint próprio, admin) e nunca aparece em texto na tela, print
+  # ou log: o navegador abre direto em nova guia.
+  def bridge_page_url
+    return nil unless bridge_configured?
+
+    "#{bridge_url}/?token=#{URI.encode_www_form_component(bridge_token)}"
+  end
+
   def bridge_configured?
     bridge_url.present? && bridge_token.present?
   end

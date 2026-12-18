@@ -8,7 +8,7 @@ import {
 
 // Composable for images in gallery view
 export const useImageZoom = imageRef => {
-  const MAX_ZOOM_LEVEL = 3;
+  const MAX_ZOOM_LEVEL = 5;
   const MIN_ZOOM_LEVEL = 1;
   const ZOOM_INCREMENT = 0.2;
   const MOUSE_MOVE_DEBOUNCE_MS = 100;
@@ -16,6 +16,11 @@ export const useImageZoom = imageRef => {
   const DEFAULT_IMG_TRANSFORM_ORIGIN = 'center center';
 
   const zoomScale = ref(1);
+  const panX = ref(0);
+  const panY = ref(0);
+  const pointers = new Map();
+  let pinchStart = null;
+  let dragStart = null;
   const imgTransformOriginPoint = ref(DEFAULT_IMG_TRANSFORM_ORIGIN);
   const activeImageRotation = ref(0);
 
@@ -24,8 +29,8 @@ export const useImageZoom = imageRef => {
   }));
 
   const imageStyle = computed(() => ({
-    transform: `scale(${zoomScale.value})`,
-    cursor: zoomScale.value < MAX_ZOOM_LEVEL ? 'zoom-in' : 'zoom-out',
+    transform: `translate(${panX.value}px, ${panY.value}px) scale(${zoomScale.value})`,
+    cursor: zoomScale.value > MIN_ZOOM_LEVEL ? 'grab' : 'zoom-in',
     transformOrigin: `${imgTransformOriginPoint.value}`,
   }));
 
@@ -34,6 +39,30 @@ export const useImageZoom = imageRef => {
     if (imageRef.value) {
       imgTransformOriginPoint.value = DEFAULT_IMG_TRANSFORM_ORIGIN;
     }
+  };
+
+  const clampPan = () => {
+    const el = imageRef.value;
+    if (!el || zoomScale.value <= MIN_ZOOM_LEVEL) {
+      panX.value = 0;
+      panY.value = 0;
+      return;
+    }
+    const w = el.offsetWidth || el.getBoundingClientRect?.().width || 0;
+    const h = el.offsetHeight || el.getBoundingClientRect?.().height || 0;
+    const maxX = (w * (zoomScale.value - 1)) / 2 + 48;
+    const maxY = (h * (zoomScale.value - 1)) / 2 + 48;
+    panX.value = Math.max(-maxX, Math.min(maxX, panX.value));
+    panY.value = Math.max(-maxY, Math.min(maxY, panY.value));
+  };
+
+  const setScale = scale => {
+    zoomScale.value = Math.max(
+      MIN_ZOOM_LEVEL,
+      Math.min(MAX_ZOOM_LEVEL, scale)
+    );
+    imgTransformOriginPoint.value = DEFAULT_IMG_TRANSFORM_ORIGIN;
+    clampPan();
   };
 
   // Rotates the current image
@@ -48,6 +77,8 @@ export const useImageZoom = imageRef => {
 
     // Reset zoom when rotating
     zoomScale.value = 1;
+    panX.value = 0;
+    panY.value = 0;
     resetTransformOrigin();
   };
 
@@ -92,14 +123,12 @@ export const useImageZoom = imageRef => {
     // Skip if no change
     if (newScale === zoomScale.value) return;
 
-    // Update transform origin based on mouse position and zoom scale is minimum
     if (x != null && y != null && zoomScale.value === MIN_ZOOM_LEVEL) {
-      const { x: originX, y: originY } = getZoomOrigin(x, y);
-      imgTransformOriginPoint.value = `${originX}% ${originY}%`;
+      const rect = imageRef.value.getBoundingClientRect();
+      panX.value = (rect.left + rect.width / 2 - x) * (newScale - 1);
+      panY.value = (rect.top + rect.height / 2 - y) * (newScale - 1);
     }
-
-    // Apply the new scale
-    zoomScale.value = newScale;
+    setScale(newScale);
   };
 
   // Handles double-click zoom toggling
@@ -107,16 +136,13 @@ export const useImageZoom = imageRef => {
     if (!imageRef.value) return;
     e.preventDefault();
 
-    // Toggle between max zoom and min zoom
-    const newScale =
-      zoomScale.value >= MAX_ZOOM_LEVEL ? MIN_ZOOM_LEVEL : MAX_ZOOM_LEVEL;
-
-    // Update transform origin based on mouse position
-    const { x: originX, y: originY } = getZoomOrigin(e.clientX, e.clientY);
-    imgTransformOriginPoint.value = `${originX}% ${originY}%`;
-
-    // Apply the new scale
-    zoomScale.value = newScale;
+    const newScale = zoomScale.value > MIN_ZOOM_LEVEL ? MIN_ZOOM_LEVEL : 2.5;
+    if (newScale > MIN_ZOOM_LEVEL) {
+      const rect = imageRef.value.getBoundingClientRect();
+      panX.value = (rect.left + rect.width / 2 - e.clientX) * (newScale - 1);
+      panY.value = (rect.top + rect.height / 2 - e.clientY) * (newScale - 1);
+    }
+    setScale(newScale);
   };
 
   // Handles mouse wheel zooming for images
@@ -124,6 +150,14 @@ export const useImageZoom = imageRef => {
     if (!imageRef.value) return;
     e.preventDefault();
 
+    // Ctrl/Cmd + rolagem (ou pinça do trackpad) = zoom.
+    // Rolagem comum com zoom aplicado = rolar/arrastar a imagem.
+    if (!e.ctrlKey && !e.metaKey && zoomScale.value > MIN_ZOOM_LEVEL) {
+      panX.value -= e.deltaX || 0;
+      panY.value -= e.deltaY || 0;
+      clampPan();
+      return;
+    }
     const scale = e.deltaY > 0 ? -ZOOM_INCREMENT : ZOOM_INCREMENT;
     onZoom(scale, e.clientX, e.clientY);
   };
@@ -161,9 +195,63 @@ export const useImageZoom = imageRef => {
     false
   );
 
+  // Arrastar com mouse/dedo e zoom de pinça (dois dedos)
+  const onPointerDown = e => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    e.currentTarget?.setPointerCapture?.(e.pointerId);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchStart = {
+        distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        scale: zoomScale.value,
+        panX: panX.value,
+        panY: panY.value,
+        midX: (a.x + b.x) / 2,
+        midY: (a.y + b.y) / 2,
+      };
+      dragStart = null;
+    } else if (pointers.size === 1) {
+      dragStart = { x: e.clientX, y: e.clientY, panX: panX.value, panY: panY.value };
+    }
+  };
+
+  const onPointerMove = e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2 && pinchStart) {
+      e.preventDefault();
+      const [a, b] = [...pointers.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      panX.value = pinchStart.panX + (a.x + b.x) / 2 - pinchStart.midX;
+      panY.value = pinchStart.panY + (a.y + b.y) / 2 - pinchStart.midY;
+      setScale(pinchStart.scale * (distance / pinchStart.distance));
+    } else if (pointers.size === 1 && dragStart && zoomScale.value > MIN_ZOOM_LEVEL) {
+      e.preventDefault();
+      panX.value = dragStart.panX + e.clientX - dragStart.x;
+      panY.value = dragStart.panY + e.clientY - dragStart.y;
+      clampPan();
+    }
+  };
+
+  const onPointerUp = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchStart = null;
+    if (pointers.size === 1) {
+      const [only] = [...pointers.values()];
+      dragStart = { x: only.x, y: only.y, panX: panX.value, panY: panY.value };
+    } else if (pointers.size === 0) {
+      dragStart = null;
+    }
+  };
+
   const resetZoomAndRotation = () => {
     activeImageRotation.value = 0;
     zoomScale.value = 1;
+    panX.value = 0;
+    panY.value = 0;
+    pointers.clear();
+    pinchStart = null;
+    dragStart = null;
     resetTransformOrigin();
   };
 
@@ -181,6 +269,11 @@ export const useImageZoom = imageRef => {
     onWheelImageZoom,
     onMouseMove,
     onMouseLeave,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    panX,
+    panY,
     resetZoomAndRotation,
   };
 };

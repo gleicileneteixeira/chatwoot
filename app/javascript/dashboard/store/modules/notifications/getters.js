@@ -47,4 +47,9 @@ export const getters = {
   getUnreadCount: $state => {
     return $state.meta.unreadCount;
   },
+  getSystemUnreadCount: $state => $state.meta.systemUnreadCount || 0,
+  // Sininho de cima, perto da lupa: só notificações de conversa.
+  // Avisos do sistema contam só no sininho da lateral.
+  getNonSystemUnreadCount: $state =>
+    Math.max(0, ($state.meta.unreadCount || 0) - ($state.meta.systemUnreadCount || 0)),
 };

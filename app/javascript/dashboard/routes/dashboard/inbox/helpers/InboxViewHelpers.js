@@ -13,4 +13,8 @@ export const NOTIFICATION_TYPES_MAPPING = {
   SLA_MISSED_FIRST_RESPONSE: ['i-lucide-heart-crack', 'text-n-ruby-11'],
   SLA_MISSED_NEXT_RESPONSE: ['i-lucide-heart-crack', 'text-n-ruby-11'],
   SLA_MISSED_RESOLUTION: ['i-lucide-heart-crack', 'text-n-ruby-11'],
+  INBOX_SEND_FAILED: ['i-lucide-triangle-alert', 'text-n-amber-11'],
+  INBOX_DISCONNECTED: ['i-lucide-unplug', 'text-n-amber-11'],
+  TASK_DUE_SOON: ['i-lucide-calendar-clock', 'text-n-violet-11'],
+  TASK_OVERDUE: ['i-lucide-calendar-x', 'text-n-ruby-11'],
 };

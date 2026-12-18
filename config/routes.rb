@@ -67,6 +67,7 @@ Rails.application.routes.draw do
           # Permissões do atendente (abas, conversas/negócios que vê,
           # excluir negócio, caixas): só administradora.
           resources :agent_permissions, only: [:index, :update]
+          resources :agent_permission_profiles, only: [:index, :create, :update, :destroy]
           namespace :captain do
             resource :preferences, only: [:show, :update]
             resources :assistants do
@@ -416,6 +417,7 @@ Rails.application.routes.draw do
             post :tiktok_lite_login_code, on: :member
             post :tiktok_lite_login_tap, on: :member
             get :tiktok_lite_login_puzzle, on: :member
+            get :tiktok_lite_bridge_page_url, on: :member
             post :retry_whatsapp_lite_session, on: :member
             get :whatsapp_lite_login_state, on: :member
             post :whatsapp_lite_login_qr, on: :member

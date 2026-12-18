@@ -147,7 +147,11 @@ export const useInbox = (inboxId = null) => {
   const voiceCallProvider = computed(() => getVoiceCallProvider(inbox.value));
 
   const isATiktokChannel = computed(() => {
-    return channelType.value === INBOX_TYPES.TIKTOK;
+    return (
+      [INBOX_TYPES.TIKTOK, INBOX_TYPES.TIKTOK_LITE].includes(
+        channelType.value
+      ) || inbox.value?.tiktokLite === true
+    );
   });
 
   return {

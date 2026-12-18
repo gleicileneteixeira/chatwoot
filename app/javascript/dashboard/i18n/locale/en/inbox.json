@@ -37,7 +37,11 @@
       "PARTICIPATING_CONVERSATION_NEW_MESSAGE": "New message",
       "ASSIGNED_CONVERSATION_NEW_MESSAGE": "New message",
       "SNOOZED_UNTIL": "Snoozed for {time}",
-      "SNOOZED_ENDS": "Snooze ended"
+      "SNOOZED_ENDS": "Snooze ended",
+      "INBOX_SEND_FAILED": "Inbox failed to send",
+      "INBOX_DISCONNECTED": "Inbox disconnected",
+      "TASK_DUE_SOON": "Appointment due soon",
+      "TASK_OVERDUE": "Appointment overdue"
     },
     "NO_CONTENT": "No content available",
     "MENU_ITEM": {

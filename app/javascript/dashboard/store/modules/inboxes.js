@@ -396,6 +396,10 @@ export const actions = {
     const response = await InboxesAPI.getTiktokLiteLoginPuzzle(inboxId);
     return response.data;
   },
+  getTiktokLiteBridgePageUrl: async (_, inboxId) => {
+    const response = await InboxesAPI.getTiktokLiteBridgePageUrl(inboxId);
+    return response.data;
+  },
   retryWhatsappLiteSession: async (_, inboxId) => {
     const response = await InboxesAPI.retryWhatsappLiteSession(inboxId);
     return response.data.waha_session_status;

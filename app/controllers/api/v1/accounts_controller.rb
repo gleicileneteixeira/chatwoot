@@ -121,7 +121,8 @@ class Api::V1::AccountsController < Api::BaseController
   end
 
   def settings_params
-    params.permit(*permitted_settings_attributes, auto_resolve_inboxes: [:inbox_id, :send_to_groups])
+    params.permit(*permitted_settings_attributes, auto_resolve_inboxes: [:inbox_id, :send_to_groups],
+                    stale_alerts: %i[lead_enabled lead_hours deal_enabled deal_days])
   end
 
   def permitted_settings_attributes

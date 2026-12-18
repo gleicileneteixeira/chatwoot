@@ -60,9 +60,13 @@ class NotificationFinder
   # (Notification::PRIMARY_ACTORS = ['Conversation']). O waiting_since tem
   # índice próprio, então a checagem é rápida.
   def filter_unanswered_conversations
+    # Avisos do sistema (caixa/agendamento) não têm conversa esperando
+    # resposta: ficam no sino até serem lidos.
+    system_types = Notification::SYSTEM_TYPES.map { |t| Notification.notification_types[t] }
     @notifications = @notifications.where(
-      'EXISTS (SELECT 1 FROM conversations WHERE conversations.id = notifications.primary_actor_id ' \
-      'AND conversations.waiting_since IS NOT NULL)'
+      'notifications.notification_type IN (?) OR EXISTS (SELECT 1 FROM conversations ' \
+      'WHERE conversations.id = notifications.primary_actor_id ' \
+      'AND conversations.waiting_since IS NOT NULL)', system_types
     )
   end
 
@@ -74,7 +78,7 @@ class NotificationFinder
     return if blocked_ids.blank?
 
     @notifications = @notifications.where(
-      'NOT EXISTS (SELECT 1 FROM conversations WHERE conversations.id = notifications.primary_actor_id ' \
+      'notifications.primary_actor_type <> \'Conversation\' OR NOT EXISTS (SELECT 1 FROM conversations WHERE conversations.id = notifications.primary_actor_id ' \
       'AND conversations.contact_id IN (?))', blocked_ids
     )
   end

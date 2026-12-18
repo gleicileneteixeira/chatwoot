@@ -8,6 +8,7 @@ import Input from 'dashboard/components-next/input/Input.vue';
 import Switch from 'dashboard/components-next/switch/Switch.vue';
 import KanbanConditionRow from './KanbanConditionRow.vue';
 import PipelineAutomationModal from './PipelineAutomationModal.vue';
+import StaleAlertsSettings from './StaleAlertsSettings.vue';
 
 const props = defineProps({
   pipeline: {
@@ -954,6 +955,10 @@ const saveCardDisplay = async () => {
           </div>
         </div>
       </section>
+
+      <div class="border-t border-slate-200 pt-4 dark:border-slate-700">
+        <StaleAlertsSettings />
+      </div>
 
       <section class="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">

@@ -98,6 +98,8 @@
         "SETTINGS": {
           "DESC": "Open the QR code to connect (or reconnect) TikTok to this inbox. When TikTok asks for verification, the code field appears right here.",
           "OPEN_QR_BUTTON": "Open QR code",
+          "OPEN_BRIDGE_PAGE_BUTTON": "Open bridge page",
+          "BRIDGE_PAGE_ERROR": "Could not open the bridge page. Check the bridge token on this inbox or in the Chatwoot stack.",
           "CLOSE_BUTTON": "Close",
           "CHECKING": "Checking the bridge registration…",
           "NO_TOKEN": "Bridge token is missing: set TIKTOK_BRIDGE_STATUS_TOKEN in the Chatwoot stack (same value as BRIDGE_STATUS_TOKEN in the tiktok-bridge stack) and restart, or recreate the inbox with the token filled in. Without it registration and login do not work.",

@@ -4,6 +4,7 @@ import { messageTimestamp } from 'shared/helpers/timeHelper';
 
 import MessageStatus from './MessageStatus.vue';
 import Icon from 'next/icon/Icon.vue';
+import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 import { useInbox } from 'dashboard/composables/useInbox';
 import { useMessageContext } from './provider.js';
 
@@ -11,6 +12,7 @@ import { MESSAGE_STATUS, MESSAGE_TYPES } from './constants';
 
 const { inboxId } = useMessageContext();
 const {
+  inbox,
   isAFacebookInbox,
   isALineChannel,
   isAPIInbox,
@@ -151,6 +153,13 @@ const statusToShow = computed(() => {
       class="text-[11px] leading-none opacity-70"
     >
       {{ $t('CONVERSATION.EDITED') }}
+    </span>
+    <span
+      v-if="inbox"
+      v-tooltip.top="inbox.name"
+      class="flex size-4 shrink-0 items-center justify-center rounded-full bg-n-alpha-2"
+    >
+      <ChannelIcon :inbox="inbox" use-brand-icon class="size-3 shrink-0" />
     </span>
     <Icon v-if="isPrivate" icon="i-lucide-lock-keyhole" class="size-3" />
     <MessageStatus v-if="showStatusIndicator" :status="statusToShow" />

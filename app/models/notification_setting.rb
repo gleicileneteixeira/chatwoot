@@ -41,6 +41,12 @@ class NotificationSetting < ApplicationRecord
     push_sla_missed_first_response
     push_sla_missed_next_response
     push_sla_missed_resolution
+    push_inbox_send_failed
+    push_inbox_disconnected
+    push_task_due_soon
+    push_task_overdue
+    push_lead_stale
+    push_deal_stale
   ].freeze
 
   has_flags EMAIL_NOTIFICATION_FLAGS.merge(column: 'email_flags').merge(DEFAULT_QUERY_SETTING)

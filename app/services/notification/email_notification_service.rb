@@ -2,6 +2,7 @@ class Notification::EmailNotificationService
   pattr_initialize [:notification!]
 
   def perform
+    return if notification.system? # aviso do sistema é sino/push, sem email
     # don't send emails if user read the push notification already
     return if notification.read_at.present?
     # don't send emails if user is not confirmed

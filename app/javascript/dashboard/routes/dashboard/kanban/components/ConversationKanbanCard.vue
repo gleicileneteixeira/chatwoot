@@ -128,6 +128,7 @@ const channelInbox = computed(
   () =>
     props.inbox ?? {
       channel_type: props.conversation.meta?.channel || '',
+      tiktok_lite: props.conversation.meta?.tiktok_lite === true,
     }
 );
 // "de: WhatsApp" / "de: TikTok": o nome da caixa é o que a usuária
@@ -226,16 +227,19 @@ const attributeItems = computed(() =>
         @click.stop="emit('toggle-select', conversation)"
       />
       <!-- Sem foto não mostra nada: sem círculo e sem iniciais, como no
-        card do negócio. -->
+        card do negócio. O espaço da foto fica reservado (invisível)
+        para nome e canal alinharem igual em todos os cards. -->
       <Avatar
         v-if="sender.thumbnail"
         :name="contactName"
         :src="sender.thumbnail"
         :size="32"
         rounded-full
+        class="shrink-0"
       />
+      <span v-else aria-hidden="true" class="size-8 shrink-0" />
       <div class="min-w-0 flex-1">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex min-h-9 items-center justify-between gap-2">
           <h4
             class="min-w-0 truncate text-sm font-semibold leading-tight text-slate-900 dark:text-white"
           >
@@ -298,29 +302,40 @@ const attributeItems = computed(() =>
             >
               <span class="i-lucide-message-circle text-lg" />
             </button>
-            <span
-              v-if="(conversation.unread_count || 0) > 0"
-              class="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-500 px-1.5 text-xs font-semibold text-white"
-            >
-              {{ conversation.unread_count }}
+            <!-- Espaço do selo e da hora fixos: com ou sem não lidas,
+              os botões e a hora ficam no mesmo lugar em todo card. -->
+            <span class="flex w-6 shrink-0 items-center justify-center">
+              <span
+                v-if="(conversation.unread_count || 0) > 0"
+                class="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-500 px-1.5 text-xs font-semibold text-white"
+              >
+                {{ conversation.unread_count }}
+              </span>
             </span>
-            <span class="text-xs text-slate-400 dark:text-slate-500">
+            <span
+              class="w-8 shrink-0 text-right text-xs tabular-nums text-slate-400 dark:text-slate-500"
+            >
               {{ lastActivityAt }}
             </span>
           </div>
         </div>
+        <!-- Linha do canal com altura fixa: sem nome de caixa ela fica
+          vazia, mas a mensagem começa na mesma altura em todo card. -->
         <div
-          v-if="inboxLabel"
-          class="flex items-center gap-1 text-xs leading-tight text-slate-500 dark:text-slate-400"
+          class="flex min-h-4 items-center gap-1 text-xs leading-tight text-slate-500 dark:text-slate-400"
         >
-          <ChannelIcon
-            :inbox="channelInbox"
-            use-brand-icon
-            class="size-3.5 shrink-0 text-slate-500 dark:text-slate-400"
-          />
-          <span class="truncate">
-            {{ t('KANBAN.CONVERSATION_KANBAN_FROM', { channel: inboxLabel }) }}
-          </span>
+          <template v-if="inboxLabel">
+            <ChannelIcon
+              :inbox="channelInbox"
+              use-brand-icon
+              class="size-4 shrink-0 text-slate-500 dark:text-slate-400"
+            />
+            <span class="truncate">
+              {{
+                t('KANBAN.CONVERSATION_KANBAN_FROM', { channel: inboxLabel })
+              }}
+            </span>
+          </template>
         </div>
       </div>
     </div>
@@ -332,8 +347,10 @@ const attributeItems = computed(() =>
       v-if="lastMessage"
       class="mt-1.5 rounded-lg bg-slate-100 px-2 py-1 dark:bg-slate-700/60"
     >
+      <!-- Altura mínima de 2 linhas: mensagem curta não encolhe o
+        card; a longa continua crescendo até 6 linhas com Ler mais. -->
       <p
-        class="line-clamp-6 whitespace-pre-line break-words text-sm text-slate-600 dark:text-slate-300"
+        class="line-clamp-6 min-h-10 whitespace-pre-line break-words text-sm text-slate-600 dark:text-slate-300"
       >
         {{ lastMessage }}
       </p>
@@ -350,10 +367,9 @@ const attributeItems = computed(() =>
         <span class="i-lucide-chevron-down text-base" />
       </button>
     </div>
-    <div
-      v-if="(conversation.labels || []).length > 0"
-      class="mt-1.5 flex flex-wrap items-center gap-1.5"
-    >
+    <!-- Rodapé único com altura fixa: com ou sem etiqueta, o
+      responsável fica no mesmo lugar e o card não muda de altura. -->
+    <div class="mt-1.5 flex min-h-6 flex-wrap items-center gap-1.5">
       <!-- Cor da etiqueta vem do dado (cada etiqueta tem sua cor): não dá para ser classe Tailwind. -->
       <span
         v-for="label in visibleLabels"
@@ -373,18 +389,10 @@ const attributeItems = computed(() =>
       >
         +{{ hiddenLabels.length }}
       </span>
-      <span
-        class="ml-auto text-xs text-slate-400 dark:text-slate-500"
-      >
+      <span class="ml-auto text-xs text-slate-400 dark:text-slate-500">
         {{ assigneeName }}
       </span>
     </div>
-    <p
-      v-else
-      class="mt-1 text-right text-xs leading-tight text-slate-400 dark:text-slate-500"
-    >
-      {{ assigneeName }}
-    </p>
 
     <!-- Agendamento + atributos: símbolos minimalistas, só quando há
       o que mostrar (sem agendamento/atributo, nada aparece). -->
@@ -402,6 +410,7 @@ const attributeItems = computed(() =>
 
     <ConversationCardRail
       v-if="!selectionMode"
+      lead-context
       :conversation="conversation"
       :account-labels="accountLabels"
       @conversation-updated="emit('conversation-updated', $event)"

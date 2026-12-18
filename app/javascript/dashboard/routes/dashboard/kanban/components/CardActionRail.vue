@@ -63,8 +63,11 @@ onBeforeUnmount(clearTimer);
     @pointerdown.stop
     @touchstart.stop
   >
+    <!-- Barra de largura cheia e ícones distribuídos por igual
+      (justify-evenly): sem sobra de um lado só nem desalinhamento
+      quando o número de ações muda de card para card. -->
     <div
-      class="flex max-w-[calc(100%-1.25rem)] flex-wrap items-center justify-end gap-0.5 rounded-xl bg-white/95 p-1 shadow-lg ring-1 ring-slate-200 transition-all duration-150 dark:bg-slate-800/95 dark:ring-slate-600"
+      class="relative z-10 flex w-full flex-wrap items-center justify-evenly gap-0.5 rounded-xl bg-white/95 p-1 shadow-lg ring-1 ring-slate-200 transition-all duration-150 dark:bg-slate-800/95 dark:ring-slate-600"
       :class="
         open
           ? 'pointer-events-auto translate-x-0 opacity-100'
@@ -93,7 +96,7 @@ onBeforeUnmount(clearTimer);
          (parando o mouse ou clicando). -->
     <button
       type="button"
-      class="pointer-events-auto h-10 w-5 shrink-0 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+      class="pointer-events-auto absolute right-0 top-1/2 h-10 w-5 -translate-y-1/2 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
       :aria-label="t('KANBAN.MORE_ACTIONS')"
       :aria-expanded="open"
       @mouseenter="onTriggerEnter"

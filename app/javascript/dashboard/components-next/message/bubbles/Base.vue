@@ -5,6 +5,10 @@ import MessageMeta from '../MessageMeta.vue';
 
 import { emitter } from 'shared/helpers/mitt';
 import { useMessageContext } from '../provider.js';
+import { useMapGetter } from 'dashboard/composables/store';
+import { useUISettings } from 'dashboard/composables/useUISettings';
+import { getChannelBubbleClasses } from 'dashboard/helper/inbox';
+import { normalizeThemeSettings } from 'dashboard/helper/themeHelper';
 import { useI18n } from 'vue-i18n';
 
 import MessageFormatter from 'shared/helpers/MessageFormatter.js';
@@ -15,8 +19,10 @@ const props = defineProps({
   hideMeta: { type: Boolean, default: false },
 });
 
-const { variant, orientation, inReplyTo, shouldGroupWithNext } =
+const { variant, orientation, inReplyTo, shouldGroupWithNext, inboxId } =
   useMessageContext();
+const { uiSettings } = useUISettings();
+const inboxGetter = useMapGetter('inboxes/getInbox');
 const { t } = useI18n();
 
 const varaintBaseMap = {
@@ -51,8 +57,32 @@ const flexOrientationClass = computed(() => {
   return map[orientation.value];
 });
 
+const bubbleVariantClass = computed(() => {
+  const mode = normalizeThemeSettings(uiSettings.value).bubble_color_mode;
+  if (mode === 'channel') {
+    const channel = getChannelBubbleClasses(
+      inboxGetter.value(inboxId?.value) || {}
+    );
+    if (channel) {
+      if (
+        [
+          MESSAGE_VARIANTS.AGENT,
+          MESSAGE_VARIANTS.BOT,
+          MESSAGE_VARIANTS.TEMPLATE,
+        ].includes(variant.value)
+      ) {
+        return channel.outgoing;
+      }
+      if (variant.value === MESSAGE_VARIANTS.USER) return channel.incoming;
+    }
+  }
+  // System mode: darker shade sent, lighter shade received, both from
+  // the color chosen in the profile theme (palette steps follow it).
+  return varaintBaseMap[variant.value];
+});
+
 const messageClass = computed(() => {
-  const classToApply = [varaintBaseMap[variant.value]];
+  const classToApply = [bubbleVariantClass.value];
 
   if (variant.value !== MESSAGE_VARIANTS.ACTIVITY) {
     classToApply.push(orientationMap[orientation.value]);
@@ -121,7 +151,7 @@ const replyToPreview = computed(() => {
         variant === MESSAGE_VARIANTS.EMAIL ? 'px-3 pb-3' : '',
         variant === MESSAGE_VARIANTS.PRIVATE
           ? 'text-n-amber-12/50'
-          : 'text-n-slate-11',
+          : 'text-current opacity-70',
       ]"
       class="mt-2"
     />

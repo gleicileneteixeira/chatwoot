@@ -154,6 +154,21 @@ const brandOptions = computed(() => [
   },
 ]);
 
+const bubbleColorOptions = computed(() => [
+  {
+    value: 'channel',
+    label: t('THEME_SETTINGS.BUBBLES.CHANNEL'),
+    hint: t('THEME_SETTINGS.BUBBLES.CHANNEL_HINT'),
+    icon: 'i-lucide-message-circle',
+  },
+  {
+    value: 'system',
+    label: t('THEME_SETTINGS.BUBBLES.SYSTEM'),
+    hint: t('THEME_SETTINGS.BUBBLES.SYSTEM_HINT'),
+    icon: 'i-lucide-palette',
+  },
+]);
+
 const intensityOptions = computed(() => [
   { value: 'soft', label: t('THEME_SETTINGS.INTENSITY.SOFT') },
   { value: 'balanced', label: t('THEME_SETTINGS.INTENSITY.BALANCED') },
@@ -251,6 +266,7 @@ const save = async () => {
       custom_brand_color_dark: darkColor,
       custom_brand_color_dark_enabled: form.custom_brand_color_dark_enabled,
       brand_intensity: form.brand_intensity,
+      bubble_color_mode: form.bubble_color_mode,
       recent_brand_colors: recentColors,
       sidebar_totally_hidden: sidebarTotallyHidden.value,
     });
@@ -324,6 +340,32 @@ const save = async () => {
           >
             <span class="size-4" :class="option.icon" />
             <span>{{ option.label }}</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-2.5">
+        <h4 class="text-sm font-medium text-n-slate-12">
+          {{ t('THEME_SETTINGS.BUBBLES.LABEL') }}
+        </h4>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            v-for="option in bubbleColorOptions"
+            :key="option.value"
+            type="button"
+            class="flex min-h-11 flex-col items-start justify-center gap-0.5 rounded-xl border px-3 py-2 text-start text-sm transition-colors"
+            :class="
+              form.bubble_color_mode === option.value
+                ? 'border-n-brand bg-n-brand/10 text-n-blue-11'
+                : 'border-n-weak bg-n-solid-1 text-n-slate-11 hover:border-n-strong hover:text-n-slate-12'
+            "
+            @click="form.bubble_color_mode = option.value"
+          >
+            <span class="flex items-center gap-2 font-medium">
+              <span class="size-4" :class="option.icon" />
+              {{ option.label }}
+            </span>
+            <span class="text-xs text-n-slate-10">{{ option.hint }}</span>
           </button>
         </div>
       </section>

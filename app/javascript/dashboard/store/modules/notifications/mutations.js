@@ -16,12 +16,19 @@ export const mutations = {
       count,
       current_page: currentPage,
       unread_count: unreadCount,
+      system_unread_count: systemUnreadCount,
     } = data;
 
-    $state.meta = { ...$state.meta, count, currentPage, unreadCount };
+    $state.meta = { ...$state.meta, count, currentPage, unreadCount, systemUnreadCount: systemUnreadCount ?? $state.meta.systemUnreadCount };
   },
-  [types.SET_NOTIFICATIONS_UNREAD_COUNT]: ($state, count) => {
-    $state.meta.unreadCount = count < 0 ? 0 : count;
+  [types.SET_NOTIFICATIONS_UNREAD_COUNT]: ($state, data) => {
+    const count = typeof data === 'number' ? data : data?.unread_count;
+    if (typeof count === 'number') {
+      $state.meta.unreadCount = count < 0 ? 0 : count;
+    }
+    if (typeof data?.system_unread_count === 'number') {
+      $state.meta.systemUnreadCount = data.system_unread_count;
+    }
   },
   [types.SET_NOTIFICATIONS]: ($state, data) => {
     data.forEach(notification => {
@@ -52,7 +59,7 @@ export const mutations = {
   },
 
   [types.ADD_NOTIFICATION]($state, data) {
-    const { notification, unread_count: unreadCount, count } = data;
+    const { notification, unread_count: unreadCount, count, system_unread_count: systemUnreadCount } = data;
 
     $state.records[notification.id] = {
       ...($state.records[notification.id] || {}),
@@ -60,21 +67,24 @@ export const mutations = {
     };
     $state.meta.unreadCount = unreadCount;
     $state.meta.count = count;
+    if (typeof systemUnreadCount === 'number') $state.meta.systemUnreadCount = systemUnreadCount;
   },
   [types.UPDATE_NOTIFICATION]($state, data) {
-    const { notification, unread_count: unreadCount, count } = data;
+    const { notification, unread_count: unreadCount, count, system_unread_count: systemUnreadCount } = data;
     $state.records[notification.id] = {
       ...($state.records[notification.id] || {}),
       ...notification,
     };
     $state.meta.unreadCount = unreadCount;
     $state.meta.count = count;
+    if (typeof systemUnreadCount === 'number') $state.meta.systemUnreadCount = systemUnreadCount;
   },
   [types.DELETE_NOTIFICATION]($state, data) {
-    const { notification, unread_count: unreadCount, count } = data;
+    const { notification, unread_count: unreadCount, count, system_unread_count: systemUnreadCount } = data;
     delete $state.records[notification.id];
     $state.meta.unreadCount = unreadCount;
     $state.meta.count = count;
+    if (typeof systemUnreadCount === 'number') $state.meta.systemUnreadCount = systemUnreadCount;
   },
   [types.SET_ALL_NOTIFICATIONS_LOADED]: $state => {
     $state.uiFlags.isAllNotificationsLoaded = true;

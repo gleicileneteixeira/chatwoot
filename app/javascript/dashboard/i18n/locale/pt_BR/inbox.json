@@ -37,7 +37,11 @@
       "PARTICIPATING_CONVERSATION_NEW_MESSAGE": "Nova Mensagem",
       "ASSIGNED_CONVERSATION_NEW_MESSAGE": "Nova Mensagem",
       "SNOOZED_UNTIL": "Adiado para {time}",
-      "SNOOZED_ENDS": "Adiamento encerrado"
+      "SNOOZED_ENDS": "Adiamento encerrado",
+      "INBOX_SEND_FAILED": "Caixa não enviou",
+      "INBOX_DISCONNECTED": "Caixa desconectada",
+      "TASK_DUE_SOON": "Agendamento vencendo",
+      "TASK_OVERDUE": "Agendamento vencido"
     },
     "NO_CONTENT": "Nenhum conteúdo disponível",
     "MENU_ITEM": {

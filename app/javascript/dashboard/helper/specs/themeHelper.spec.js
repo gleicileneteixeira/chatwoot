@@ -65,7 +65,16 @@ describe('themeHelper', () => {
         appearance_mode: 'auto',
         brand_theme: 'chatwoot',
         brand_intensity: 'balanced',
+        bubble_color_mode: 'channel',
       });
+      expect(
+        normalizeThemeSettings({ bubble_color_mode: 'system' })
+          .bubble_color_mode
+      ).toBe('system');
+      expect(
+        normalizeThemeSettings({ bubble_color_mode: 'rainbow' })
+          .bubble_color_mode
+      ).toBe('channel');
     });
 
     it('keeps the ATTO mode as default on ATTO and legacy ViperChat installations', () => {
@@ -177,6 +186,38 @@ describe('themeHelper', () => {
           .querySelector('meta[name="theme-color"]')
           ?.getAttribute('content')
       ).toBe('#3B82F6');
+    });
+
+    it('paints the ATTO blue to violet installer glow in both themes', () => {
+      applyBrandTheme({ brand_theme: 'viper' }, false);
+      expect(document.documentElement.style.getPropertyValue('--blue-9')).toBe(
+        '59 130 246'
+      );
+      expect(
+        document.documentElement.style.getPropertyValue('--violet-9')
+      ).toBe('139 92 246');
+      expect(
+        document.documentElement.style.getPropertyValue('--text-purple')
+      ).toBe('111 74 197');
+      expect(
+        document.documentElement.style.getPropertyValue(
+          '--brand-gradient-start'
+        )
+      ).toBe('47 104 197');
+      expect(
+        document.documentElement.style.getPropertyValue('--brand-gradient-end')
+      ).toBe('111 74 197');
+      expect(document.documentElement.style.backgroundImage).toContain(
+        'rgba(139, 92, 246, 0.1)'
+      );
+
+      applyBrandTheme({ brand_theme: 'viper' }, true);
+      expect(
+        document.documentElement.style.getPropertyValue('--text-purple')
+      ).toBe('195 170 250');
+      expect(document.documentElement.style.backgroundImage).toContain(
+        'rgba(139, 92, 246, 0.2)'
+      );
     });
 
     it('paints ATTO dark edges navy', () => {

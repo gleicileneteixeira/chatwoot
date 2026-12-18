@@ -5,6 +5,7 @@ import EmptyState from 'dashboard/components/widgets/EmptyState.vue';
 import { dynamicTime } from 'shared/helpers/timeHelper';
 import { mapGetters } from 'vuex';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 
 export default {
   components: {
@@ -12,6 +13,7 @@ export default {
     Spinner,
     EmptyState,
     NextButton,
+    ChannelIcon,
   },
   props: {
     notifications: {
@@ -45,6 +47,21 @@ export default {
   },
   methods: {
     dynamicTime,
+    isSystem(item) {
+      return Boolean(item.meta?.system);
+    },
+    isTask(item) {
+      return ['task_due_soon', 'task_overdue'].includes(item.notification_type);
+    },
+    isStale(item) {
+      return ['lead_stale', 'deal_stale'].includes(item.notification_type);
+    },
+    channelInbox(item) {
+      return {
+        channel_type: item.meta?.channel_type,
+        tiktok_lite: item.meta?.tiktok_lite,
+      };
+    },
   },
 };
 </script>
@@ -81,7 +98,7 @@ export default {
             <div
               class="overflow-hidden flex-view notification-contant--wrap whitespace-nowrap text-ellipsis"
             >
-              <h5 class="notification--title">
+              <h5 v-if="!isSystem(notificationItem)" class="notification--title">
                 {{
                   `#${
                     notificationItem.primary_actor
@@ -95,6 +112,12 @@ export default {
               >
                 {{ notificationItem.push_message_title }}
               </span>
+              <span
+                v-if="isSystem(notificationItem) && notificationItem.push_message_body"
+                class="overflow-hidden text-xs text-n-slate-11 whitespace-nowrap text-ellipsis"
+              >
+                {{ notificationItem.push_message_body }}
+              </span>
             </div>
           </td>
           <td class="text-right">
@@ -107,8 +130,20 @@ export default {
             </span>
           </td>
           <td class="thumbnail--column">
+            <span
+              v-if="isSystem(notificationItem)"
+              class="relative inline-flex items-center justify-center size-8 rounded-full"
+              :class="isTask(notificationItem) ? 'bg-n-solid-violet text-n-violet-11' : 'bg-n-solid-amber text-n-amber-11'"
+            >
+              <span v-if="isTask(notificationItem)" class="i-lucide-calendar-clock size-4.5" />
+              <span v-else-if="isStale(notificationItem)" class="i-lucide-hourglass size-4.5" />
+              <template v-else>
+                <ChannelIcon :inbox="channelInbox(notificationItem)" use-brand-icon class="size-4.5" />
+                <span class="absolute -top-0.5 -right-0.5 i-lucide-triangle-alert size-3 text-n-ruby-11" />
+              </template>
+            </span>
             <Avatar
-              v-if="notificationItem.primary_actor.meta.assignee"
+              v-else-if="notificationItem.primary_actor?.meta?.assignee"
               :src="notificationItem.primary_actor.meta.assignee.thumbnail"
               :size="28"
               :name="notificationItem.primary_actor.meta.assignee.name"

@@ -166,6 +166,17 @@ const setSavedFilter = () => {
 };
 
 const openConversation = async notificationItem => {
+  if (notificationItem.meta?.system) {
+    await store.dispatch('notifications/read', {
+      id: notificationItem.id,
+      primaryActorId: notificationItem.primaryActorId,
+      primaryActorType: notificationItem.primaryActorType,
+      unreadCount: meta.value.unreadCount,
+    });
+    store.dispatch('notifications/unReadCount');
+    if (notificationItem.meta.url) router.push(notificationItem.meta.url);
+    return;
+  }
   const {
     id,
     primaryActorId,

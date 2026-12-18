@@ -21,6 +21,8 @@ import { LocalStorage } from 'shared/helpers/localStorage';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import GlobalSearchButton from 'dashboard/components-next/search/GlobalSearchButton.vue';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import StaleAlertsSettings from '../components/StaleAlertsSettings.vue';
 import ConversationKanbanCard from '../components/ConversationKanbanCard.vue';
 import ConversationQuickView from '../components/ConversationQuickView.vue';
 import BulkLabelActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkLabelActions.vue';
@@ -222,6 +224,8 @@ const loadingMoreByStatus = ref({
 const showSearch = ref(false);
 const searchInput = ref(null);
 const showInboxMenu = ref(false);
+const showStaleSettings = ref(false);
+const staleDialogRef = ref(null);
 const attentionFilter = ref('');
 const showAttentionMenu = ref(false);
 // Filtro por etiqueta da conversa (ex.: follow-up): '' é todas.
@@ -1537,6 +1541,21 @@ const onBulkAssignTeam = team =>
       <GlobalSearchButton
         button-class="grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
       />
+      <button
+        type="button"
+        :title="t('KANBAN.STALE_SETTINGS')"
+        class="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        @click="showStaleSettings = true; staleDialogRef?.open()"
+      >
+        <span class="i-lucide-settings size-4" />
+      </button>
+      <Dialog
+        ref="staleDialogRef"
+        :title="t('KANBAN.STALE_ALERTS')"
+        @close="showStaleSettings = false"
+      >
+        <StaleAlertsSettings v-if="showStaleSettings" />
+      </Dialog>
       <span
         v-if="lastUpdatedLabel"
         class="text-xs text-slate-400 dark:text-slate-500"

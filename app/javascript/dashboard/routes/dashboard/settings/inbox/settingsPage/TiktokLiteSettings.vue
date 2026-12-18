@@ -20,6 +20,7 @@ const showLogin = ref(false);
 const registrationStatus = ref('');
 const registrationError = ref('');
 const isCheckingRegistration = ref(false);
+const isOpeningBridgePage = ref(false);
 
 // O cadastro na ponte não fica guardado no Chatwoot: a única forma de
 // saber o estado é tentar cadastrar de novo. A ação é idempotente (só
@@ -38,6 +39,37 @@ const checkRegistration = async () => {
     useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.RETRY_ERROR'));
   } finally {
     isCheckingRegistration.value = false;
+  }
+};
+
+// Abre a página da ponte em nova guia, já com o token: a URL só é
+// pedida no clique e nunca aparece em texto na tela (print não vaza
+// o token). A guia em branco abre antes da busca para o navegador
+// não bloquear como pop-up; sem token, fecha e avisa onde preencher.
+const openBridgePage = async () => {
+  const tab = window.open('', '_blank');
+  isOpeningBridgePage.value = true;
+  try {
+    const data = await store.dispatch(
+      'inboxes/getTiktokLiteBridgePageUrl',
+      props.inbox.id
+    );
+    if (!data?.url) {
+      tab?.close();
+      useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.BRIDGE_PAGE_ERROR'));
+      return;
+    }
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = data.url;
+    } else {
+      window.open(data.url, '_blank', 'noopener');
+    }
+  } catch (error) {
+    tab?.close();
+    useAlert(t('INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.BRIDGE_PAGE_ERROR'));
+  } finally {
+    isOpeningBridgePage.value = false;
   }
 };
 
@@ -99,7 +131,7 @@ onMounted(checkRegistration);
       }}</span>
     </div>
 
-    <div>
+    <div class="flex flex-wrap gap-2">
       <NextButton
         solid
         blue
@@ -112,6 +144,16 @@ onMounted(checkRegistration);
           )
         "
         @click="showLogin = !showLogin"
+      />
+      <NextButton
+        slate
+        outline
+        type="button"
+        :is-loading="isOpeningBridgePage"
+        :label="
+          $t('INBOX_MGMT.ADD.TIKTOK_LITE.SETTINGS.OPEN_BRIDGE_PAGE_BUTTON')
+        "
+        @click="openBridgePage()"
       />
     </div>
 

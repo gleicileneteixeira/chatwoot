@@ -346,6 +346,17 @@ const scoreLabel = computed(() => {
   return t('KANBAN.LEAD_SCORING_CATEGORY_COLD');
 });
 
+// Caixinha de selos igual à área da mensagem do card de Leads:
+// só aparece quando há selo para mostrar, nunca vazia.
+const hasBadges = computed(
+  () =>
+    (isVisible('amount') && props.deal.amount_in_cents > 0) ||
+    (props.deal.score || 0) > 0 ||
+    props.deal.contact_type === 'company' ||
+    (props.deal.products && props.deal.products.length > 0) ||
+    stalledDays.value >= 3
+);
+
 // Segunda linha do card: empresa (PJ) ou nome do contato.
 const secondLine = computed(
   () => props.deal.company_name || props.deal.contact?.name || ''
@@ -559,13 +570,22 @@ const onRailAction = key => {
 
 <template>
   <div
-    class="group relative cursor-pointer focus-within:z-30 rounded-lg bg-white p-2.5 shadow-sm hover:border-woot-500 dark:bg-slate-800"
+    class="group relative cursor-pointer focus-within:z-30 rounded-lg bg-white p-2 shadow-sm transition hover:shadow-md dark:bg-slate-800"
     :class="cardBorderClass"
   >
-    <div class="flex items-start gap-2.5">
+    <div class="flex items-start gap-2">
+      <!-- Foto do contato igual ao card de Leads: sem foto, sem
+        círculo e sem iniciais. -->
+      <Avatar
+        v-if="deal.contact?.thumbnail"
+        :name="deal.contact.name"
+        :src="deal.contact.thumbnail"
+        :size="32"
+        rounded-full
+      />
       <div class="min-w-0 flex-1">
         <div class="flex items-start justify-between gap-2">
-          <span class="truncate text-sm font-semibold leading-tight text-slate-900 dark:text-slate-100">
+          <span class="min-w-0 truncate text-sm font-semibold leading-tight text-slate-900 dark:text-white">
             {{ deal.name }}
           </span>
           <span
@@ -595,6 +615,26 @@ const onRailAction = key => {
         >
           {{ secondLine }}
         </p>
+        <!-- "de: WhatsApp" com a bolinha do canal, igual ao card de
+          Leads; sem conversa/caixa, nada aparece. -->
+        <div
+          v-if="deal.conversation?.inbox_name"
+          class="flex items-center gap-1 text-xs leading-tight text-slate-500 dark:text-slate-400"
+        >
+          <ChannelIcon
+            v-if="channelInbox?.channel_type"
+            :inbox="channelInbox"
+            use-brand-icon
+            class="size-4 shrink-0 text-slate-500 dark:text-slate-400"
+          />
+          <span class="truncate">
+            {{
+              t('KANBAN.CONVERSATION_KANBAN_FROM', {
+                channel: deal.conversation.inbox_name,
+              })
+            }}
+          </span>
+        </div>
       </div>
       <span
         v-if="deal.status !== 'open'"
@@ -629,7 +669,10 @@ const onRailAction = key => {
         />
       </button>
     </div>
-    <div class="mt-1.5 flex flex-wrap gap-1">
+    <div
+      v-if="hasBadges"
+      class="mt-1.5 flex flex-wrap gap-1 rounded-lg bg-slate-100 px-2 py-1.5 dark:bg-slate-700/60"
+    >
       <span
         v-if="isVisible('amount') && deal.amount_in_cents > 0"
         class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/60 dark:text-green-200"
@@ -803,7 +846,7 @@ const onRailAction = key => {
       </form>
     </div>
     <CardAttributesMore :items="attributeItems" />
-    <div class="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 dark:border-slate-700">
+    <div class="mt-1.5 flex items-center justify-between gap-2">
       <div v-if="isVisible('contact') && deal.contact" class="min-w-0 flex-1">
         <ContactHovercard
           :contact-id="deal.contact.id"
@@ -862,8 +905,8 @@ const onRailAction = key => {
           name: 'inbox_conversation',
           params: { conversation_id: deal.conversation.display_id },
         }"
-        class="flex size-9 shrink-0 items-center justify-center text-woot-500 hover:underline"
-        :title="t('KANBAN.CONVERSATION')"
+        class="flex size-9 shrink-0 items-center justify-center rounded-lg text-violet-500 transition hover:bg-violet-100 dark:text-violet-300 dark:hover:bg-violet-500/20"
+        :title="deal.conversation?.inbox_name || t('KANBAN.CONVERSATION')"
         @click.stop
         @mousedown.stop
         @pointerdown.stop

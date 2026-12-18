@@ -12,7 +12,6 @@ import Icon from 'next/icon/Icon.vue';
 import { downloadFile } from '@chatwoot/utils';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { emitter } from 'shared/helpers/mitt';
-import { useMessageContext } from '../provider.js';
 
 const { attachment } = defineProps({
   attachment: {
@@ -30,7 +29,6 @@ defineOptions({
 });
 
 const audioPlayer = useTemplateRef('audioPlayer');
-const { orientation } = useMessageContext();
 
 const shouldLog =
   (import.meta.env?.VITE_CONSOLE_LOG ?? 'true').toString().toLowerCase() ===
@@ -187,25 +185,13 @@ const playbackSpeedLabel = computed(() => {
   return `${playbackSpeed.value}x`;
 });
 
-const isOutgoing = computed(() => orientation.value === 'right');
+// Inherits the bubble color (official channel or system), so the audio
+// player never clashes with the bubble around it.
+const containerClass = computed(() => 'bg-black/15 border-black/10');
 
-const containerClass = computed(() =>
-  isOutgoing.value
-    ? 'bg-n-solid-blue border-n-blue-5 text-n-slate-12'
-    : 'bg-n-blue-2 border-n-blue-4 text-n-blue-12'
-);
+const speedButtonClass = computed(() => 'bg-black/15 hover:bg-black/25');
 
-const speedButtonClass = computed(() =>
-  isOutgoing.value
-    ? 'bg-n-blue-10/20 hover:bg-n-blue-10/30'
-    : 'bg-n-blue-3 hover:bg-n-blue-4'
-);
-
-const transcriptionClass = computed(() =>
-  isOutgoing.value
-    ? 'text-n-slate-12 bg-n-blue-10/20'
-    : 'text-n-blue-12 bg-n-blue-3'
-);
+const transcriptionClass = computed(() => 'bg-black/15');
 
 // There maybe a chance that the audioPlayer ref is not available
 // When the onLoadMetadata is called, so we need to set the duration

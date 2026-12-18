@@ -49,6 +49,8 @@ module Reauthorizable
 
     invalidate_inbox_cache unless instance_of?(::AutomationRule)
     dispatch_inbox_reauthorization_event(true) if state_changed
+    # Caixa desconectou: aviso do sistema no sino, só na transição.
+    SystemNotificationService.inbox_disconnected(inbox) if state_changed && respond_to?(:inbox) && inbox.present?
   end
 
   def process_integration_hook_reauthorization_emails

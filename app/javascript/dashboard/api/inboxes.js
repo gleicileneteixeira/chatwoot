@@ -94,6 +94,12 @@ class Inboxes extends CacheEnabledApiClient {
     });
   }
 
+  getTiktokLiteBridgePageUrl(inboxId) {
+    return axios.get(
+      `${this.url}/${inboxId}/tiktok_lite_bridge_page_url`
+    );
+  }
+
   retryWhatsappLiteSession(inboxId) {
     return axios.post(
       `${this.url}/${inboxId}/retry_whatsapp_lite_session`

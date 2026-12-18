@@ -134,6 +134,7 @@ const cards = computed(() => {
     {
       key: 'won-value',
       label: t('KANBAN.REPORTS_WON_VALUE'),
+      help: t('KANBAN.REPORTS_WON_VALUE_HELP'),
       value: formatCents(current.won_value_cents),
       sub: `${current.won_count} ${t('KANBAN.REPORTS_WON')}`,
       delta: deltaFor(current.won_value_cents, previous.won_value_cents),
@@ -141,6 +142,7 @@ const cards = computed(() => {
     {
       key: 'conversion',
       label: t('KANBAN.REPORTS_WON_LOST_PERIOD'),
+      help: t('KANBAN.REPORTS_CONVERSION_HELP'),
       value: formatPercent(current.conversion_rate),
       sub:
         `${current.won_count} ${t('KANBAN.REPORTS_WON')} · ` +
@@ -152,6 +154,7 @@ const cards = computed(() => {
     {
       key: 'first-response',
       label: t('KANBAN.REPORTS_FIRST_RESPONSE'),
+      help: t('KANBAN.REPORTS_FIRST_RESPONSE_HELP'),
       value: formatDuration(firstResponse.avg_seconds),
       sub: firstResponse.count
         ? t('KANBAN.REPORTS_FIRST_RESPONSE_MEDIAN', {
@@ -168,6 +171,7 @@ const cards = computed(() => {
     {
       key: 'open',
       label: t('KANBAN.REPORTS_OPEN_NOW'),
+      help: t('KANBAN.REPORTS_OPEN_HELP'),
       value: formatCents(current.open_value_cents),
       sub: `${current.open_count} ${t('KANBAN.DEALS')}`,
       delta: null,
@@ -256,6 +260,52 @@ const monthly = computed(() => {
     lostHeight: barWidth(row.lostValue, max),
   }));
 });
+
+// Mesma paleta pastel colorida dos Leads/Kanban (referência Kommo
+// que ela mandou): nada de gráfico cinza ou azul único.
+const CHART_COLORS = [
+  { bar: 'bg-violet-500', soft: 'bg-violet-100 dark:bg-violet-950/40 border-violet-300 dark:border-violet-800', text: 'text-violet-700 dark:text-violet-300' },
+  { bar: 'bg-amber-500', soft: 'bg-amber-100 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800', text: 'text-amber-700 dark:text-amber-300' },
+  { bar: 'bg-blue-500', soft: 'bg-blue-100 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800', text: 'text-blue-700 dark:text-blue-300' },
+  { bar: 'bg-green-600', soft: 'bg-green-100 dark:bg-green-950/40 border-green-300 dark:border-green-800', text: 'text-green-700 dark:text-green-300' },
+  { bar: 'bg-rose-500', soft: 'bg-rose-100 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800', text: 'text-rose-700 dark:text-rose-300' },
+  { bar: 'bg-teal-600', soft: 'bg-teal-100 dark:bg-teal-950/40 border-teal-300 dark:border-teal-800', text: 'text-teal-700 dark:text-teal-300' },
+  { bar: 'bg-pink-500', soft: 'bg-pink-100 dark:bg-pink-950/40 border-pink-300 dark:border-pink-800', text: 'text-pink-700 dark:text-pink-300' },
+  { bar: 'bg-indigo-500', soft: 'bg-indigo-100 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-800', text: 'text-indigo-700 dark:text-indigo-300' },
+];
+const chartColor = index => CHART_COLORS[index % CHART_COLORS.length];
+
+// Meta de valor ganho no período, definida por ela (sem número
+// inventado): guardada neste navegador por funil; progresso usa o
+// valor ganho real que o servidor já agregou para o período.
+const goalKey = computed(() => `atto-kanban-goal-${props.pipelineId || 'all'}`);
+const goalValue = ref(0);
+const goalInput = ref('');
+const loadGoal = () => {
+  try {
+    goalValue.value = Number(localStorage.getItem(goalKey.value)) || 0;
+  } catch { goalValue.value = 0; }
+  goalInput.value = goalValue.value ? String(goalValue.value) : '';
+};
+onMounted(loadGoal);
+watch(goalKey, loadGoal);
+const saveGoal = () => {
+  const parsed = Number(String(goalInput.value).replace(',', '.'));
+  goalValue.value = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  try {
+    if (goalValue.value) localStorage.setItem(goalKey.value, String(goalValue.value));
+    else localStorage.removeItem(goalKey.value);
+  } catch { /* navegador sem armazenamento: meta vale nesta tela */ }
+};
+const goalProgress = computed(() => {
+  const won = (metrics.value?.current?.won_value_cents || 0) / 100;
+  if (!goalValue.value) return { won, percent: 0, remaining: 0 };
+  return {
+    won,
+    percent: Math.min(100, (won / goalValue.value) * 100),
+    remaining: Math.max(0, goalValue.value - won),
+  };
+});
 </script>
 
 <template>
@@ -304,20 +354,24 @@ const monthly = computed(() => {
     <template v-if="metrics">
       <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
         <div
-          v-for="card in cards"
+          v-for="(card, cardIndex) in cards"
           :key="card.key"
-          class="min-w-0 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
+          class="min-w-0 rounded-lg border p-4"
+          :class="chartColor(cardIndex).soft"
         >
-          <p class="text-sm text-slate-500 dark:text-slate-400">
+          <p class="text-base font-semibold" :class="chartColor(cardIndex).text">
             {{ card.label }}
           </p>
           <p
-            class="mt-1 truncate text-2xl font-semibold tabular-nums text-slate-900 dark:text-white"
+            class="mt-1 truncate text-4xl font-bold tabular-nums text-slate-900 dark:text-white"
             :title="card.value"
           >
             {{ card.value }}
           </p>
-          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {{ card.help }}
+          </p>
+          <p class="mt-1 text-sm font-medium text-slate-700 dark:text-slate-200">
             {{ card.sub }}
           </p>
           <p
@@ -337,10 +391,34 @@ const monthly = computed(() => {
         </div>
       </div>
 
+
+      <section class="rounded-lg border border-green-300 bg-green-50 p-4 dark:border-green-800 dark:bg-green-950/30">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-semibold text-green-900 dark:text-green-100">{{ t('KANBAN.REPORTS_GOAL') }}</h3>
+            <p class="text-sm text-green-800 dark:text-green-200">{{ t('KANBAN.REPORTS_GOAL_HELP') }}</p>
+          </div>
+          <form class="flex items-center gap-2" @submit.prevent="saveGoal">
+            <label class="text-sm text-green-800 dark:text-green-200" for="kanban-goal-input">{{ t('KANBAN.REPORTS_GOAL_VALUE') }}</label>
+            <input id="kanban-goal-input" v-model="goalInput" inputmode="decimal" class="w-32 rounded-lg border border-green-300 bg-white px-2 py-1 text-sm text-slate-900 dark:border-green-700 dark:bg-slate-800 dark:text-white" :placeholder="t('KANBAN.REPORTS_GOAL_PLACEHOLDER')" />
+            <button type="submit" class="rounded-lg bg-green-600 px-3 py-1 text-sm font-medium text-white hover:bg-green-700">{{ t('KANBAN.SAVE') }}</button>
+          </form>
+        </div>
+        <template v-if="goalValue">
+          <div class="mt-3 h-6 overflow-hidden rounded bg-white dark:bg-slate-700">
+            <div class="flex h-6 items-center justify-end rounded bg-green-500 pr-2 text-xs font-bold text-white" :style="{ width: `${Math.max(goalProgress.percent, goalProgress.won ? 8 : 0)}%` }">{{ formatPercent(goalProgress.percent) }}</div>
+          </div>
+          <p class="mt-2 text-sm font-medium text-green-900 dark:text-green-100">
+            {{ t('KANBAN.REPORTS_GOAL_PROGRESS', { won: formatBRL(goalProgress.won), goal: formatBRL(goalValue), remaining: formatBRL(goalProgress.remaining) }) }}
+          </p>
+        </template>
+        <p v-else class="mt-2 text-sm text-green-800 dark:text-green-200">{{ t('KANBAN.REPORTS_GOAL_EMPTY') }}</p>
+      </section>
+
       <section
         class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
       >
-        <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100">
+        <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_FUNNEL') }}
         </h3>
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -365,7 +443,7 @@ const monthly = computed(() => {
           {{ t('KANBAN.REPORTS_FUNNEL_EMPTY') }}
         </p>
         <ol v-else class="mt-4 flex flex-col gap-4">
-          <li v-for="stage in funnel" :key="stage.stage_id">
+          <li v-for="(stage, stageIndex) in funnel" :key="stage.stage_id">
             <div class="flex flex-wrap items-baseline justify-between gap-x-3">
               <span
                 class="min-w-0 truncate text-sm font-medium text-slate-800 dark:text-slate-100"
@@ -380,7 +458,7 @@ const monthly = computed(() => {
             </div>
             <div class="mt-1 h-5 rounded bg-slate-100 dark:bg-slate-700">
               <div
-                class="h-5 rounded bg-woot-500"
+                class="h-5 rounded" :class="chartColor(stageIndex).bar"
                 :style="{ width: `${barWidth(stage.share_of_first, 100)}%` }"
               />
             </div>
@@ -402,7 +480,7 @@ const monthly = computed(() => {
       <section
         class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
       >
-        <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100">
+        <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_RANKING') }}
         </h3>
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -457,9 +535,12 @@ const monthly = computed(() => {
       <section
         class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
       >
-        <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100">
+        <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_LOSS_REASONS_PERIOD') }}
         </h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {{ t('KANBAN.REPORTS_LOSS_HELP') }}
+        </p>
         <p
           v-if="lossReasons.length === 0"
           class="mt-2 text-sm text-slate-500 dark:text-slate-400"
@@ -504,12 +585,15 @@ const monthly = computed(() => {
       <section
         class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
       >
-        <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100">
+        <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_VALUE_BY_STAGE') }}
         </h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {{ t('KANBAN.REPORTS_VALUE_BY_STAGE_HELP') }}
+        </p>
         <ul class="mt-4 flex flex-col gap-3">
           <li
-            v-for="stage in valueByStage"
+            v-for="(stage, stageIndex) in valueByStage"
             :key="stage.id"
             class="flex items-center gap-3"
           >
@@ -521,7 +605,7 @@ const monthly = computed(() => {
             </span>
             <div class="h-4 min-w-0 flex-1 rounded bg-slate-100 dark:bg-slate-700">
               <div
-                class="h-4 rounded bg-woot-500"
+                class="h-4 rounded" :class="chartColor(stageIndex).bar"
                 :style="{ width: `${stage.width}%` }"
               />
             </div>
@@ -536,9 +620,12 @@ const monthly = computed(() => {
       <section
         class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
       >
-        <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100">
+        <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_WON_VS_LOST_BY_MONTH') }}
         </h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {{ t('KANBAN.REPORTS_MONTHLY_HELP') }}
+        </p>
         <div class="mt-4 flex h-48 items-end gap-2 sm:gap-3">
           <div
             v-for="month in monthly"
@@ -584,9 +671,12 @@ const monthly = computed(() => {
       <section
         class="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800"
       >
-        <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100">
+        <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.LTV_TOP_CUSTOMERS') }}
         </h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {{ t('KANBAN.REPORTS_LTV_HELP') }}
+        </p>
         <p
           v-if="customerLtv.length === 0"
           class="mt-2 text-sm text-slate-500 dark:text-slate-400"

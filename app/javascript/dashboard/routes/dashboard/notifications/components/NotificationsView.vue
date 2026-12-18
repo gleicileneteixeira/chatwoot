@@ -35,6 +35,18 @@ export default {
       this.$store.dispatch('notifications/get', { page });
     },
     openConversation(notification) {
+      // Aviso do sistema: marca lido e vai para o link do aviso
+      // (conversa, caixa ou agendamentos).
+      if (notification.meta?.system) {
+        this.$store.dispatch('notifications/read', {
+          id: notification.id,
+          primaryActorId: notification.primary_actor_id,
+          primaryActorType: notification.primary_actor_type,
+          unreadCount: this.meta.unreadCount,
+        });
+        if (notification.meta.url) this.$router.push(notification.meta.url);
+        return;
+      }
       const {
         primary_actor_id: primaryActorId,
         primary_actor_type: primaryActorType,

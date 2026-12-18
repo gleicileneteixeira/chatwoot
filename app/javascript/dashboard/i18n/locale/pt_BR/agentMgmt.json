@@ -138,7 +138,7 @@
       "CONTACTS": "Contatos",
       "KANBAN": "Kanban de vendas",
       "SCHEDULES": "Agendamentos",
-      "REPORTS": "Relatórios",
+      "REPORTS": "Métricas e relatórios",
       "SETTINGS": "Configurações"
     },
     "GROUPS_HINT": "Grupos fica dentro da tela de Conversas: sem a aba Conversas, a guia Grupos não aparece.",
@@ -165,6 +165,31 @@
     },
     "BLOCKED_PHONES_TITLE": "Números sem acesso",
     "BLOCKED_PHONES_HINT": "Um número por linha, com ou sem DDI e máscara. As conversas e negócios desses números somem para este atendente em tudo: lista, Leads, Kanban, busca, notificações e contadores.",
-    "BLOCKED_PHONES_PLACEHOLDER": "Ex.: 31 99999-9999"
+    "BLOCKED_PHONES_PLACEHOLDER": "Ex.: 31 99999-9999",
+    "PROFILES": {
+      "TITLE": "Perfis de permissão",
+      "HINT": "Administrador e Usuário são fixos. Crie perfis como Vendedor escolhendo as funções nas pílulas e aplique no atendente abaixo. Editar um perfil vale para todo mundo que está nele. Caixas e números sem acesso continuam pessoais de cada atendente.",
+      "ADMIN": "Administrador",
+      "ADMIN_HINT": "Fixo — acesso total",
+      "USER": "Usuário",
+      "USER_HINT": "Fixo — tudo liberado, como hoje",
+      "CUSTOM": "Perfil criado por você",
+      "AGENTS_COUNT": "{count} atendente(s) neste perfil",
+      "CREATE": "Criar perfil",
+      "EDIT": "Editar",
+      "DELETE": "Excluir perfil",
+      "NAME": "Nome do perfil",
+      "NAME_PLACEHOLDER": "Ex.: Vendedor",
+      "FUNCTIONS": "Funções do perfil",
+      "SAVE_PROFILE": "Salvar perfil",
+      "CANCEL": "Cancelar",
+      "APPLY_TITLE": "Perfil deste atendente",
+      "APPLY_HINT": "Toque num perfil para preencher as pílulas abaixo e salve. Mexer nas pílulas à mão desfaz o perfil.",
+      "MANUAL": "Ajustado à mão",
+      "SAVED": "Perfil salvo",
+      "DELETED": "Perfil excluído — quem estava nele mantém as permissões",
+      "ERROR": "Não foi possível salvar o perfil. Confira se o nome já existe."
+    },
+    "PILLS_HINT": "Pílula acesa = tem acesso. Pílula apagada = não tem. Toque para ligar ou desligar e salve no final."
   }
 }

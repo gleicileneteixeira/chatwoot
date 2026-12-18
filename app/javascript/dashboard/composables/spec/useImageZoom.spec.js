@@ -33,7 +33,7 @@ describe('useImageZoom', () => {
 
     // Should respect max zoom level
     onZoom(10);
-    expect(zoomScale.value).toBe(3);
+    expect(zoomScale.value).toBe(5);
 
     // Should respect min zoom level
     onZoom(-10);
@@ -92,7 +92,7 @@ describe('useImageZoom', () => {
     };
 
     onDoubleClickZoomImage(event);
-    expect(zoomScale.value).toBe(3); // Max zoom
+    expect(zoomScale.value).toBe(5); // Max zoom
     expect(event.preventDefault).toHaveBeenCalled();
 
     onDoubleClickZoomImage(event);
@@ -107,6 +107,7 @@ describe('useImageZoom', () => {
       clientX: 150,
       clientY: 150,
       deltaY: -10, // Zoom in
+      ctrlKey: true,
       preventDefault: vi.fn(),
     };
 
@@ -118,6 +119,28 @@ describe('useImageZoom', () => {
     event.deltaY = 10;
     onWheelImageZoom(event);
     expect(zoomScale.value).toBe(1);
+  });
+
+  it('should zoom with pinch and pan by dragging', () => {
+    const { zoomScale, panX, onPointerDown, onPointerMove, onPointerUp } =
+      useImageZoom(imageRef);
+    const target = { setPointerCapture: vi.fn() };
+    const ev = (pointerId, clientX, clientY) => ({
+      pointerId,
+      clientX,
+      clientY,
+      currentTarget: target,
+      preventDefault: vi.fn(),
+    });
+    onPointerDown(ev(1, 100, 100));
+    onPointerDown(ev(2, 200, 100));
+    onPointerMove(ev(2, 300, 100));
+    expect(zoomScale.value).toBe(2);
+    onPointerUp(ev(2, 300, 100));
+    onPointerUp(ev(1, 100, 100));
+    onPointerDown(ev(1, 100, 100));
+    onPointerMove(ev(1, 130, 120));
+    expect(panX.value).not.toBe(0);
   });
 
   it('should correctly compute zoom origin', () => {

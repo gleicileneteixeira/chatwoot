@@ -8,7 +8,9 @@ class Notification::RemoveDuplicateNotificationJob < ApplicationJob
     primary_actor_id = notification.primary_actor_id
 
     # Find older notifications with the same user and primary_actor_id
-    duplicate_notifications = Notification.where(user_id: user_id, primary_actor_id: primary_actor_id)
+    duplicate_notifications = Notification.where(user_id: user_id, primary_actor_id: primary_actor_id,
+                                                 primary_actor_type: notification.primary_actor_type,
+                                                 notification_type: notification.notification_type)
                                           .order(created_at: :desc)
 
     # Skip the first one (the latest notification) and destroy the rest

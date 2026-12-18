@@ -740,6 +740,7 @@
     "TRY_THESE_PROMPTS": "Experimente estes comandos"
   },
   "GALLERY_VIEW": {
-    "ERROR_DOWNLOADING": "Não foi possível baixar o anexo. Por favor, tente novamente"
+    "ERROR_DOWNLOADING": "Não foi possível baixar o anexo. Por favor, tente novamente",
+    "ZOOM_RESET": "Ver imagem inteira"
   }
 }

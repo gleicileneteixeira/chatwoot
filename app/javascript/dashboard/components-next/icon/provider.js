@@ -52,10 +52,10 @@ const resolveInbox = inbox => inbox?.value ?? inbox;
 export function useChannelIcon(inbox) {
   const channelIcon = computed(() => {
     const inboxDetails = resolveInbox(inbox);
-    const type = inboxDetails.channel_type;
+    const type = inboxDetails.channel_type || inboxDetails.channelType;
     // Caixa Lite gravada como Api no banco: o flag tiktok_lite decide.
     let icon =
-      inboxDetails.tiktok_lite === true
+      inboxDetails.tiktok_lite === true || inboxDetails.tiktokLite === true
         ? channelTypeIconMap['Channel::TiktokLite']
         : channelTypeIconMap[type];
 
@@ -84,9 +84,9 @@ export function useChannelIcon(inbox) {
 export function useChannelBrandIcon(inbox) {
   return computed(() => {
     const inboxDetails = resolveInbox(inbox);
-    const type = inboxDetails.channel_type;
+    const type = inboxDetails.channel_type || inboxDetails.channelType;
     let icon =
-      inboxDetails.tiktok_lite === true
+      inboxDetails.tiktok_lite === true || inboxDetails.tiktokLite === true
         ? channelTypeBrandIconMap['Channel::TiktokLite']
         : channelTypeBrandIconMap[type];
 

@@ -646,6 +646,7 @@
     "TRY_THESE_PROMPTS": "Try these prompts"
   },
   "GALLERY_VIEW": {
+    "ZOOM_RESET": "Fit whole image",
     "ERROR_DOWNLOADING": "Unable to download attachment. Please try again"
   }
 }

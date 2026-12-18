@@ -56,6 +56,7 @@ if deal.contact.present?
     json.name deal.contact.name
     json.email deal.contact.email
     json.phone_number deal.contact.phone_number
+    json.thumbnail deal.contact.avatar_url
     json.custom_attributes deal.contact.custom_attributes
   end
 end
@@ -65,6 +66,8 @@ if deal.conversation.present?
     json.display_id deal.conversation.display_id
     json.channel_type deal.conversation.inbox&.channel_type
     json.medium deal.conversation.inbox&.channel.try(:medium)
+    json.tiktok_lite deal.conversation.inbox&.tiktok_lite? || false
+    json.inbox_name deal.conversation.inbox&.name
   end
 end
 if deal.creator.present?

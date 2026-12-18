@@ -48,6 +48,54 @@ const emit = defineEmits([
 ]);
 
 const { t } = useI18n();
+// Mesma cara bonitinha do quadro de Leads: coluna pastel com
+// cabeçalho colorido e letra escura legível nos dois temas. As
+// etapas do funil não têm cor própria salva, então a cor gira pela
+// posição da coluna, na mesma paleta dos Leads.
+const STAGE_COLOR_STYLES = [
+  {
+    column: 'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200 dark:border-violet-900',
+    header: 'bg-violet-200 border-violet-400 text-slate-900',
+    badge: 'bg-violet-500 text-white',
+  },
+  {
+    column: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
+    header: 'bg-amber-200 border-amber-400 text-slate-900',
+    badge: 'bg-amber-500 text-white',
+  },
+  {
+    column: 'bg-blue-50/70 dark:bg-blue-950/25 border-blue-200 dark:border-blue-900',
+    header: 'bg-blue-200 border-blue-400 text-slate-900',
+    badge: 'bg-blue-500 text-white',
+  },
+  {
+    column: 'bg-green-50/70 dark:bg-green-950/25 border-green-200 dark:border-green-900',
+    header: 'bg-green-200 border-green-400 text-slate-900',
+    badge: 'bg-green-600 text-white',
+  },
+  {
+    column: 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
+    header: 'bg-rose-200 border-rose-400 text-slate-900',
+    badge: 'bg-rose-500 text-white',
+  },
+  {
+    column: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
+    header: 'bg-teal-200 border-teal-400 text-slate-900',
+    badge: 'bg-teal-600 text-white',
+  },
+  {
+    column: 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900',
+    header: 'bg-pink-200 border-pink-400 text-slate-900',
+    badge: 'bg-pink-500 text-white',
+  },
+  {
+    column: 'bg-indigo-50/70 dark:bg-indigo-950/25 border-indigo-200 dark:border-indigo-900',
+    header: 'bg-indigo-200 border-indigo-400 text-slate-900',
+    badge: 'bg-indigo-500 text-white',
+  },
+];
+const stageStyle = index =>
+  STAGE_COLOR_STYLES[index % STAGE_COLOR_STYLES.length];
 const store = useStore();
 // Excluir negócio: só administradora ou liberação por atendente.
 const showDeleteZone = computed(() =>
@@ -213,12 +261,16 @@ const confirmRenameStage = stage => {
 
 <template>
   <div class="flex flex-1 gap-4 overflow-x-auto pb-4">
-    <div
-      v-for="stage in stages"
+    <section
+      v-for="(stage, stageIndex) in stages"
       :key="stage.id"
-      class="flex w-72 shrink-0 flex-col rounded-xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900/80"
+      class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-xl border"
+      :class="stageStyle(stageIndex).column"
     >
-      <div class="mb-2 px-1">
+      <header
+        class="rounded-t-xl border-t-4 px-3 py-2.5"
+        :class="stageStyle(stageIndex).header"
+      >
         <div class="flex items-center justify-between gap-2">
           <input
             v-if="editingStageId === stage.id"
@@ -231,15 +283,21 @@ const confirmRenameStage = stage => {
           <button
             v-else
             type="button"
-            class="truncate text-left text-sm font-semibold text-slate-800 hover:underline dark:text-slate-100"
+            class="min-w-0 truncate text-left text-sm font-semibold hover:underline"
             @click="startRenameStage(stage)"
           >
-            {{ stage.name }} ({{ stageTotalDeals(stage) }})
+            {{ stage.name }}
           </button>
+          <span
+            class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
+            :class="stageStyle(stageIndex).badge"
+          >
+            {{ stageTotalDeals(stage) }}
+          </span>
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800"
               :title="t('KANBAN.BULK_MESSAGE')"
               @click="$emit('open-stage-bulk-message', stage)"
             >
@@ -255,13 +313,13 @@ const confirmRenameStage = stage => {
                 :class="
                   stage.stage_automation?.move_enabled
                     ? 'text-green-500'
-                    : 'text-slate-300 dark:text-slate-600'
+                    : 'text-slate-400'
                 "
               />
             </button>
             <button
               type="button"
-              class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800"
               :title="t('KANBAN.STAGE_AUTOMATION')"
               @click="$emit('open-stage-automation', stage)"
             >
@@ -269,7 +327,7 @@ const confirmRenameStage = stage => {
             </button>
             <button
               type="button"
-              class="text-slate-400 hover:text-red-500 dark:hover:text-red-400"
+              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 hover:text-red-500"
               :title="t('KANBAN.DELETE')"
               @click="$emit('delete-stage', stage)"
             >
@@ -277,18 +335,18 @@ const confirmRenameStage = stage => {
             </button>
           </div>
         </div>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <p class="mt-1 text-xs font-medium text-slate-700">
           {{ formattedTotal(stageTotalAmount(stage)) }}
         </p>
         <div
-          class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+          class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/60"
         >
           <div
             class="h-full rounded-full bg-green-500"
             :style="{ width: `${stageProgress(stage)}%` }"
           />
         </div>
-      </div>
+      </header>
       <Draggable
         v-model="localDeals[stage.id]"
         :data-stage-id="stage.id"
@@ -297,7 +355,7 @@ const confirmRenameStage = stage => {
         tag="div"
         :delay="200"
         :delay-on-touch-only="true"
-        class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto"
+        class="flex min-h-24 flex-1 flex-col gap-2 overflow-y-auto p-2"
         @change="onListChange(stage.id, $event)"
         @scroll="onColumnScroll(stage, $event)"
       >
@@ -338,11 +396,11 @@ const confirmRenameStage = stage => {
       </div>
       <p
         v-if="dealsByStage(stage.id).length === 0"
-        class="px-1 py-2 text-center text-xs text-slate-400 dark:text-slate-500"
+        class="px-3 pb-3 text-center text-sm text-slate-400 dark:text-slate-500"
       >
         {{ t('KANBAN.NO_DEALS') }}
       </p>
-    </div>
+    </section>
   </div>
   <div class="mt-2 flex flex-wrap gap-2">
     <Draggable

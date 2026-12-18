@@ -4,6 +4,10 @@ import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 // The 'viper' key is the legacy saved-preference name for what is now
 // the ATTO CRM mode; keeping the key means nobody's saved theme breaks.
 export const ATTO_DARK_BACKGROUND = '#0B1220';
+// Installer glow identity (owner-approved 2026-12-18): blue melts
+// into violet instead of painting every accent flat blue.
+export const ATTO_BLUE = '#3B82F6';
+export const ATTO_VIOLET = '#8B5CF6';
 // Legacy identity, kept commented for future reference (owner request
 // 2026-12-16: do not delete, do not restore without her say-so):
 //   ViperChat preset was { light: '#6F3935', dark: '#6F3935' } (brown)
@@ -12,10 +16,11 @@ export const ATTO_DARK_BACKGROUND = '#0B1220';
 //   light blue) only serves brand-new installs and saved prefs; on
 //   the ATTO installation it is retired to the ATTO mode (see
 //   normalizeThemeSettings). Current identity: ATTO CRM, navy
-//   #0B1220 + blue #3B82F6 accent (5.1:1 on navy); light-theme text
-//   uses the darker palette steps, so writing stays readable.
+//   #0B1220 with the installer blue #3B82F6 -> violet #8B5CF6 glow;
+//   text uses darker/lighter palette steps, so writing stays readable
+//   in both themes.
 export const BRAND_THEME_PRESETS = Object.freeze({
-  viper: { light: '#3B82F6', dark: '#3B82F6' },
+  viper: { light: ATTO_BLUE, dark: ATTO_BLUE },
   chatwoot: { light: '#1F6FEB', dark: '#2F6FCE' },
   glow: { light: '#7C3AED', dark: '#6D28D9' },
 });
@@ -81,6 +86,9 @@ export const getDefaultThemeSettings = () => {
       BRAND_THEME_PRESETS[brandTheme]?.dark || customColor,
     custom_brand_color_dark_enabled: false,
     brand_intensity: 'balanced',
+    // Bubble colors: official channel color by default (WhatsApp green,
+    // Telegram blue...); 'system' follows the chosen system color.
+    bubble_color_mode: 'channel',
     recent_brand_colors: [],
   });
 };
@@ -92,6 +100,7 @@ const BRAND_THEMES = new Set(['viper', 'chatwoot', 'glow', 'custom']);
 // Saved preferences from before the rename used 'original' for Chatwoot.
 const LEGACY_BRAND_THEMES = { original: 'chatwoot' };
 const BRAND_INTENSITIES = new Set(['soft', 'balanced', 'vibrant']);
+const BUBBLE_COLOR_MODES = new Set(['channel', 'system']);
 const WOOT_STEPS = [25, 50, 75, 100, 200, 300, 400, 500, 600, 700, 800, 900];
 const THEME_COLOR_VARIABLES = [
   '--brand-color',
@@ -101,6 +110,8 @@ const THEME_COLOR_VARIABLES = [
   '--solid-blue',
   '--solid-iris',
   '--solid-purple',
+  '--brand-gradient-start',
+  '--brand-gradient-end',
   ...Array.from({ length: 12 }, (_, index) => `--blue-${index + 1}`),
   ...Array.from({ length: 12 }, (_, index) => `--iris-${index + 1}`),
   ...Array.from({ length: 12 }, (_, index) => `--violet-${index + 1}`),
@@ -280,6 +291,9 @@ export const normalizeThemeSettings = (uiSettings = {}) => {
     custom_brand_color_dark_enabled:
       uiSettings.custom_brand_color_dark_enabled === true,
     brand_intensity: brandIntensity,
+    bubble_color_mode: BUBBLE_COLOR_MODES.has(uiSettings.bubble_color_mode)
+      ? uiSettings.bubble_color_mode
+      : getDefaultThemeSettings().bubble_color_mode,
     recent_brand_colors: Array.isArray(uiSettings.recent_brand_colors)
       ? uiSettings.recent_brand_colors
           .map(normalizeHexColor)
@@ -356,11 +370,27 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
     targets.forEach(target => target.style.setProperty(property, value));
   };
 
+  // ATTO keeps a real violet scale: copying the blue palette over
+  // iris/violet was why the app looked flat blue next to the
+  // installer's blue -> violet glow. Other modes keep one hue.
+  const violetPalette =
+    normalized.brand_theme === 'viper'
+      ? createPalette(
+          ATTO_VIOLET,
+          isDark,
+          normalized.brand_intensity,
+          false,
+          ATTO_DARK_BACKGROUND
+        )
+      : palette;
+
   palette.forEach((value, index) => {
-    const rgb = rgbValue(value);
-    setThemeProperty(`--blue-${index + 1}`, rgb);
-    setThemeProperty(`--iris-${index + 1}`, rgb);
-    setThemeProperty(`--violet-${index + 1}`, rgb);
+    setThemeProperty(`--blue-${index + 1}`, rgbValue(value));
+    setThemeProperty(`--iris-${index + 1}`, rgbValue(violetPalette[index]));
+    setThemeProperty(
+      `--violet-${index + 1}`,
+      rgbValue(violetPalette[index])
+    );
   });
 
   WOOT_STEPS.forEach((step, index) => {
@@ -369,14 +399,24 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
 
   setThemeProperty('--brand-color', rgbValue(palette[8]));
   setThemeProperty('--text-blue', rgbValue(palette[10]));
-  setThemeProperty('--text-purple', rgbValue(palette[10]));
+  setThemeProperty('--text-purple', rgbValue(violetPalette[10]));
   setThemeProperty(
     '--border-blue',
     `${rgbValue(palette[8]).replaceAll(' ', ', ')}, 0.5`
   );
   setThemeProperty('--solid-blue', rgbValue(palette[isDark ? 3 : 2]));
-  setThemeProperty('--solid-iris', rgbValue(palette[isDark ? 5 : 3]));
-  setThemeProperty('--solid-purple', rgbValue(palette[isDark ? 5 : 3]));
+  setThemeProperty(
+    '--solid-iris',
+    rgbValue(violetPalette[isDark ? 5 : 3])
+  );
+  setThemeProperty(
+    '--solid-purple',
+    rgbValue(violetPalette[isDark ? 5 : 3])
+  );
+  // Primary-action gradient: step 11 keeps white writing at 4.5:1+
+  // on both ends; non-ATTO modes get a flat same-hue gradient.
+  setThemeProperty('--brand-gradient-start', rgbValue(palette[10]));
+  setThemeProperty('--brand-gradient-end', rgbValue(violetPalette[10]));
 
   // Legacy palette class name for the ATTO mode (kept so saved markup and
   // stylesheets keep matching); the inline palette above paints the
@@ -412,6 +452,13 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
     : '#F7F7F7';
   targets.forEach(target => {
     target.style.backgroundColor = pageBackground;
+    // Installer glow behind the app edges: violet top-right, blue
+    // top-left, stronger on navy and a whisper on light so text and
+    // cards keep their contrast.
+    target.style.backgroundImage =
+      normalized.brand_theme === 'viper'
+        ? `radial-gradient(900px 480px at 85% -10%, rgba(139, 92, 246, ${isDark ? 0.2 : 0.1}), transparent 60%), radial-gradient(800px 460px at -10% 0%, rgba(59, 130, 246, ${isDark ? 0.18 : 0.1}), transparent 55%)`
+        : '';
   });
 };
 
@@ -420,6 +467,7 @@ export const clearBrandTheme = () => {
     THEME_COLOR_VARIABLES.forEach(variable =>
       target.style.removeProperty(variable)
     );
+    target.style.backgroundImage = '';
   });
 };
 

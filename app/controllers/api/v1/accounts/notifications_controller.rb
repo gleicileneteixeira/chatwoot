@@ -9,6 +9,7 @@ class Api::V1::Accounts::NotificationsController < Api::V1::Accounts::BaseContro
   def index
     @notifications = notification_finder.notifications
     @unread_count = notification_finder.unread_count
+    @system_unread_count = Notification.system_unread_count_for(Current.user, Current.account)
     @count = notification_finder.count
   end
 
@@ -49,8 +50,10 @@ class Api::V1::Accounts::NotificationsController < Api::V1::Accounts::BaseContro
   end
 
   def unread_count
-    @unread_count = notification_finder.unread_count
-    render json: @unread_count
+    render json: {
+      unread_count: notification_finder.unread_count,
+      system_unread_count: Notification.system_unread_count_for(Current.user, Current.account)
+    }
   end
 
   def snooze

@@ -341,6 +341,13 @@
       "LABEL": "Sidebar",
       "TOTALLY_HIDDEN": "Sidebar fully hidden",
       "TOTALLY_HIDDEN_HINT": "On: only the dot button stays; clicking opens the collapsed sidebar and it hides itself 5 seconds after the mouse leaves. Off: the collapsed sidebar stays visible."
+    },
+    "BUBBLES": {
+      "LABEL": "Message colors",
+      "CHANNEL": "Official channel color",
+      "CHANNEL_HINT": "WhatsApp green, Telegram blue, Instagram and TikTok in their colors",
+      "SYSTEM": "System color",
+      "SYSTEM_HINT": "Darker shade for sent, lighter shade for received"
     }
   },
   "APP_GLOBAL": {

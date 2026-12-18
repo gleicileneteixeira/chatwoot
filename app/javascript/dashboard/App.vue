@@ -72,6 +72,7 @@ export default {
       currentUser: 'getCurrentUser',
       authUIFlags: 'getAuthUIFlags',
       badgeUnreadCount: 'conversationUnreadCounts/getBadgeUnreadCount',
+      systemUnreadCount: 'notifications/getSystemUnreadCount',
     }),
     hideOnOnboardingView() {
       return !isOnOnboardingView(this.$route);
@@ -88,9 +89,14 @@ export default {
     // bolinha, abrir o atalho não zera; abrir a conversa é que baixa.
     badgeUnreadCount: {
       immediate: true,
-      handler(count) {
-        updateNotificationBadges(count);
+      handler() {
+        this.updateFaviconBadge();
       },
+    },
+    // Aviso do sistema não lido (caixa/agendamento) também entra na
+    // bolinha do favicon, somado às conversas não lidas.
+    systemUnreadCount() {
+      this.updateFaviconBadge();
     },
     uiSettings: {
       deep: true,
@@ -124,6 +130,10 @@ export default {
     }
   },
   methods: {
+    updateFaviconBadge() {
+      if (this.badgeUnreadCount === null || this.badgeUnreadCount === undefined) return;
+      updateNotificationBadges(this.badgeUnreadCount + (this.systemUnreadCount || 0));
+    },
     initializeColorTheme(settings = this.uiSettings) {
       setColorTheme(
         window.matchMedia('(prefers-color-scheme: dark)').matches,

@@ -14,7 +14,17 @@ class Api::V1::Accounts::AgentPermissionsController < Api::V1::Accounts::BaseCon
     # Administradora nunca é restringida (nem por engano nesta tela).
     return render json: { payload: serialize(account_user) } if account_user.administrator?
 
-    account_user.update!(agent_permissions: sanitized_permissions)
+    if params[:agent_permission_profile_id].present?
+      # Aplicar perfil: copia as funções dele e mantém números sem
+      # acesso e caixas pessoais do atendente.
+      profile = Current.account.agent_permission_profiles.find(params[:agent_permission_profile_id])
+      profile.apply_to(account_user)
+      account_user.update!(agent_permissions: account_user.agent_permissions.merge('blocked_phones' => sanitized_blocked_phones))
+    else
+      # Ajuste à mão desfaz o vínculo com o perfil, para a tela não
+      # dizer que ele está num perfil que já não bate com as pílulas.
+      account_user.update!(agent_permissions: sanitized_permissions, agent_permission_profile: nil)
+    end
     sync_inbox_memberships(account_user) if params.key?(:inbox_ids)
     render json: { payload: serialize(account_user) }
   end
@@ -37,6 +47,7 @@ class Api::V1::Accounts::AgentPermissionsController < Api::V1::Accounts::BaseCon
       deal_visibility: account_user.deal_visibility,
       can_delete_deals: account_user.can_delete_deals?,
       blocked_phones: account_user.blocked_phones,
+      agent_permission_profile_id: account_user.agent_permission_profile_id,
       inbox_ids: inbox_ids_for(account_user)
     }
   end

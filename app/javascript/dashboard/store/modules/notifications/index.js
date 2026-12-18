@@ -10,6 +10,7 @@ const state = {
     // do ícone do app (celular) ser limpa ao abrir, antes da contagem
     // real chegar — sumia mesmo sem abrir conversa nenhuma.
     unreadCount: null,
+    systemUnreadCount: 0,
   },
   records: {},
   uiFlags: {

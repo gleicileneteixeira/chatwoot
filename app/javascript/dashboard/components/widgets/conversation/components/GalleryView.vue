@@ -119,6 +119,10 @@ const {
   onWheelImageZoom,
   onMouseMove,
   onMouseLeave,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  zoomScale,
   resetZoomAndRotation,
 } = useImageZoom(imageRef);
 
@@ -255,22 +259,22 @@ onMounted(() => {
       :style="{ zIndex: 120 }"
     >
       <div
-        class="bg-n-background flex flex-col h-[inherit] w-[inherit] overflow-hidden select-none"
+        class="relative bg-n-background flex flex-col h-[inherit] w-[inherit] overflow-hidden select-none"
         @click="onClose"
       >
         <header
-          class="z-10 flex items-center justify-between w-full h-16 px-6 py-2 bg-n-background border-b border-n-weak"
+          class="z-10 flex items-center justify-between w-full h-12 px-3 py-1 bg-n-background border-b border-n-weak"
           @click.stop
         >
           <div
             v-if="senderDetails"
-            class="flex items-center min-w-[15rem] shrink-0"
+            class="flex items-center min-w-0 shrink"
           >
             <Avatar
               v-if="senderDetails.avatar"
               :name="senderDetails.name"
               :src="senderDetails.avatar"
-              :size="40"
+              :size="32"
               rounded-full
               class="flex-shrink-0"
             />
@@ -302,14 +306,28 @@ onMounted(() => {
               icon="i-lucide-zoom-in"
               slate
               ghost
-              @click="onZoom(0.1)"
+              @click="onZoom(0.25)"
             />
             <NextButton
               v-if="isImage"
               icon="i-lucide-zoom-out"
               slate
               ghost
-              @click="onZoom(-0.1)"
+              @click="onZoom(-0.25)"
+            />
+            <span
+              v-if="isImage"
+              class="hidden sm:inline text-xs font-medium text-n-slate-11 tabular-nums w-10 text-center"
+            >
+              {{ Math.round(zoomScale * 100) }}%
+            </span>
+            <NextButton
+              v-if="isImage && zoomScale > 1"
+              icon="i-lucide-maximize"
+              slate
+              ghost
+              :title="t('GALLERY_VIEW.ZOOM_RESET')"
+              @click="resetZoomAndRotation"
             />
             <NextButton
               v-if="isImage"
@@ -337,8 +355,8 @@ onMounted(() => {
           </div>
         </header>
 
-        <main class="flex items-stretch flex-1 h-full overflow-hidden">
-          <div class="flex items-center justify-center w-16 shrink-0">
+        <main class="relative flex-1 min-h-0 overflow-hidden">
+          <div class="absolute left-1 top-1/2 -translate-y-1/2 z-20">
             <NextButton
               v-if="hasMoreThanOneAttachment"
               icon="ltr:i-lucide-chevron-left rtl:i-lucide-chevron-right"
@@ -356,7 +374,7 @@ onMounted(() => {
             />
           </div>
 
-          <div class="flex-1 flex items-center justify-center overflow-hidden">
+          <div class="absolute inset-0 flex items-center justify-center overflow-hidden">
             <div
               v-if="isImage"
               :style="imageWrapperStyle"
@@ -364,7 +382,7 @@ onMounted(() => {
               :class="{
                 // Adjust dimensions when rotated 90/270 degrees to maintain visibility
                 // and prevent image from overflowing container in different aspect ratios
-                'w-[calc(100dvh-8rem)] h-[calc(100dvw-7rem)]':
+                'w-[calc(100dvh-3rem)] h-[100dvw]':
                   activeImageRotation % 180 !== 0,
                 'size-full': activeImageRotation % 180 === 0,
               }"
@@ -374,12 +392,16 @@ onMounted(() => {
                 :key="getAttachmentId(activeAttachment) || activeImageIndex"
                 :src="activeAttachmentUrl"
                 :style="imageStyle"
-                class="max-h-full max-w-full object-contain duration-100 ease-in-out transform select-none"
+                class="max-h-full max-w-full object-contain duration-100 ease-in-out transform select-none touch-none"
                 @click.stop
                 @dblclick.stop="onDoubleClickZoomImage"
                 @wheel.prevent.stop="onWheelImageZoom"
                 @mousemove="onMouseMove"
                 @mouseleave="onMouseLeave"
+                @pointerdown.stop="onPointerDown"
+                @pointermove.stop="onPointerMove"
+                @pointerup.stop="onPointerUp"
+                @pointercancel.stop="onPointerUp"
               />
             </div>
 
@@ -406,7 +428,7 @@ onMounted(() => {
             </audio>
           </div>
 
-          <div class="flex items-center justify-center w-16 shrink-0">
+          <div class="absolute right-1 top-1/2 -translate-y-1/2 z-20">
             <NextButton
               v-if="hasMoreThanOneAttachment"
               icon="ltr:i-lucide-chevron-right rtl:i-lucide-chevron-left"
@@ -426,7 +448,7 @@ onMounted(() => {
         </main>
 
         <footer
-          class="z-10 flex items-center justify-center h-12 border-t border-n-weak"
+          class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center justify-center"
         >
           <div
             class="rounded-md flex items-center justify-center px-3 py-1 bg-n-slate-3 text-n-slate-12 text-sm font-medium"

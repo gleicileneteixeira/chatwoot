@@ -138,7 +138,7 @@
       "CONTACTS": "Contacts",
       "KANBAN": "Sales Kanban",
       "SCHEDULES": "Schedules",
-      "REPORTS": "Reports",
+      "REPORTS": "Metrics and reports",
       "SETTINGS": "Settings"
     },
     "GROUPS_HINT": "Groups lives inside the Conversations screen: without the Conversations tab, the Groups tab does not show.",
@@ -165,6 +165,31 @@
     },
     "BLOCKED_PHONES_TITLE": "Numbers without access",
     "BLOCKED_PHONES_HINT": "One number per line, with or without country code or formatting. Conversations and deals from these numbers disappear for this agent everywhere: list, Leads, Kanban, search, notifications and counters.",
-    "BLOCKED_PHONES_PLACEHOLDER": "E.g. +1 555 000 1234"
+    "BLOCKED_PHONES_PLACEHOLDER": "E.g. +1 555 000 1234",
+    "PROFILES": {
+      "TITLE": "Permission profiles",
+      "HINT": "Administrator and User are fixed. Create profiles like Salesperson by picking functions on the pills and apply them to an agent below. Editing a profile applies to everyone on it. Inboxes and numbers without access stay personal to each agent.",
+      "ADMIN": "Administrator",
+      "ADMIN_HINT": "Fixed — full access",
+      "USER": "User",
+      "USER_HINT": "Fixed — everything allowed, as today",
+      "CUSTOM": "Profile you created",
+      "AGENTS_COUNT": "{count} agent(s) on this profile",
+      "CREATE": "Create profile",
+      "EDIT": "Edit",
+      "DELETE": "Delete profile",
+      "NAME": "Profile name",
+      "NAME_PLACEHOLDER": "E.g. Salesperson",
+      "FUNCTIONS": "Profile functions",
+      "SAVE_PROFILE": "Save profile",
+      "CANCEL": "Cancel",
+      "APPLY_TITLE": "This agent's profile",
+      "APPLY_HINT": "Tap a profile to fill the pills below, then save. Changing pills by hand unlinks the profile.",
+      "MANUAL": "Adjusted by hand",
+      "SAVED": "Profile saved",
+      "DELETED": "Profile deleted — agents on it keep their permissions",
+      "ERROR": "Could not save the profile. Check if the name already exists."
+    },
+    "PILLS_HINT": "Lit pill = has access. Dim pill = no access. Tap to turn on or off, then save at the end."
   }
 }

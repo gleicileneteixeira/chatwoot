@@ -5,6 +5,7 @@ import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
 import CardActionRail from './CardActionRail.vue';
+import CardNotes from './CardNotes.vue';
 
 // Gavetinha da conversa, a mesma no Leads e na lista de Conversas:
 // mesmas ações do menu de botão direito, sem tirar esse menu de lá.
@@ -22,6 +23,21 @@ const props = defineProps({
   // Na lista de Conversas, adiar abre o menu de prazos de sempre
   // (ninja); no Leads, quem chama trata o evento 'snooze'.
   snoozeViaNinja: {
+    type: Boolean,
+    default: false,
+  },
+  // Notas dentro da gavetinha: só a lista de Conversas passa o
+  // contato (lá o bloquinho solto estendia a linha do card). No
+  // Leads o bloquinho continua na frente do card, sem duplicar
+  // aqui dentro. Grupo não tem contato único: vem null, sem notas.
+  notesContactId: {
+    type: [String, Number],
+    default: null,
+  },
+  // No Leads a etiqueta da conversa se chama etiqueta do lead
+  // (mesmo dado, nome mais profissional); em Conversas fica o
+  // nome de sempre.
+  leadContext: {
     type: Boolean,
     default: false,
   },
@@ -51,7 +67,7 @@ const isAdmin = computed(
 const labels = computed(() =>
   props.accountLabels.length ? props.accountLabels : storeLabels.value || []
 );
-const panel = ref(null); // priority | label | agent | team
+const panel = ref(null); // priority | label | agent | team | notes
 const busy = ref(false);
 
 const actions = computed(() => {
@@ -112,7 +128,9 @@ const actions = computed(() => {
     {
       key: 'label',
       icon: 'i-lucide-tag',
-      label: t('CONVERSATION.CARD_CONTEXT_MENU.ASSIGN_LABEL'),
+      label: props.leadContext
+        ? t('KANBAN.LEAD_LABEL_ASSIGN')
+        : t('CONVERSATION.CARD_CONTEXT_MENU.ASSIGN_LABEL'),
       colorClass: 'text-violet-500',
     },
     {
@@ -128,6 +146,15 @@ const actions = computed(() => {
       colorClass: 'text-blue-500',
     }
   );
+  if (props.notesContactId) {
+    // Mesmo símbolo bonito do bloquinho dos Leads/Negócios.
+    list.push({
+      key: 'notes',
+      icon: 'i-lucide-notebook-pen',
+      label: t('KANBAN.NOTES'),
+      colorClass: 'text-amber-500',
+    });
+  }
   if (isAdmin.value) {
     list.push({
       key: 'delete',
@@ -182,7 +209,7 @@ const setStatus = status =>
   );
 
 const onAction = async key => {
-  if (['priority', 'label', 'agent', 'team'].includes(key)) {
+  if (['priority', 'label', 'agent', 'team', 'notes'].includes(key)) {
     panel.value = panel.value === key ? null : key;
     if (key === 'agent') {
       store
@@ -303,13 +330,22 @@ const onPickTeam = team =>
   <CardActionRail :actions="actions" @action="onAction" />
   <div
     v-if="panel"
-    class="leads-no-drag absolute right-1 top-1/2 z-40 mt-6 flex max-h-48 w-56 max-w-[calc(100%-0.5rem)] flex-col gap-0.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+    class="leads-no-drag absolute right-1 top-1/2 z-40 mt-6 flex max-w-[calc(100%-0.5rem)] flex-col gap-0.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+    :class="panel === 'notes' ? 'max-h-96 w-72' : 'max-h-48 w-56'"
     @click.stop
     @mousedown.stop
     @pointerdown.stop
     @touchstart.stop
   >
-    <template v-if="panel === 'priority'">
+    <!-- Notas do contato dentro da gavetinha: mesma nota dos
+      Leads/Negócios, painel embutido sem botão próprio. -->
+    <CardNotes
+      v-if="panel === 'notes'"
+      embedded
+      :contact-id="notesContactId"
+      @close="panel = null"
+    />
+    <template v-else-if="panel === 'priority'">
       <button
         v-for="option in priorityOptions"
         :key="option.value || 'none'"
