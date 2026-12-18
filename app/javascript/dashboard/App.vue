@@ -72,7 +72,6 @@ export default {
       currentUser: 'getCurrentUser',
       authUIFlags: 'getAuthUIFlags',
       badgeUnreadCount: 'conversationUnreadCounts/getBadgeUnreadCount',
-      systemUnreadCount: 'notifications/getSystemUnreadCount',
     }),
     hideOnOnboardingView() {
       return !isOnOnboardingView(this.$route);
@@ -93,11 +92,8 @@ export default {
         this.updateFaviconBadge();
       },
     },
-    // Aviso do sistema não lido (caixa/agendamento) também entra na
-    // bolinha do favicon, somado às conversas não lidas.
-    systemUnreadCount() {
-      this.updateFaviconBadge();
-    },
+    // Favicon/título/PWA são só das conversas: aviso do sistema é
+    // secundário e não entra na bolinha principal.
     uiSettings: {
       deep: true,
       immediate: true,
@@ -132,7 +128,7 @@ export default {
   methods: {
     updateFaviconBadge() {
       if (this.badgeUnreadCount === null || this.badgeUnreadCount === undefined) return;
-      updateNotificationBadges(this.badgeUnreadCount + (this.systemUnreadCount || 0));
+      updateNotificationBadges(this.badgeUnreadCount);
     },
     initializeColorTheme(settings = this.uiSettings) {
       setColorTheme(

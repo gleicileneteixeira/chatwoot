@@ -50,6 +50,19 @@ describe('SidebarNotificationBell', () => {
     ).toBe(false);
   });
 
+  it('keeps system notices secondary to the conversation badge', () => {
+    const wrapper = mountBell({ unreadCount: 3, systemCount: 9 });
+
+    expect(
+      wrapper.find('[data-test-id="sidebar-notifications-badge"]').text()
+    ).toBe('3');
+    expect(
+      wrapper
+        .find('[data-test-id="sidebar-notifications-system-badge"]')
+        .text()
+    ).toBe('9');
+  });
+
   it('emits navigate when opened', async () => {
     const wrapper = mountBell();
 
