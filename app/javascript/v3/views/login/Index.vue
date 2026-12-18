@@ -304,7 +304,7 @@ export default {
     <section class="max-w-5xl mx-auto">
       <img
         v-if="showAttoLoginLogo"
-        src="/brand-assets/logo_login_atto.svg"
+        :src="'/brand-assets/logo_login_atto.svg'"
         :alt="globalConfig.installationName"
         class="block w-[min(92vw,640px)] h-auto object-contain mx-auto rounded-2xl shadow-lg"
       />
