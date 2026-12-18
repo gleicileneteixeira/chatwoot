@@ -647,7 +647,7 @@
       "NO_INBOX_ALERT": "Não há caixas de entrada disponíveis para iniciar uma conversa com este contato.",
       "CONTACT_SELECTOR": {
         "LABEL": "Para:",
-        "TAG_INPUT_PLACEHOLDER": "Digite pelo menos 2 caracteres para pesquisar por nome, e-mail ou número de telefone",
+        "TAG_INPUT_PLACEHOLDER": "Nome, e-mail ou telefone — pode digitar com ou sem +, ex.: +55 31 99999-9999",
         "CONTACT_CREATING": "Criando contato..."
       },
       "INBOX_SELECTOR": {

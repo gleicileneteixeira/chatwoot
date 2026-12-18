@@ -296,6 +296,7 @@ onMounted(() => resetContacts());
         :message-signature="messageSignature"
         :send-with-signature="sendWithSignature"
         :has-unoapi-inbox="hasUnoapiInbox"
+        :account-inboxes="inboxesList"
         @search-contacts="onContactSearch"
         @reset-contact-search="resetContacts"
         @update-selected-contact="handleSelectedContact"

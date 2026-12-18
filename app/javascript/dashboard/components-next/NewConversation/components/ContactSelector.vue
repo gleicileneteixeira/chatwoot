@@ -1,7 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { INPUT_TYPES } from 'dashboard/components-next/taginput/helper/tagInputHelper.js';
+import {
+  INPUT_TYPES,
+  isPhoneLikeInput,
+  normalizePhoneNumberInput,
+} from 'dashboard/components-next/taginput/helper/tagInputHelper.js';
 
 import TagInput from 'dashboard/components-next/taginput/TagInput.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -110,12 +114,21 @@ const errorClass = computed(() => {
     : '';
 });
 
+// Telefone aceita com ou sem '+': o campo completa um único '+' sozinho
+// (colar com '+' não vira '++') e a busca já vai com o número completo,
+// então o contato aparece para clicar. Nome/e-mail seguem como digitados.
+const normalizeContactInput = value => {
+  if (isPhoneLikeInput(value)) return normalizePhoneNumberInput(value);
+  // Começou como telefone e virou nome/e-mail: tira o '+' completado.
+  return value.replace(/^\++(?=[^\d\s().-])/, '');
+};
+
 const handleInput = value => {
-  // Update input type based on whether input starts with '+'
-  // If it does, set input type to 'tel'
-  // Otherwise, set input type to 'email'
-  inputType.value = value.startsWith('+') ? INPUT_TYPES.TEL : INPUT_TYPES.EMAIL;
-  emit('searchContacts', value);
+  const normalized = normalizeContactInput(value);
+  inputType.value = isPhoneLikeInput(normalized)
+    ? INPUT_TYPES.TEL
+    : INPUT_TYPES.EMAIL;
+  emit('searchContacts', normalized);
 };
 </script>
 
@@ -165,6 +178,7 @@ const handleInput = value => {
         :is-loading="isLoading"
         :disabled="contactableInboxesList?.length > 0 && showInboxesDropdown"
         allow-create
+        :normalize-input="normalizeContactInput"
         :type="inputType"
         class="flex-1 min-h-7"
         :class="errorClass"

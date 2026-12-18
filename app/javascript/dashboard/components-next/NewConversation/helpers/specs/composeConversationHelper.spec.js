@@ -495,6 +495,68 @@ describe('composeConversationHelper', () => {
         );
       });
 
+      it('searches phone typed without + by its digits first', async () => {
+        const mockPayload = [
+          { id: 1, name: 'Maria', email: null, phone_number: '+5531999999999' },
+        ];
+        ContactAPI.search.mockResolvedValue({
+          data: { payload: mockPayload },
+        });
+
+        const result = await searchContacts('5531999999999');
+
+        expect(ContactAPI.search).toHaveBeenCalledTimes(1);
+        expect(ContactAPI.search).toHaveBeenCalledWith(
+          '5531999999999',
+          1,
+          'name',
+          '',
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        );
+        expect(result[0].phoneNumber).toBe('+5531999999999');
+      });
+
+      it('finds contact by the final digits while typing', async () => {
+        const mockPayload = [
+          { id: 1, name: 'Maria', email: null, phone_number: '+5531996901020' },
+        ];
+        ContactAPI.search.mockResolvedValue({
+          data: { payload: mockPayload },
+        });
+
+        // O campo completa o '+' sozinho, então a busca recebe '+1020';
+        // mesmo assim ela procura só pelos dígitos, para achar quem
+        // termina com 1020.
+        const result = await searchContacts('+1020');
+
+        expect(ContactAPI.search).toHaveBeenCalledTimes(1);
+        expect(ContactAPI.search).toHaveBeenCalledWith(
+          '1020',
+          1,
+          'name',
+          '',
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        );
+        expect(result[0].phoneNumber).toBe('+5531996901020');
+      });
+
+      it('falls back to completing the + when digits find nothing', async () => {
+        const mockPayload = [
+          { id: 1, name: 'Maria', email: null, phone_number: '+5531999999999' },
+        ];
+        ContactAPI.search
+          .mockResolvedValueOnce({ data: { payload: [] } })
+          .mockResolvedValueOnce({ data: { payload: mockPayload } });
+
+        const result = await searchContacts('31999999999');
+
+        expect(ContactAPI.search.mock.calls.map(call => call[0])).toEqual([
+          '31999999999',
+          '+5531999999999',
+        ]);
+        expect(result[0].phoneNumber).toBe('+5531999999999');
+      });
+
       it('handles empty search results', async () => {
         ContactAPI.search.mockResolvedValue({
           data: { payload: [] },
@@ -615,6 +677,23 @@ describe('composeConversationHelper', () => {
           phone_number: '+919999999999',
         });
       });
+
+      it('creates new contact from phone typed without +', async () => {
+        ContactAPI.create.mockResolvedValue({
+          data: {
+            payload: {
+              contact: { id: 2, name: '5531999999999', phone_number: '+5531999999999' },
+            },
+          },
+        });
+
+        await helpers.createNewContact('(31) 99999-9999');
+
+        expect(ContactAPI.create).toHaveBeenCalledWith({
+          name: '5531999999999',
+          phone_number: '+5531999999999',
+        });
+      });
     });
 
     describe('fetchContactableInboxes', () => {
@@ -718,5 +797,65 @@ describe('compareInboxes', () => {
     const inboxes = [];
     const sorted = [...inboxes].sort(helpers.compareInboxes);
     expect(sorted).toEqual([]);
+  });
+
+  describe('resolveAutoSelectedInbox', () => {
+    const contact = { id: 1, phoneNumber: '+5531999999999' };
+    const whatsappInbox = {
+      id: 7,
+      name: 'WhatsApp',
+      channel_type: 'Channel::Whatsapp',
+      provider: 'unoapi',
+    };
+
+    it('selects the only contactable inbox', () => {
+      const contactable = [{ id: 7, sourceId: '5531999999999' }];
+      expect(
+        helpers.resolveAutoSelectedInbox({
+          contactableInboxes: contactable,
+          accountInboxes: [whatsappInbox, { id: 8 }],
+          selectedContact: contact,
+        })
+      ).toBe(contactable[0]);
+    });
+
+    it('selects the only account inbox even without contactable list', () => {
+      const inbox = helpers.resolveAutoSelectedInbox({
+        contactableInboxes: [],
+        accountInboxes: [whatsappInbox],
+        selectedContact: contact,
+      });
+      expect(inbox.id).toBe(7);
+      expect(inbox.channelType).toBe('Channel::Whatsapp');
+      expect(inbox.sourceId).toBe('5531999999999');
+    });
+
+    it('asks to choose when the account has several inboxes', () => {
+      expect(
+        helpers.resolveAutoSelectedInbox({
+          contactableInboxes: [],
+          accountInboxes: [whatsappInbox, { id: 8 }],
+          selectedContact: contact,
+        })
+      ).toBeNull();
+    });
+
+    it('does not auto-select without a selected contact', () => {
+      expect(
+        helpers.resolveAutoSelectedInbox({
+          contactableInboxes: [],
+          accountInboxes: [whatsappInbox],
+          selectedContact: null,
+        })
+      ).toBeNull();
+    });
+  });
+
+  it('deduplicates repeated contactable inboxes', () => {
+    const list = helpers.buildContactableInboxesList([
+      { id: 7, name: 'WhatsApp', channelType: 'Channel::Whatsapp' },
+      { id: 7, name: 'WhatsApp', channelType: 'Channel::Whatsapp' },
+    ]);
+    expect(list).toHaveLength(1);
   });
 });

@@ -69,18 +69,16 @@ class Notification::PushNotificationService
     '/favicon-512x512.png'
   end
 
-  # Bolinha do ícone: conversas abertas não lidas, mesma contagem da barra
-  # lateral do site (não o sino de notificações). Abrir a conversa baixa;
-  # só abrir o atalho não zera.
+  # Bolinha do ícone/favicon/título: SÓ conversas pendentes de atendimento
+  # (abertas não lidas, mesma contagem da barra lateral). Aviso do sistema
+  # nunca entra aqui — misturar faz perder o controle de quem espera
+  # atendimento, que é a prioridade. Abrir a conversa baixa; só abrir o
+  # atalho não zera.
   def unread_count
-    @unread_count ||= ::Conversations::UnreadCounts::Counter.new(account: notification.account, user: user).perform[:all_count] + system_unread_count
+    @unread_count ||= ::Conversations::UnreadCounts::Counter.new(account: notification.account, user: user).perform[:all_count]
   rescue StandardError => e
     Rails.logger.warn("Push badge count failed: #{e.message}")
-    @unread_count = NotificationFinder.new(user, notification.account).unread_count
-  end
-
-  def system_unread_count
-    Notification.system_unread_count_for(user, notification.account)
+    @unread_count = 0
   end
 
   def push_url

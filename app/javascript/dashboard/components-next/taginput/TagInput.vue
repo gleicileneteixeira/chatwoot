@@ -41,6 +41,9 @@ const props = defineProps({
   skipLabelDedup: { type: Boolean, default: false },
   // When false, the dropdown won't auto-open on mount; it opens only on click/focus.
   autoOpenDropdown: { type: Boolean, default: true },
+  // Optional transform applied to what is typed/pasted, shown in the field
+  // (e.g. complete the '+' of a phone number, never '++').
+  normalizeInput: { type: Function, default: null },
 });
 
 const emit = defineEmits([
@@ -152,9 +155,14 @@ const handleDropdownAction = async ({
   if (!props.showDropdown) return;
 
   const isEmail = props.type === INPUT_TYPES.EMAIL;
-  const tagValue = isEmail ? emailAddress : phoneNumber || label;
+  // Contato achado pelo telefone pode não ter e-mail (e vice-versa):
+  // usa o identificador que ele tem, sem travar o clique na validação.
+  const tagValue = emailAddress || phoneNumber || label;
+  const shouldValidate =
+    (isEmail && emailAddress) ||
+    (props.type === INPUT_TYPES.TEL && phoneNumber);
 
-  if (isEmail || props.type === INPUT_TYPES.TEL) {
+  if (shouldValidate) {
     newTag.value = tagValue;
     if (!(await v$.value.$validate())) return;
   }
@@ -183,6 +191,15 @@ const handleClickOutside = () => {
   isFocused.value = false;
   emit('onClickOutside');
 };
+
+watch(
+  () => newTag.value,
+  value => {
+    if (!props.normalizeInput || !value) return;
+    const normalized = props.normalizeInput(value);
+    if (normalized !== value) newTag.value = normalized;
+  }
+);
 
 watch(
   () => props.modelValue,

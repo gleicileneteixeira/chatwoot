@@ -33,8 +33,8 @@ const emit = defineEmits([
 
 const { uiSettings, updateUISettings } = useUISettings();
 const { accountScopedRoute } = useAccount();
-// Sininho de cima (perto da lupa) não conta avisos do sistema;
-// eles aparecem só no sininho da lateral.
+// Sininho de cima (perto da lupa): só conversas, como antes.
+// Avisos do sistema ficam separados na lista, sem contagem aqui.
 const notificationUnreadCount = useMapGetter(
   'notifications/getNonSystemUnreadCount'
 );

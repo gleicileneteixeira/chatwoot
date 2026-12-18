@@ -148,6 +148,7 @@ const copyConversationId = async () => {
         :name="conversationTitle"
         :src="conversationAvatarSrc"
         :size="32"
+        rounded-full
         :status="currentContact.availability_status"
         hide-offline-status
       />

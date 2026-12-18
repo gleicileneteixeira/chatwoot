@@ -651,7 +651,7 @@
       "NO_INBOX_ALERT": "There are no available inboxes to start a conversation with this contact.",
       "CONTACT_SELECTOR": {
         "LABEL": "To:",
-        "TAG_INPUT_PLACEHOLDER": "Enter at least 2 characters to search by name, email, or phone number",
+        "TAG_INPUT_PLACEHOLDER": "Name, email, or phone — with or without +, e.g. +55 31 99999-9999",
         "CONTACT_CREATING": "Creating contact..."
       },
       "INBOX_SELECTOR": {

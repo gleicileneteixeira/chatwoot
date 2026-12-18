@@ -91,6 +91,15 @@ export default {
   },
   computed: {
     ...mapGetters({ globalConfig: 'globalConfig/get' }),
+    // Stock ATTO installation (no white-label logo uploaded): the
+    // login shows the full lockup with the slogan. A buyer's own
+    // logo keeps the plain two-variant rendering below.
+    showAttoLoginLogo() {
+      return (
+        this.globalConfig.logo === '/brand-assets/logo_atto.svg' ||
+        this.globalConfig.logoDark === '/brand-assets/logo_dark_atto.svg'
+      );
+    },
     allowedLoginMethods() {
       return window.chatwootConfig.allowedLoginMethods || ['email'];
     },
@@ -294,12 +303,19 @@ export default {
   >
     <section class="max-w-5xl mx-auto">
       <img
+        v-if="showAttoLoginLogo"
+        src="/brand-assets/logo_login_atto.svg"
+        :alt="globalConfig.installationName"
+        class="block w-[min(92vw,640px)] h-auto object-contain mx-auto rounded-2xl shadow-lg"
+      />
+      <img
+        v-else
         :src="globalConfig.logo"
         :alt="globalConfig.installationName"
         class="block w-auto h-16 sm:h-20 max-w-[85vw] object-contain mx-auto dark:hidden"
       />
       <img
-        v-if="globalConfig.logoDark"
+        v-if="!showAttoLoginLogo && globalConfig.logoDark"
         :src="globalConfig.logoDark"
         :alt="globalConfig.installationName"
         class="hidden w-auto h-16 sm:h-20 max-w-[85vw] object-contain mx-auto dark:block"

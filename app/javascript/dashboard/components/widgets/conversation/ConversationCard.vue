@@ -143,6 +143,7 @@ watch(
         :name="conversationAvatarName"
         :src="conversationAvatarSrc"
         :size="40"
+        rounded-full
         :status="currentContact.availability_status"
         :class="!showInboxName ? 'mt-2' : 'mt-6'"
         hide-offline-status

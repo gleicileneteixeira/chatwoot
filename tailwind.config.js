@@ -43,6 +43,24 @@ const tailwindConfig = {
         inter: ['Inter', ...defaultSansFonts],
         interDisplay: ['InterDisplay', ...defaultSansFonts],
       },
+      // ATTO preview geometry (owner-approved 2026-12-18): soft
+      // 12-16px corners everywhere a component already asked for
+      // lg/xl, without growing any card or row.
+      borderRadius: {
+        md: '0.625rem',
+        lg: '0.75rem',
+        xl: '1rem',
+        '2xl': '1.25rem',
+      },
+      // Soft blue-tinted shadows from the preview instead of flat gray.
+      boxShadow: {
+        sm: '0 1px 2px rgb(11 18 32 / 0.06), 0 4px 14px rgb(59 130 246 / 0.08)',
+        DEFAULT:
+          '0 1px 3px rgb(11 18 32 / 0.08), 0 8px 24px rgb(59 130 246 / 0.10)',
+        md: '0 2px 6px rgb(11 18 32 / 0.08), 0 12px 32px rgb(59 130 246 / 0.12)',
+        lg: '0 4px 12px rgb(11 18 32 / 0.10), 0 18px 48px rgb(99 102 241 / 0.16)',
+        xl: '0 8px 20px rgb(11 18 32 / 0.12), 0 24px 64px rgb(99 102 241 / 0.20)',
+      },
       fontWeight: {
         420: '420',
         440: '440',

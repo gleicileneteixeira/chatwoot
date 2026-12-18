@@ -449,7 +449,9 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
     ? normalized.brand_theme === 'viper'
       ? ATTO_DARK_BACKGROUND
       : '#1C1D20'
-    : '#F7F7F7';
+    : normalized.brand_theme === 'viper'
+      ? '#EEF3FF'
+      : '#F7F7F7';
   targets.forEach(target => {
     target.style.backgroundColor = pageBackground;
     // Installer glow behind the app edges: violet top-right, blue

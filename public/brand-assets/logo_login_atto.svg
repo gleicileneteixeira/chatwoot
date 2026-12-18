@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-label="ATTO CRM — Tudo conectado. Do primeiro contato ao fechamento. Conversas, leads e negócios em um só lugar.">
+  <title>ATTO CRM — Tudo conectado.</title>
+  <defs>
+    <linearGradient id="atto-login-blue" gradientUnits="userSpaceOnUse" x1="305" y1="150" x2="185" y2="450">
+      <stop offset="0" stop-color="#02C7FC"/>
+      <stop offset=".55" stop-color="#048AFD"/>
+      <stop offset="1" stop-color="#2142FF"/>
+    </linearGradient>
+    <linearGradient id="atto-login-purple" gradientUnits="userSpaceOnUse" x1="330" y1="240" x2="430" y2="450">
+      <stop offset="0" stop-color="#2C14DC"/>
+      <stop offset="1" stop-color="#5A10FD"/>
+    </linearGradient>
+    <linearGradient id="atto-login-text" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#02C7FC"/>
+      <stop offset=".55" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#C026D3"/>
+    </linearGradient>
+    <radialGradient id="atto-login-glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#3B82F6" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="400" rx="24" fill="#080B1A"/>
+  <ellipse cx="180" cy="330" rx="260" ry="70" fill="url(#atto-login-glow)"/>
+  <ellipse cx="1080" cy="30" rx="300" ry="110" fill="url(#atto-login-glow)" opacity=".6"/>
+  <!-- Official A symbol: left leg cyan/blue over the purple right leg. -->
+  <g transform="translate(-60 -75) scale(0.75)">
+    <path d="M355 325 L405 395" fill="none" stroke="url(#atto-login-purple)" stroke-width="115" stroke-linecap="round"/>
+    <path d="M195 395 L305 205" fill="none" stroke="url(#atto-login-blue)" stroke-width="115" stroke-linecap="round"/>
+  </g>
+  <rect x="330" y="70" width="4" height="260" rx="2" fill="url(#atto-login-text)"/>
+  <text x="365" y="152" font-family="Arial, Helvetica, sans-serif" font-size="92" letter-spacing="1"><tspan font-weight="800" fill="#FFFFFF">ATTO</tspan><tspan dx="18" font-weight="800" fill="url(#atto-login-text)">CRM</tspan></text>
+  <text x="368" y="218" font-family="Arial, Helvetica, sans-serif" font-size="54" font-weight="800" fill="url(#atto-login-text)">Tudo conectado.</text>
+  <text x="368" y="264" font-family="Arial, Helvetica, sans-serif" font-size="34" fill="#FFFFFF">Do primeiro contato ao fechamento.</text>
+  <rect x="368" y="292" width="760" height="3" rx="1.5" fill="url(#atto-login-text)"/>
+  <text x="368" y="338" font-family="Arial, Helvetica, sans-serif" font-size="28" fill="#E2E8F0">Conversas, leads e negócios em um só lugar.</text>
+</svg>

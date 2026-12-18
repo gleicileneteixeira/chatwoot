@@ -191,10 +191,14 @@ const STYLE_CONFIG = {
     center: 'justify-center',
     end: 'justify-end',
   },
-  base: 'inline-flex items-center min-w-0 gap-2 transition-all duration-100 ease-out border-0 rounded-lg outline-1 outline disabled:opacity-50',
+  // Preview pills: solid/outline/faded actions are fully rounded;
+  // ghost stays a soft 12px so dense toolbars do not turn into circles.
+  base: 'inline-flex items-center min-w-0 gap-2 transition-all duration-100 ease-out border-0 outline-1 outline disabled:opacity-50',
 };
 
 const variantClasses = computed(() => {
+  const radius =
+    computedVariant.value === 'ghost' ? 'rounded-lg' : 'rounded-full';
   const variantMap = {
     ghost: `${STYLE_CONFIG.colors[computedColor.value].ghost}`,
     link: `${STYLE_CONFIG.colors[computedColor.value].link} p-0 font-medium underline-offset-2`,
@@ -203,7 +207,7 @@ const variantClasses = computed(() => {
     solid: STYLE_CONFIG.colors[computedColor.value].solid,
   };
 
-  return variantMap[computedVariant.value];
+  return `${variantMap[computedVariant.value]} ${radius}`;
 });
 
 const isIconOnly = computed(() => !props.label && !slots.default);

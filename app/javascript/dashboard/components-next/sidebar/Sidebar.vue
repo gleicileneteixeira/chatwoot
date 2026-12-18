@@ -390,13 +390,11 @@ const allLabels = useMapGetter('labels/getLabels');
 const allUnreadCount = useMapGetter(
   'conversationUnreadCounts/getAllUnreadCount'
 );
-// Notificação principal = conversas (badge vermelho em destaque).
-// Avisos do sistema são secundários: contagem discreta, sem roubar foco.
+// Sininho igual a antes dos avisos do sistema: badge só das
+// conversas. Avisos do sistema ficam separados na lista, sem
+// contagem no sininho e sem misturar com atendimento pendente.
 const notificationUnreadCount = useMapGetter(
   'notifications/getNonSystemUnreadCount'
-);
-const systemNotificationCount = useMapGetter(
-  'notifications/getSystemUnreadCount'
 );
 const pipelines = useMapGetter('kanban/getPipelines');
 const getInboxUnreadCount = useMapGetter(
@@ -1306,7 +1304,6 @@ const menuItems = computed(() => {
           :label="t('SIDEBAR.NOTIFICATIONS')"
           :to="accountScopedRoute('inbox_view')"
           :unread-count="notificationUnreadCount"
-          :system-count="systemNotificationCount"
           @navigate="closeMobileSidebar"
         />
         <SidebarProfileMenu

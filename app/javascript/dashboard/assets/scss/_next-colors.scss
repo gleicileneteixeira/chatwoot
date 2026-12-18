@@ -385,6 +385,52 @@
     --woot-700: 53 117 221;
     --woot-800: 47 104 197;
     --woot-900: 41 90 170;
+
+    // Preview light surfaces (owner-approved 2026-12-18): white cards
+    // on a #EEF3FF wash, navy writing, blue-gray secondary text.
+    // Contrast: slate-12 on background 16.9:1, slate-11 on white 7.4:1.
+    --slate-1: 250 252 255;
+    --slate-2: 245 248 255;
+    --slate-3: 237 242 255;
+    --slate-4: 226 234 251;
+    --slate-5: 213 224 248;
+    --slate-6: 197 212 242;
+    --slate-7: 173 192 232;
+    --slate-8: 143 166 214;
+    --slate-9: 110 133 182;
+    --slate-10: 90 110 150;
+    --slate-11: 66 85 127;
+    --slate-12: 11 18 32;
+    --gray-1: 250 252 255;
+    --gray-2: 245 248 255;
+    --gray-3: 237 242 255;
+    --gray-4: 226 234 251;
+    --gray-5: 213 224 248;
+    --gray-6: 197 212 242;
+    --gray-7: 173 192 232;
+    --gray-8: 143 166 214;
+    --gray-9: 110 133 182;
+    --gray-10: 90 110 150;
+    --gray-11: 66 85 127;
+    --gray-12: 11 18 32;
+    --background-color: 238 243 255;
+    --surface-1: 255 255 255;
+    --surface-2: 255 255 255;
+    --surface-active: 255 255 255;
+    --background-input-box: 59, 130, 246, 0.05;
+    --border-container: 213 224 248;
+    --border-strong: 197 212 242;
+    --border-weak: 226 234 251;
+    --solid-1: 255 255 255;
+    --solid-2: 255 255 255;
+    --solid-3: 248 250 255;
+    --solid-active: 255 255 255;
+    --card-color: 255 255 255;
+    --button-color: 255 255 255;
+    --label-background: 237 242 255;
+    --alpha-1: 197, 212, 242, 0.35;
+    --alpha-2: 148, 178, 255, 0.18;
+    --alpha-3: 255, 255, 255, 0.96;
   }
 
   .brand-viper.dark,
@@ -450,6 +496,55 @@
     --woot-700: 98 155 248;
     --woot-800: 153 190 250;
     --woot-900: 202 221 253;
+
+    // Preview navy surfaces (owner-approved 2026-12-18): #0B1220
+    // background, #0E1830/#111D38 panels, #16244A raised cards,
+    // #EDF2FF writing and #9FB0D8 secondary text (7.7:1 on panel).
+    // Replaces the teal-navy neutrals inside the ATTO mode only;
+    // channel bubble colors live elsewhere and are untouched.
+    --slate-1: 11 18 32;
+    --slate-2: 14 24 48;
+    --slate-3: 17 29 56;
+    --slate-4: 22 36 74;
+    --slate-5: 28 45 88;
+    --slate-6: 36 56 104;
+    --slate-7: 48 72 128;
+    --slate-8: 72 98 156;
+    --slate-9: 105 128 176;
+    --slate-10: 133 152 196;
+    --slate-11: 159 176 216;
+    --slate-12: 237 242 255;
+    --gray-1: 11 18 32;
+    --gray-2: 14 24 48;
+    --gray-3: 17 29 56;
+    --gray-4: 22 36 74;
+    --gray-5: 28 45 88;
+    --gray-6: 36 56 104;
+    --gray-7: 48 72 128;
+    --gray-8: 72 98 156;
+    --gray-9: 105 128 176;
+    --gray-10: 133 152 196;
+    --gray-11: 159 176 216;
+    --gray-12: 237 242 255;
+    --background-color: 11 18 32;
+    --surface-1: 14 24 48;
+    --surface-2: 17 29 56;
+    --surface-active: 22 36 74;
+    --background-input-box: 148, 178, 255, 0.06;
+    --border-container: 27 40 68;
+    --border-strong: 38 55 92;
+    --border-weak: 27 40 68;
+    --solid-1: 17 29 56;
+    --solid-2: 22 36 74;
+    --solid-3: 28 45 88;
+    --solid-active: 22 36 74;
+    --card-color: 22 36 74;
+    --button-color: 22 36 74;
+    --label-background: 22 36 74;
+    --alpha-1: 36, 56, 104, 0.55;
+    --alpha-2: 148, 178, 255, 0.14;
+    --alpha-3: 17, 29, 56, 0.96;
+    --overlay: 4, 8, 20, 0.55;
   }
 }
 // NEXT COLORS END

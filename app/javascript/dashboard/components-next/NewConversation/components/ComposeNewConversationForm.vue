@@ -11,6 +11,7 @@ import {
 } from 'dashboard/helper/editorHelper';
 import {
   buildContactableInboxesList,
+  resolveAutoSelectedInbox,
   isUnoapiInbox,
   prepareNewMessagePayload,
   prepareWhatsAppMessagePayload,
@@ -44,6 +45,7 @@ const props = defineProps({
   messageSignature: { type: String, default: '' },
   sendWithSignature: { type: Boolean, default: false },
   hasUnoapiInbox: { type: Boolean, default: false },
+  accountInboxes: { type: Array, default: () => [] },
   formState: { type: Object, required: true },
 });
 
@@ -194,6 +196,7 @@ const showNoInboxAlert = computed(() => {
   return (
     props.selectedContact &&
     contactableInboxesList.value.length === 0 &&
+    props.accountInboxes.length !== 1 &&
     !props.contactsUiFlags.isFetchingInboxes &&
     !props.isFetchingInboxes
   );
@@ -265,17 +268,29 @@ const handleInboxAction = ({ value, action, channelType, medium, ...rest }) => {
   state.attachedFiles = [];
 };
 
-// Caixa única para este contato: seleciona sozinho e não pergunta
-// "Via:" — o campo só aparece quando há mais de uma caixa para escolher.
-const hasSingleContactableInbox = computed(
-  () => contactableInboxesList.value.length === 1
+// Caixa única (na conta ou para este contato): já entra selecionada para
+// envio e não pergunta "Via:" — o campo só aparece quando há mais de uma
+// caixa para escolher.
+const autoSelectedInbox = computed(() =>
+  resolveAutoSelectedInbox({
+    contactableInboxes: contactableInboxesList.value,
+    accountInboxes: props.accountInboxes,
+    selectedContact: props.selectedContact,
+  })
 );
 
 watch(
-  [contactableInboxesList, () => props.targetInbox?.id],
-  ([inboxes, targetInboxId]) => {
-    if (inboxes.length === 1 && targetInboxId !== inboxes[0].id) {
-      handleInboxAction(inboxes[0]);
+  [
+    autoSelectedInbox,
+    () => props.targetInbox?.id,
+    () => props.targetInbox?.sourceId,
+  ],
+  ([inbox, targetInboxId, targetSourceId]) => {
+    if (
+      inbox &&
+      (targetInboxId !== inbox.id || targetSourceId !== inbox.sourceId)
+    ) {
+      handleInboxAction(inbox);
     }
   },
   { immediate: true }
@@ -466,7 +481,7 @@ useKeyboardEvents({
       </div>
       <InboxEmptyState v-if="showNoInboxAlert" />
       <InboxSelector
-        v-else-if="!hasSingleContactableInbox"
+        v-else-if="!autoSelectedInbox"
         :target-inbox="targetInbox"
         :selected-contact="selectedContact"
         :show-inboxes-dropdown="showInboxesDropdown"

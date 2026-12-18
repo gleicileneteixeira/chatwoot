@@ -2,6 +2,10 @@ import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { getInboxIconByType } from 'dashboard/helper/inbox';
 import camelcaseKeys from 'camelcase-keys';
 import ContactAPI from 'dashboard/api/contacts';
+import {
+  isPhoneLikeInput,
+  normalizePhoneNumberInput,
+} from 'dashboard/components-next/taginput/helper/tagInputHelper.js';
 
 const CHANNEL_PRIORITY = {
   'Channel::Email': 1,
@@ -90,7 +94,56 @@ export const compareInboxes = (a, b) => {
 export const buildContactableInboxesList = contactInboxes => {
   if (!contactInboxes) return [];
 
-  return contactInboxes.map(transformInbox).sort(compareInboxes);
+  // A mesma caixa pode vir repetida (vários contact_inboxes do contato);
+  // sem deduplicar, uma caixa só pareceria várias e o "Via:" voltaria a
+  // pedir escolha à toa.
+  const seen = new Set();
+  return contactInboxes
+    .filter(inbox => {
+      if (seen.has(inbox.id)) return false;
+      seen.add(inbox.id);
+      return true;
+    })
+    .map(transformInbox)
+    .sort(compareInboxes);
+};
+
+// Caixa que entra já selecionada na Nova mensagem, sem perguntar "Via:":
+// - só uma caixa alcançável para o contato; ou
+// - só uma caixa na conta (mesmo que a lista do contato venha vazia ou
+//   repetida), montando o sourceId a partir do telefone/e-mail do contato.
+// Com várias caixas na conta retorna null e a tela pede a escolha.
+export const resolveAutoSelectedInbox = ({
+  contactableInboxes = [],
+  accountInboxes = [],
+  selectedContact = null,
+} = {}) => {
+  if (!selectedContact) return null;
+  if (contactableInboxes.length === 1) return contactableInboxes[0];
+  if (accountInboxes.length !== 1) return null;
+
+  const [inbox] = accountInboxes;
+  const match = contactableInboxes.find(item => item.id === inbox.id);
+  if (match) return match;
+
+  const channelType = inbox.channelType || inbox.channel_type || '';
+  const phone = (selectedContact.phoneNumber || '').replace(/\D/g, '');
+  const sourceId =
+    channelType === INBOX_TYPES.EMAIL
+      ? selectedContact.email || null
+      : phone || null;
+  if (!sourceId) return null;
+
+  return transformInbox({
+    id: inbox.id,
+    name: inbox.name,
+    email: inbox.email,
+    channelType,
+    phoneNumber: inbox.phoneNumber || inbox.phone_number,
+    medium: inbox.medium,
+    provider: inbox.provider || inbox.provider_name,
+    sourceId,
+  });
 };
 
 export const getCapitalizedNameFromEmail = email => {
@@ -212,19 +265,46 @@ export const createContactSearcher = () => {
     controller = new AbortController();
     const { signal } = controller;
 
+    // Digitando número, busca primeiro só pelos dígitos: assim o final do
+    // número (ex.: 1020) acha o contato enquanto digita, porque o telefone
+    // guardado contém esses dígitos. Com '+' na frente não acharia, pois o
+    // '+' só existe no começo do número guardado. Se nada achar e já é um
+    // número completo, aí sim tenta com o '+' completado (e a outra leitura
+    // com/sem o 55 do Brasil) antes de dizer "sem resultado".
+    const queries = [trimmed];
+    if (isPhoneLikeInput(trimmed)) {
+      const digits = trimmed.replace(/\D/g, '');
+      if (digits.length < MIN_SEARCH_LENGTH) return [];
+      queries.length = 0;
+      [
+        digits,
+        ...(digits.length >= 7
+          ? [normalizePhoneNumberInput(trimmed), `+${digits}`, `+55${digits}`]
+          : []),
+      ].forEach(candidate => {
+        if (!queries.includes(candidate)) queries.push(candidate);
+      });
+    }
+
     try {
-      const {
-        data: { payload },
-      } = await ContactAPI.search(trimmed, 1, 'name', '', { signal });
+      let filteredPayload = [];
+      // eslint-disable-next-line no-restricted-syntax
+      for (const query of queries) {
+        // eslint-disable-next-line no-await-in-loop
+        const {
+          data: { payload },
+        } = await ContactAPI.search(query, 1, 'name', '', { signal });
 
-      const camelCasedPayload = camelcaseKeys(payload, { deep: true });
-      if (!reachableOnly) return camelCasedPayload || [];
-
-      // Filter contacts that have at least one addressable identity.
-      const filteredPayload = camelCasedPayload?.filter(
-        contact => contact.phoneNumber || contact.email || contact.bsuid
-      );
-      return filteredPayload || [];
+        const camelCasedPayload = camelcaseKeys(payload, { deep: true });
+        filteredPayload = !reachableOnly
+          ? camelCasedPayload || []
+          : // Filter contacts that have at least one addressable identity.
+            camelCasedPayload?.filter(
+              contact => contact.phoneNumber || contact.email || contact.bsuid
+            ) || [];
+        if (filteredPayload.length) break;
+      }
+      return filteredPayload;
     } catch (error) {
       // Return null for aborted requests so callers can distinguish
       // "request was cancelled" from "no results found"
@@ -245,11 +325,14 @@ export const searchContacts = async ({ query }) => {
 };
 
 export const createNewContact = async input => {
+  // Aceita telefone com ou sem '+': grava sempre com um único '+'.
+  const isPhone = isPhoneLikeInput(input);
+  const phoneNumber = isPhone ? normalizePhoneNumberInput(input) : null;
   const payload = {
-    name: input.startsWith('+')
-      ? input.slice(1) // Remove the '+' prefix if it exists
+    name: isPhone
+      ? phoneNumber.slice(1)
       : getCapitalizedNameFromEmail(input),
-    ...(input.startsWith('+') ? { phone_number: input } : { email: input }),
+    ...(isPhone ? { phone_number: phoneNumber } : { email: input }),
   };
 
   const {

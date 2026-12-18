@@ -9,6 +9,8 @@ import {
   createNewTagMenuItem,
   canAddTag,
   findMatchingMenuItem,
+  isPhoneLikeInput,
+  normalizePhoneNumberInput,
 } from '../tagInputHelper';
 import { email } from '@vuelidate/validators';
 
@@ -30,12 +32,40 @@ describe('tagInputHelper', () => {
       expect(validatePhoneNumber('91828383834283')).toBe(false);
     });
 
+    it('accepts phone typed without the +', () => {
+      expect(validatePhoneNumber('5531999999999')).toBe(true);
+      expect(validatePhoneNumber('(31) 99999-9999')).toBe(true);
+      expect(validatePhoneNumber('++5531999999999')).toBe(true);
+    });
+
     it('invalidates incorrect phone number', () => {
       expect(validatePhoneNumber('invalid')).toBe(false);
     });
 
     it('handles null value', () => {
       expect(validatePhoneNumber(null)).toBe(true);
+    });
+  });
+
+  describe('normalizePhoneNumberInput', () => {
+    it('completes a single + and never ++', () => {
+      expect(normalizePhoneNumberInput('5531999999999')).toBe('+5531999999999');
+      expect(normalizePhoneNumberInput('+5531999999999')).toBe('+5531999999999');
+      expect(normalizePhoneNumberInput('++55 31 99999-9999')).toBe(
+        '+5531999999999'
+      );
+    });
+
+    it('adds +55 to a Brazilian local number', () => {
+      expect(normalizePhoneNumberInput('(31) 99999-9999')).toBe(
+        '+5531999999999'
+      );
+      expect(normalizePhoneNumberInput('3133334444')).toBe('+553133334444');
+    });
+
+    it('leaves name and email untouched', () => {
+      expect(isPhoneLikeInput('maria@example.com')).toBe(false);
+      expect(normalizePhoneNumberInput('Maria Silva')).toBe('Maria Silva');
     });
   });
 
