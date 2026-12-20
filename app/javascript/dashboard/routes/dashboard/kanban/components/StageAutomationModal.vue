@@ -142,7 +142,7 @@ const saveAutomation = async () => {
           </h3>
           <Switch v-model="form.move_enabled" />
         </div>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
+        <p class="text-xs text-n-slate-11">
           {{ t('KANBAN.AUTOMATION_MOVE_MESSAGE_HELP') }}
         </p>
         <textarea
@@ -153,7 +153,7 @@ const saveAutomation = async () => {
           :placeholder="t('KANBAN.AUTOMATION_MESSAGE_PLACEHOLDER')"
         />
         <div>
-          <p class="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p class="mb-1 text-xs font-medium text-n-slate-11">
             {{ t('KANBAN.AUTOMATION_VARIABLES') }}
           </p>
           <div class="flex flex-wrap gap-1.5">
@@ -178,7 +178,7 @@ const saveAutomation = async () => {
           </h3>
           <Switch v-model="form.reminder_enabled" />
         </div>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
+        <p class="text-xs text-n-slate-11">
           {{ t('KANBAN.AUTOMATION_REMINDER_HELP') }}
         </p>
         <label class="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
@@ -210,7 +210,7 @@ const saveAutomation = async () => {
           :placeholder="t('KANBAN.AUTOMATION_MESSAGE_PLACEHOLDER')"
         />
         <div>
-          <p class="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <p class="mb-1 text-xs font-medium text-n-slate-11">
             {{ t('KANBAN.AUTOMATION_VARIABLES') }}
           </p>
           <div class="flex flex-wrap gap-1.5">

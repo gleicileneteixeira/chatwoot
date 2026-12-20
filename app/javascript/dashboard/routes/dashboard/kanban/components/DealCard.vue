@@ -123,10 +123,10 @@ const statusLabel = computed(() => {
 });
 
 const priorityClass = computed(() => {
-  if (props.deal.priority_level === 'high') return 'text-red-500';
-  if (props.deal.priority_level === 'medium') return 'text-amber-500';
-  if (props.deal.priority_level === 'low') return 'text-green-500';
-  return 'text-slate-400';
+  if (props.deal.priority_level === 'high') return 'text-red-600 dark:text-red-300';
+  if (props.deal.priority_level === 'medium') return 'text-amber-600 dark:text-amber-300';
+  if (props.deal.priority_level === 'low') return 'text-green-700 dark:text-green-300';
+  return 'text-n-slate-11';
 });
 
 const priorityLabel = computed(() => {
@@ -499,13 +499,13 @@ const railActions = computed(() => {
       key: 'new-task',
       icon: 'i-lucide-calendar-plus',
       label: t('KANBAN.NEW_TASK'),
-      colorClass: 'text-sky-500',
+      colorClass: 'text-sky-600 dark:text-sky-300',
     },
     {
       key: 'priority',
       icon: 'i-lucide-flag',
       label: t('KANBAN.PRIORITY'),
-      colorClass: 'text-rose-500',
+      colorClass: 'text-rose-500 dark:text-rose-300',
     },
   ];
   if (props.deal.status === 'open') {
@@ -514,13 +514,13 @@ const railActions = computed(() => {
         key: 'won',
         icon: 'i-lucide-trophy',
         label: t('KANBAN.MARK_AS_WON'),
-        colorClass: 'text-green-500',
+        colorClass: 'text-green-700 dark:text-green-300',
       },
       {
         key: 'lost',
         icon: 'i-lucide-circle-x',
         label: t('KANBAN.MARK_AS_LOST'),
-        colorClass: 'text-red-500',
+        colorClass: 'text-red-600 dark:text-red-300',
       }
     );
   }
@@ -529,7 +529,7 @@ const railActions = computed(() => {
       key: 'conversation',
       icon: 'i-lucide-message-circle',
       label: t('KANBAN.OPEN_CONVERSATION'),
-      colorClass: 'text-violet-500',
+      colorClass: 'text-violet-500 dark:text-violet-300',
     });
   }
   if (contactDetail.value) {
@@ -537,7 +537,7 @@ const railActions = computed(() => {
       key: 'copy-contact',
       icon: 'i-lucide-copy',
       label: t('KANBAN.COPY_VALUE'),
-      colorClass: 'text-teal-500',
+      colorClass: 'text-teal-600 dark:text-teal-300',
     });
   }
   if (canDelete.value) {
@@ -545,7 +545,7 @@ const railActions = computed(() => {
       key: 'delete',
       icon: 'i-lucide-trash-2',
       label: t('KANBAN.DELETE_DEAL'),
-      colorClass: 'text-red-500',
+      colorClass: 'text-red-600 dark:text-red-300',
     });
   }
   return actions;
@@ -611,7 +611,7 @@ const onRailAction = key => {
         </div>
         <p
           v-if="secondLine"
-          class="truncate text-xs leading-tight text-slate-500 dark:text-slate-400"
+          class="truncate text-xs leading-tight text-n-slate-11"
         >
           {{ secondLine }}
         </p>
@@ -619,13 +619,13 @@ const onRailAction = key => {
           Leads; sem conversa/caixa, nada aparece. -->
         <div
           v-if="deal.conversation?.inbox_name"
-          class="flex items-center gap-1 text-xs leading-tight text-slate-500 dark:text-slate-400"
+          class="flex items-center gap-1 text-xs leading-tight text-n-slate-11"
         >
           <ChannelIcon
             v-if="channelInbox?.channel_type"
             :inbox="channelInbox"
             use-brand-icon
-            class="size-4 shrink-0 text-slate-500 dark:text-slate-400"
+            class="size-4 shrink-0 text-n-slate-11"
           />
           <span class="truncate">
             {{
@@ -757,10 +757,10 @@ const onRailAction = key => {
           :disabled="taskBusy"
           @click.stop="completeTask"
         >
-          <span class="i-lucide-circle-check shrink-0 text-base text-green-500" />
+          <span class="i-lucide-circle-check shrink-0 text-base text-green-700 dark:text-green-300" />
           {{ t('KANBAN.COMPLETE_TASK') }}
         </button>
-        <p class="px-2 pt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <p class="px-2 pt-1 text-xs font-medium text-n-slate-11">
           {{ t('KANBAN.POSTPONE_TASK') }}
         </p>
         <div class="flex flex-wrap gap-1 px-1">
@@ -868,14 +868,14 @@ const onRailAction = key => {
           @pointerdown.stop
           @touchstart.stop
         >
-          <span class="i-lucide-user shrink-0 text-sm text-slate-400" />
+          <span class="i-lucide-user shrink-0 text-sm text-n-slate-11" />
           <span class="truncate">{{ deal.contact.name }}</span>
         </router-link>
         </ContactHovercard>
         <button
           v-if="contactDetail"
           type="button"
-          class="-mt-1 flex max-w-full items-center gap-1 truncate pl-5 text-left text-xs text-slate-500 hover:text-woot-500 dark:text-slate-400"
+          class="-mt-1 flex max-w-full items-center gap-1 truncate pl-5 text-left text-xs text-slate-600 hover:text-woot-500 dark:text-slate-400"
           :title="
             copiedContactDetail ? t('KANBAN.COPIED') : t('KANBAN.COPY_VALUE')
           "
@@ -892,10 +892,10 @@ const onRailAction = key => {
         </button>
         <p
           v-if="additionalContactNames.length"
-          class="flex max-w-full items-center gap-1 truncate pl-5 text-xs text-slate-500 dark:text-slate-400"
+          class="flex max-w-full items-center gap-1 truncate pl-5 text-xs text-n-slate-11"
           :title="additionalContactsTitle"
         >
-          <span class="i-lucide-users shrink-0 text-sm text-slate-400" />
+          <span class="i-lucide-users shrink-0 text-sm text-n-slate-11" />
           <span class="truncate">{{ additionalContactsLabel }}</span>
         </p>
       </div>
@@ -939,14 +939,14 @@ const onRailAction = key => {
           />
           <span
             v-else
-            class="max-w-20 truncate rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-slate-700 dark:text-slate-300"
+            class="max-w-20 truncate rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-200"
           >
             {{ user.name }}
           </span>
         </span>
         <span
           v-if="extraResponsibleCount > 0"
-          class="rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-500 dark:bg-slate-700 dark:text-slate-300"
+          class="rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-200"
         >
           +{{ extraResponsibleCount }}
         </span>

@@ -101,7 +101,7 @@ const taskDueClass = deal => {
   if (taskDueState(deal) === 'due_today')
     return 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200';
   if (taskDueState(deal) === 'future') return 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-200';
-  return 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400';
+  return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-200';
 };
 
 const nextTaskText = deal => {
@@ -126,7 +126,7 @@ const nextTaskText = deal => {
   >
     <table class="w-full min-w-[960px] text-left text-sm">
       <thead>
-        <tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+        <tr class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-n-slate-11 dark:border-slate-700 dark:bg-slate-800">
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.DEAL_NAME') }}</th>
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.STAGE') }}</th>
           <th class="px-3 py-2 font-medium">{{ t('KANBAN.STATUS') }}</th>
@@ -219,7 +219,7 @@ const nextTaskText = deal => {
       v-if="total > deals.length"
       class="flex items-center justify-center gap-3 border-t border-slate-100 px-3 py-3 dark:border-slate-800"
     >
-      <span class="text-xs text-slate-400 dark:text-slate-500">
+      <span class="text-xs text-n-slate-11">
         {{ t('KANBAN.BOARD_SHOWING', { loaded: deals.length, total }) }}
       </span>
       <button
@@ -230,7 +230,7 @@ const nextTaskText = deal => {
         {{ t('KANBAN.BOARD_LOAD_MORE') }}
       </button>
     </div>
-    <p v-if="deals.length === 0" class="p-4 text-sm text-slate-500 dark:text-slate-400">
+    <p v-if="deals.length === 0" class="p-4 text-sm text-n-slate-11">
       {{ t('KANBAN.LIST_EMPTY') }}
     </p>
   </div>

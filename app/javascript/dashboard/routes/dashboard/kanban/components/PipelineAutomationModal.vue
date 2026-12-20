@@ -522,7 +522,7 @@ const saveRule = async () => {
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.AUTOMATION_RULE_CONDITIONS') }}
         </h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
+        <p class="text-xs text-n-slate-11">
           {{ t('KANBAN.AUTOMATION_RULE_CONDITIONS_HELP') }}
         </p>
         <KanbanConditionRow
@@ -549,7 +549,7 @@ const saveRule = async () => {
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.AUTOMATION_RULE_ACTIONS') }}
         </h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
+        <p class="text-xs text-n-slate-11">
           {{ t('KANBAN.AUTOMATION_RULE_ACTIONS_HELP') }}
         </p>
         <div
@@ -734,7 +734,7 @@ const saveRule = async () => {
             </label>
             <p
               v-if="action.use_ai"
-              class="text-xs text-slate-500 dark:text-slate-400"
+              class="text-xs text-n-slate-11"
             >
               {{ t('KANBAN.AUTOMATION_RULE_ACTION_AI_PROMPT_HELP') }}
             </p>
@@ -817,7 +817,7 @@ const saveRule = async () => {
 
           <p
             v-if="action.type === 'notify_assignee'"
-            class="text-xs text-slate-500 dark:text-slate-400"
+            class="text-xs text-n-slate-11"
           >
             {{ t('KANBAN.AUTOMATION_RULE_ACTION_NOTIFY_ASSIGNEE') }}
           </p>

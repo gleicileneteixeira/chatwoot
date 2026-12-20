@@ -105,7 +105,7 @@ const sendBulkMessage = async () => {
     @close="$emit('close')"
   >
     <div class="flex flex-col gap-3">
-      <p class="text-xs text-slate-500 dark:text-slate-400">
+      <p class="text-xs text-n-slate-11">
         {{ t('KANBAN.BULK_MESSAGE_HELP') }}
       </p>
       <textarea
@@ -116,7 +116,7 @@ const sendBulkMessage = async () => {
         :placeholder="t('KANBAN.BULK_MESSAGE_PLACEHOLDER')"
       />
       <div>
-        <p class="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <p class="mb-1 text-xs font-medium text-n-slate-11">
           {{ t('KANBAN.AUTOMATION_VARIABLES') }}
         </p>
         <div class="flex flex-wrap gap-1.5">

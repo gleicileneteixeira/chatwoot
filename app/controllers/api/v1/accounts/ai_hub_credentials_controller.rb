@@ -1,4 +1,9 @@
 class Api::V1::Accounts::AiHubCredentialsController < Api::V1::Accounts::BaseController
+  # Chaves de criptografia presentes mas inválidas (formato/tamanho errado)
+  # só aparecem na hora de cifrar a chave — sem este resgate virava 500 e a
+  # tela mostrava só "Erro de conexão", sem dizer a causa.
+  rescue_from ActiveRecord::Encryption::Errors::Encryption, with: :render_encryption_misconfigured
+
   before_action :current_account
   before_action :fetch_credential, except: [:index, :create]
   before_action -> { check_authorization(AiHub::Credential) }
@@ -25,7 +30,7 @@ class Api::V1::Accounts::AiHubCredentialsController < Api::V1::Accounts::BaseCon
     @credential.last_error = fetch[:error] if fetch[:status] == :error
     @credential.last_validated_at = Time.current if fetch[:status] == :ok
     @credential.save!
-    @discovery = AiHub::ModelDiscoveryService.new(@credential).sync!(fetch[:data]) if fetch[:status] == :ok
+    @discovery = sync_models(fetch) if fetch[:status] == :ok
   end
 
   def update
@@ -46,7 +51,7 @@ class Api::V1::Accounts::AiHubCredentialsController < Api::V1::Accounts::BaseCon
     @credential.save!
     return unless key_changed && fetch[:status] == :ok
 
-    @discovery = AiHub::ModelDiscoveryService.new(@credential).sync!(fetch[:data])
+    @discovery = sync_models(fetch)
   end
 
   def destroy
@@ -87,11 +92,28 @@ class Api::V1::Accounts::AiHubCredentialsController < Api::V1::Accounts::BaseCon
     )
   end
 
+  # A credencial já salvou; se gravar o catálogo falhar, a tela recebe a
+  # chave salva + o erro da descoberta, em vez de um 500 que faz parecer
+  # que nada salvou. A descoberta pode ser repetida pelo botão na tela.
+  def sync_models(fetch)
+    AiHub::ModelDiscoveryService.new(@credential).sync!(fetch[:data])
+  rescue StandardError => e
+    Rails.logger.error("[ai-hub-discovery] sync failed: #{e.class}: #{e.message}")
+    { status: :error, discovered: 0, free: 0, error: e.message.to_s.truncate(255) }
+  end
+
   def render_encryption_required
-    render json: { message: 'Active Record encryption is not configured' }, status: :unprocessable_entity
+    render json: { message: 'Active Record encryption is not configured', code: 'encryption_required' },
+           status: :unprocessable_entity
+  end
+
+  def render_encryption_misconfigured(exception)
+    Rails.logger.error("[ai-hub] encryption misconfigured: #{exception.class}: #{exception.message}")
+    render json: { message: 'Active Record encryption keys are invalid', code: 'encryption_misconfigured' },
+           status: :unprocessable_entity
   end
 
   def render_invalid_key
-    render json: { message: 'Invalid API key' }, status: :unprocessable_entity
+    render json: { message: 'Invalid API key', code: 'invalid_key' }, status: :unprocessable_entity
   end
 end

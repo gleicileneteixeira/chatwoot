@@ -12,6 +12,7 @@ import ConversationQuickReplyBar from './ConversationQuickReplyBar.vue';
 import CardAttributesMore from './CardAttributesMore.vue';
 import CardNotes from './CardNotes.vue';
 import { cardDueInfo, cardDueLabel, cardDueClass } from './cardDue';
+import { readableTextColor } from './contrastText';
 
 const props = defineProps({
   conversation: {
@@ -307,13 +308,13 @@ const attributeItems = computed(() =>
             <span class="flex w-6 shrink-0 items-center justify-center">
               <span
                 v-if="(conversation.unread_count || 0) > 0"
-                class="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-500 px-1.5 text-xs font-semibold text-white"
+                class="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-700 px-1.5 text-xs font-semibold text-white"
               >
                 {{ conversation.unread_count }}
               </span>
             </span>
             <span
-              class="w-8 shrink-0 text-right text-xs tabular-nums text-slate-400 dark:text-slate-500"
+              class="w-8 shrink-0 text-right text-xs tabular-nums text-n-slate-11"
             >
               {{ lastActivityAt }}
             </span>
@@ -322,13 +323,13 @@ const attributeItems = computed(() =>
         <!-- Linha do canal com altura fixa: sem nome de caixa ela fica
           vazia, mas a mensagem começa na mesma altura em todo card. -->
         <div
-          class="flex min-h-4 items-center gap-1 text-xs leading-tight text-slate-500 dark:text-slate-400"
+          class="flex min-h-4 items-center gap-1 text-xs leading-tight text-n-slate-11"
         >
           <template v-if="inboxLabel">
             <ChannelIcon
               :inbox="channelInbox"
               use-brand-icon
-              class="size-4 shrink-0 text-slate-500 dark:text-slate-400"
+              class="size-4 shrink-0 text-n-slate-11"
             />
             <span class="truncate">
               {{
@@ -374,8 +375,11 @@ const attributeItems = computed(() =>
       <span
         v-for="label in visibleLabels"
         :key="label"
-        class="max-w-28 truncate rounded-full px-2 py-0.5 text-xs font-medium text-white"
-        :style="{ backgroundColor: labelColor(label) }"
+        class="max-w-28 truncate rounded-full px-2 py-0.5 text-xs font-medium"
+        :style="{
+          backgroundColor: labelColor(label),
+          color: readableTextColor(labelColor(label)),
+        }"
       >
         {{ label }}
       </span>
@@ -389,7 +393,7 @@ const attributeItems = computed(() =>
       >
         +{{ hiddenLabels.length }}
       </span>
-      <span class="ml-auto text-xs text-slate-400 dark:text-slate-500">
+      <span class="ml-auto text-xs text-n-slate-11">
         {{ assigneeName }}
       </span>
     </div>

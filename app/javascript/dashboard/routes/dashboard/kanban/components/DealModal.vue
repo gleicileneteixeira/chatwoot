@@ -337,7 +337,7 @@ const save = async () => {
             @click="selectContact(contact)"
           >
             {{ contact.name }}
-            <span class="text-xs text-slate-500 dark:text-slate-400">{{ contact.email }}</span>
+            <span class="text-xs text-n-slate-11">{{ contact.email }}</span>
           </li>
         </ul>
       </div>
@@ -354,7 +354,7 @@ const save = async () => {
             class="flex items-baseline gap-2 text-sm"
           >
             <dt
-              class="w-24 shrink-0 text-xs text-slate-500 dark:text-slate-400"
+              class="w-24 shrink-0 text-xs text-n-slate-11"
             >
               {{ t('KANBAN.CONTACT_PHONE') }}
             </dt>
@@ -365,7 +365,7 @@ const save = async () => {
             </dd>
             <button
               type="button"
-              class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+              class="shrink-0 text-n-slate-11 hover:text-n-slate-12"
               :title="
                 copiedContactKey === 'phone'
                   ? t('KANBAN.COPIED')
@@ -390,7 +390,7 @@ const save = async () => {
             class="flex items-baseline gap-2 text-sm"
           >
             <dt
-              class="w-24 shrink-0 truncate text-xs text-slate-500 dark:text-slate-400"
+              class="w-24 shrink-0 truncate text-xs text-n-slate-11"
               :title="attribute.label"
             >
               {{ attribute.label }}
@@ -402,7 +402,7 @@ const save = async () => {
             </dd>
             <button
               type="button"
-              class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+              class="shrink-0 text-n-slate-11 hover:text-n-slate-12"
               :title="
                 copiedContactKey === attribute.key
                   ? t('KANBAN.COPIED')
@@ -522,7 +522,7 @@ const save = async () => {
             </option>
           </select>
         </label>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
+        <p class="text-xs text-n-slate-11">
           {{ t('KANBAN.PRODUCT_VALUE_MODE_HELP') }}
         </p>
         <div v-if="products.length > 0" class="flex flex-col gap-1">
@@ -540,7 +540,7 @@ const save = async () => {
               @change="toggleProduct(product.id)"
             />
             <span class="text-slate-800 dark:text-slate-100">{{ product.name }}</span>
-            <span class="text-xs text-slate-500 dark:text-slate-400">{{ formatPrice(product.amount) }}</span>
+            <span class="text-xs text-n-slate-11">{{ formatPrice(product.amount) }}</span>
           </label>
         </div>
       </div>

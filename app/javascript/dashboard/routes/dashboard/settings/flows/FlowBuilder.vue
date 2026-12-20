@@ -18,6 +18,9 @@ import FlowMediaAPI from 'dashboard/api/flowMedia';
 import SettingsLayout from '../SettingsLayout.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+import FlowSimulatorWindow from './FlowSimulatorWindow.vue';
+import FlowAudioRecorder from './FlowAudioRecorder.vue';
+import { moveStepByUid, payloadStepId, zoomAtPoint } from './canvasInteractions';
 
 const route = useRoute();
 const router = useRouter();
@@ -234,6 +237,7 @@ const flow = ref({
   webhook_token: '',
 });
 const steps = ref([]);
+const removedStepIds = ref([]);
 const selectedUid = ref(null);
 const saving = ref(false);
 const uploading = ref(false);
@@ -348,26 +352,33 @@ const fitCanvas = () => {
   pan.value = { x: 24 - Math.min(...xs) * zoom.value, y: 24 - Math.min(...ys) * zoom.value };
 };
 
+// Arrastar bloco existente: guarda só o uid e atualiza _x/_y desse
+// mesmo bloco. Nada aqui chama addBlock/newStep/clone; o
+// preventDefault + draggable=false no nó barram o drag nativo do
+// navegador, que podia cair no drop do quadro e criar bloco novo.
 const startNodeDrag = (step, event) => {
-  if (event.target.closest('button')) return;
+  if (event.button !== 0 || event.target.closest('button')) return;
+  event.preventDefault();
+  event.stopPropagation();
   selectedUid.value = step.uid;
-  dragState = { kind: 'node', step, startX: event.clientX, startY: event.clientY, origX: step.config._x || 0, origY: step.config._y || 0 };
+  dragState = { kind: 'node', uid: step.uid, startX: event.clientX, startY: event.clientY, origX: step.config._x || 0, origY: step.config._y || 0 };
   window.addEventListener('pointermove', onDragMove);
   window.addEventListener('pointerup', endDrag, { once: true });
+  window.addEventListener('pointercancel', endDrag, { once: true });
 };
 const startPan = event => {
-  if (event.target.closest('[data-node]') || event.target.closest('button')) return;
+  if (event.button !== 0 || event.target.closest('[data-node]') || event.target.closest('button')) return;
   dragState = { kind: 'pan', startX: event.clientX, startY: event.clientY, origX: pan.value.x, origY: pan.value.y };
   window.addEventListener('pointermove', onDragMove);
   window.addEventListener('pointerup', endDrag, { once: true });
+  window.addEventListener('pointercancel', endDrag, { once: true });
 };
 const onDragMove = event => {
   if (!dragState) return;
   const dx = event.clientX - dragState.startX;
   const dy = event.clientY - dragState.startY;
   if (dragState.kind === 'node') {
-    dragState.step.config._x = Math.round(dragState.origX + dx / zoom.value);
-    dragState.step.config._y = Math.round(dragState.origY + dy / zoom.value);
+    moveStepByUid(steps.value, dragState.uid, { x: dragState.origX, y: dragState.origY }, dx, dy, zoom.value);
   } else {
     pan.value = { x: dragState.origX + dx, y: dragState.origY + dy };
   }
@@ -375,6 +386,24 @@ const onDragMove = event => {
 const endDrag = () => {
   dragState = null;
   window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', endDrag);
+  window.removeEventListener('pointercancel', endDrag);
+};
+// Ctrl/Cmd + rodinha (pinça do trackpad também): zoom suave no
+// cursor, sem dar zoom na página. Rodinha comum não mexe no quadro.
+const onCanvasWheel = event => {
+  if (!event.ctrlKey && !event.metaKey) return;
+  event.preventDefault();
+  const rect = canvasRef.value.getBoundingClientRect();
+  const next = zoomAtPoint({
+    zoom: zoom.value,
+    pan: pan.value,
+    point: { x: event.clientX - rect.left, y: event.clientY - rect.top },
+    deltaY: event.deltaY,
+    deltaMode: event.deltaMode,
+  });
+  zoom.value = next.zoom;
+  pan.value = next.pan;
 };
 const onPaletteDragStart = (type, event) => {
   event.dataTransfer.setData('text/plain', type);
@@ -614,6 +643,7 @@ const moveStep = (index, direction) => {
 
 const removeStep = index => {
   const removed = steps.value[index];
+  if (removed.id) removedStepIds.value.push(removed.id);
   steps.value.splice(index, 1);
   steps.value.forEach(step => {
     if (step.nextUid === removed.uid) step.nextUid = '';
@@ -792,9 +822,7 @@ const onFileSelected = async (step, event) => {
   }
 };
 
-const onLibraryFileSelected = async (step, event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
+const uploadToLibrary = async (step, file) => {
   uploading.value = true;
   try {
     const upload = new DirectUpload(file, getDirectUploadUrl(), setDirectUploadAuthHeaders());
@@ -811,6 +839,12 @@ const onLibraryFileSelected = async (step, event) => {
   } finally {
     uploading.value = false;
   }
+};
+
+const onLibraryFileSelected = async (step, event) => {
+  const file = event.target.files?.[0];
+  if (file) await uploadToLibrary(step, file);
+  event.target.value = '';
 };
 
 const mediaAccept = step => {
@@ -941,10 +975,12 @@ const loadFlow = async () => {
 // Os links entre blocos (condição/switch) apontam para o uid do bloco
 // de destino. Na primeira gravação os blocos novos ainda não têm id:
 // gravamos sem os links e depois gravamos de novo com os ids reais.
-const buildStepsPayload = (uidToId, withLinks) =>
-  steps.value.map((step, index) => {
+const buildStepsPayload = (uidToId, withLinks) => {
+  const payloads = steps.value.map((step, index) => {
     const payload = {
-      id: uidToId[step.uid] || undefined,
+      // Id existente sempre vai junto: sem ele o servidor cria um
+      // bloco novo sobreposto a cada salvamento (duplicação).
+      id: payloadStepId(step, uidToId),
       block_type: step.block_type,
       position: index + 1,
       config: step.config,
@@ -956,6 +992,13 @@ const buildStepsPayload = (uidToId, withLinks) =>
     }
     return payload;
   });
+  // Removidos só na primeira gravação; na segunda (links) já foram
+  // apagados e repetir o _destroy quebraria o salvamento.
+  if (!withLinks) {
+    removedStepIds.value.forEach(id => payloads.push({ id, _destroy: true }));
+  }
+  return payloads;
+};
 
 const saveFlow = async () => {
   if (!flow.value.name.trim()) {
@@ -981,11 +1024,19 @@ const saveFlow = async () => {
       ? await ConversationFlowsAPI.update(flow.value.id, basePayload)
       : await ConversationFlowsAPI.create(basePayload);
     const saved = data.payload || data;
+    removedStepIds.value = [];
     const uidToId = {};
-    (saved.steps || []).forEach((savedStep, index) => {
-      uidToId[steps.value[index].uid] = savedStep.id;
-      steps.value[index].id = savedStep.id;
-    });
+    steps.value.forEach(step => { if (step.id) uidToId[step.uid] = step.id; });
+    const knownIds = new Set(Object.values(uidToId));
+    const newSteps = steps.value.filter(step => !step.id);
+    (saved.steps || [])
+      .filter(savedStep => !knownIds.has(savedStep.id))
+      .forEach((savedStep, index) => {
+        const step = newSteps[index];
+        if (!step) return;
+        uidToId[step.uid] = savedStep.id;
+        step.id = savedStep.id;
+      });
     flow.value.id = saved.id;
     flow.value.webhook_token = saved.webhook_token;
     if (true) {
@@ -1028,6 +1079,7 @@ const saveFlow = async () => {
 // Testar sem enviar: manda o fluxo do jeito que está na tela (mesmo
 // sem salvar), com as ligações por ref (uid de cada bloco).
 const testOpen = ref(false);
+const simOpen = ref(false);
 const testReplies = ref('');
 const testContact = ref({ name: '', phone_number: '', email: '' });
 const testRunning = ref(false);
@@ -1066,6 +1118,26 @@ const normalizedSteps = () =>
       false_ref: step.falseUid || null,
     };
   });
+
+const runSimulation = async replies => {
+  const { data } = await ConversationFlowsAPI.simulate({
+    flow: {
+      name: flow.value.name,
+      trigger_type: flow.value.trigger_type,
+      trigger_config: flow.value.trigger_config,
+      steps: normalizedSteps(),
+    },
+    replies,
+    variables: {},
+    contact: {
+      name: testContact.value.name || 'Lead de teste',
+      phone_number: testContact.value.phone_number,
+      email: testContact.value.email,
+      custom_attributes: {},
+    },
+  });
+  return data.payload || data;
+};
 
 const runTest = async () => {
   testRunning.value = true;
@@ -1198,7 +1270,7 @@ onMounted(async () => {
       <button
         type="button"
         class="flex shrink-0 items-center gap-1.5 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm font-semibold text-n-slate-12 transition hover:bg-n-alpha-2"
-        @click="testOpen = !testOpen"
+        @click="simOpen = true"
       >
         <Icon icon="i-lucide-play" class="size-4" />
         {{ t('CONVERSATION_FLOW.BUILDER.TEST_FLOW') }}
@@ -1221,6 +1293,13 @@ onMounted(async () => {
       </button>
     </div>
 
+    <FlowSimulatorWindow
+      :open="simOpen"
+      :flow-name="flow.name"
+      :run-simulation="runSimulation"
+      :trigger-keywords="flow.trigger_config.keywords || []"
+      @close="simOpen = false"
+    />
     <section v-if="testOpen" class="mb-2 rounded-2xl border border-n-strong bg-n-background p-3">
       <div class="flex flex-wrap items-start gap-2">
         <div class="min-w-0 flex-1">
@@ -1352,6 +1431,7 @@ onMounted(async () => {
         class="relative h-[68dvh] min-w-0 flex-1 touch-none overflow-hidden rounded-2xl border border-n-strong bg-slate-50 dark:bg-slate-900 lg:h-auto"
         style="background-image: radial-gradient(circle, rgb(100 116 139 / 0.35) 1px, transparent 1px); background-size: 22px 22px"
         @pointerdown="startPan"
+        @wheel="onCanvasWheel"
         @dragover.prevent
         @drop.prevent="onCanvasDrop"
       >
@@ -1399,6 +1479,7 @@ onMounted(async () => {
             :key="step.uid"
             data-node
             :data-uid="step.uid"
+            draggable="false"
             role="button"
             tabindex="0"
             :class="[
@@ -1408,6 +1489,7 @@ onMounted(async () => {
             ]"
             :style="{ ...nodeStyle(step), backgroundColor: blockDef(step.block_type).bg, borderColor: blockDef(step.block_type).border }"
             @pointerdown="startNodeDrag(step, $event)"
+            @dragstart.prevent
             @click="selectedUid = step.uid"
             @keydown.enter="selectedUid = step.uid"
           >
@@ -2139,24 +2221,33 @@ onMounted(async () => {
             <label class="mb-1 block text-xs font-medium text-n-slate-11">
               {{ t('CONVERSATION_FLOW.BUILDER.MEDIA_TYPE') }}
             </label>
-            <select v-model="selectedStep.config.media_type" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+            <select v-model="selectedStep.config.media_type" class="box-border mb-3 w-full min-w-0 max-w-full rounded-lg border border-n-strong bg-n-background py-2 pl-3 pr-9 text-sm text-n-slate-12">
               <option value="image">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_IMAGE') }}</option>
               <option value="video">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_VIDEO') }}</option>
               <option value="audio">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_AUDIO') }}</option>
               <option value="document">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_DOCUMENT') }}</option>
             </select>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_LIBRARY') }}</label>
-            <select v-model="selectedStep.config.flow_media_id" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+            <select v-model="selectedStep.config.flow_media_id" class="box-border mb-3 w-full min-w-0 max-w-full rounded-lg border border-n-strong bg-n-background py-2 pl-3 pr-9 text-sm text-n-slate-12">
               <option value="">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_LIBRARY_NONE') }}</option>
               <option v-for="media in flowMedia" :key="media.id" :value="media.id">{{ media.name }}</option>
             </select>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">
               {{ t('CONVERSATION_FLOW.BUILDER.MEDIA_LIBRARY_UPLOAD') }}
             </label>
-            <input type="file" :accept="mediaAccept(selectedStep)" class="w-full text-sm" @change="onLibraryFileSelected(selectedStep, $event)" />
-            <p v-if="selectedStep.config.file_name" class="mt-2 text-xs text-n-slate-11">
-              {{ selectedStep.config.file_name }}
-            </p>
+            <div class="flex min-w-0 items-center gap-2">
+              <label class="shrink-0 cursor-pointer rounded-lg border border-n-strong px-3 py-2 text-xs font-medium text-n-slate-12">
+                {{ t('CONVERSATION_FLOW.BUILDER.CHOOSE_FILE') }}
+                <input type="file" :accept="mediaAccept(selectedStep)" class="hidden" @change="onLibraryFileSelected(selectedStep, $event)" />
+              </label>
+              <span class="min-w-0 flex-1 truncate text-xs text-n-slate-11" :title="selectedStep.config.file_name || ''">
+                {{ selectedStep.config.file_name || t('CONVERSATION_FLOW.BUILDER.NO_FILE_CHOSEN') }}
+              </span>
+            </div>
+            <FlowAudioRecorder
+              v-if="selectedStep.config.media_type === 'audio'"
+              @use="uploadToLibrary(selectedStep, $event)"
+            />
             <p v-if="uploading" class="mt-2 text-xs text-n-slate-11">
               {{ t('CONVERSATION_FLOW.BUILDER.UPLOADING') }}
             </p>
@@ -2413,13 +2504,21 @@ onMounted(async () => {
 
           <template v-if="selectedStep.block_type === 'send_audio'">
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_LIBRARY') }}</label>
-            <select v-model="selectedStep.config.flow_media_id" class="mb-3 w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12">
+            <select v-model="selectedStep.config.flow_media_id" class="box-border mb-3 w-full min-w-0 max-w-full rounded-lg border border-n-strong bg-n-background py-2 pl-3 pr-9 text-sm text-n-slate-12">
               <option value="">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_LIBRARY_NONE') }}</option>
               <option v-for="media in flowMedia.filter(item => item.kind === 'audio')" :key="media.id" :value="media.id">{{ media.name }}</option>
             </select>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_LIBRARY_UPLOAD') }}</label>
-            <input type="file" accept="audio/*" class="w-full text-sm" @change="onLibraryFileSelected(selectedStep, $event)" />
-            <p v-if="selectedStep.config.file_name" class="mt-2 text-xs text-n-slate-11">{{ selectedStep.config.file_name }}</p>
+            <div class="flex min-w-0 items-center gap-2">
+              <label class="shrink-0 cursor-pointer rounded-lg border border-n-strong px-3 py-2 text-xs font-medium text-n-slate-12">
+                {{ t('CONVERSATION_FLOW.BUILDER.CHOOSE_FILE') }}
+                <input type="file" accept="audio/*" class="hidden" @change="onLibraryFileSelected(selectedStep, $event)" />
+              </label>
+              <span class="min-w-0 flex-1 truncate text-xs text-n-slate-11" :title="selectedStep.config.file_name || ''">
+                {{ selectedStep.config.file_name || t('CONVERSATION_FLOW.BUILDER.NO_FILE_CHOSEN') }}
+              </span>
+            </div>
+            <FlowAudioRecorder @use="uploadToLibrary(selectedStep, $event)" />
             <p v-if="uploading" class="mt-2 text-xs text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.UPLOADING') }}</p>
           </template>
 

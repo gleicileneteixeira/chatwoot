@@ -61,12 +61,12 @@ const STAGE_COLOR_STYLES = [
   {
     column: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
     header: 'bg-amber-200 border-amber-400 text-slate-900',
-    badge: 'bg-amber-500 text-white',
+    badge: 'bg-amber-700 text-white',
   },
   {
     column: 'bg-blue-50/70 dark:bg-blue-950/25 border-blue-200 dark:border-blue-900',
     header: 'bg-blue-200 border-blue-400 text-slate-900',
-    badge: 'bg-blue-500 text-white',
+    badge: 'bg-blue-700 text-white',
   },
   {
     column: 'bg-green-50/70 dark:bg-green-950/25 border-green-200 dark:border-green-900',
@@ -76,22 +76,22 @@ const STAGE_COLOR_STYLES = [
   {
     column: 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
     header: 'bg-rose-200 border-rose-400 text-slate-900',
-    badge: 'bg-rose-500 text-white',
+    badge: 'bg-rose-700 text-white',
   },
   {
     column: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
     header: 'bg-teal-200 border-teal-400 text-slate-900',
-    badge: 'bg-teal-600 text-white',
+    badge: 'bg-teal-700 text-white',
   },
   {
     column: 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900',
     header: 'bg-pink-200 border-pink-400 text-slate-900',
-    badge: 'bg-pink-500 text-white',
+    badge: 'bg-pink-700 text-white',
   },
   {
     column: 'bg-indigo-50/70 dark:bg-indigo-950/25 border-indigo-200 dark:border-indigo-900',
     header: 'bg-indigo-200 border-indigo-400 text-slate-900',
-    badge: 'bg-indigo-500 text-white',
+    badge: 'bg-indigo-600 text-white',
   },
 ];
 const stageStyle = index =>
@@ -312,8 +312,8 @@ const confirmRenameStage = stage => {
                 class="i-lucide-message-circle text-base"
                 :class="
                   stage.stage_automation?.move_enabled
-                    ? 'text-green-500'
-                    : 'text-slate-400'
+                    ? 'text-green-700 dark:text-green-300'
+                    : 'text-slate-600'
                 "
               />
             </button>
@@ -377,7 +377,7 @@ const confirmRenameStage = stage => {
         v-if="stageTotals?.[stage.id]?.total > stageTotals[stage.id].loaded"
         class="flex flex-col items-center gap-1 px-1 py-2"
       >
-        <span class="text-xs text-slate-400 dark:text-slate-500">
+        <span class="text-xs text-n-slate-11">
           {{
             t('KANBAN.BOARD_SHOWING', {
               loaded: stageTotals[stage.id].loaded,
@@ -396,7 +396,7 @@ const confirmRenameStage = stage => {
       </div>
       <p
         v-if="dealsByStage(stage.id).length === 0"
-        class="px-3 pb-3 text-center text-sm text-slate-400 dark:text-slate-500"
+        class="px-3 pb-3 text-center text-sm text-n-slate-11"
       >
         {{ t('KANBAN.NO_DEALS') }}
       </p>

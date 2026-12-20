@@ -450,7 +450,7 @@ const onSendAudio = () => {
     <button
       v-if="!expanded"
       type="button"
-      class="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-700/60 dark:hover:text-slate-300"
+      class="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-n-slate-11 transition hover:bg-slate-100 hover:text-n-slate-12 dark:hover:bg-slate-700/60"
       @pointerenter="scheduleHoverIntent"
       @pointermove="scheduleHoverIntent"
       @pointerleave="cancelHoverIntent"
@@ -523,7 +523,7 @@ const onSendAudio = () => {
         <button
           type="button"
           :title="t('CONVERSATION.REPLYBOX.TIP_EMOJI_ICON')"
-          class="flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+          class="flex size-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
           @click="showEmojiPicker = !showEmojiPicker"
         >
           <span class="i-lucide-smile size-5" />
@@ -549,7 +549,7 @@ const onSendAudio = () => {
       <button
         type="button"
         :title="t('CONVERSATION.REPLYBOX.TIP_AUDIORECORDER_ICON')"
-        class="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+        class="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
         @click="startAudioRecorder"
       >
         <span class="i-lucide-mic size-5" />
@@ -558,7 +558,7 @@ const onSendAudio = () => {
         v-if="showStickerButton"
         type="button"
         :title="t('CONVERSATION.REPLYBOX.TIP_STICKER_ICON')"
-        class="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+        class="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
         @click="showStickerPicker = true"
       >
         <span class="i-lucide-sticker size-5" />

@@ -202,7 +202,7 @@ onMounted(async () => {
       </h1>
       <div class="flex flex-wrap items-center gap-2">
         <GlobalSearchButton
-          button-class="grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          button-class="grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
         />
         <Input
           v-model="search"
@@ -273,12 +273,12 @@ onMounted(async () => {
               </p>
               <p
                 v-if="task.message_content"
-                class="mt-0.5 truncate text-slate-500 dark:text-slate-400"
+                class="mt-0.5 truncate text-n-slate-11"
               >
                 {{ task.message_content }}
               </p>
-              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                <span :class="task.overdue ? 'font-medium text-red-600' : ''">
+              <p class="mt-0.5 text-xs text-n-slate-11">
+                <span :class="task.overdue ? 'font-medium text-red-600 dark:text-red-300' : ''">
                   {{ formatDateTime(task.scheduled_at) }}
                 </span>
                 ·
@@ -296,7 +296,7 @@ onMounted(async () => {
               <button
                 v-if="!task.done"
                 type="button"
-                class="text-xs font-medium text-green-600 hover:underline"
+                class="text-xs font-medium text-green-600 dark:text-green-300 hover:underline"
                 @click="markTaskDone(task)"
               >
                 {{ t('KANBAN.MARK_AS_DONE') }}
@@ -315,7 +315,7 @@ onMounted(async () => {
               </router-link>
               <button
                 type="button"
-                class="text-xs font-medium text-red-600 hover:underline"
+                class="text-xs font-medium text-red-600 dark:text-red-300 hover:underline"
                 @click="requestDeleteTask(task)"
               >
                 {{ t('KANBAN.DELETE') }}
@@ -323,7 +323,7 @@ onMounted(async () => {
             </span>
           </li>
         </ul>
-        <p v-else class="mt-2 text-sm text-slate-400 dark:text-slate-500">
+        <p v-else class="mt-2 text-sm text-n-slate-11">
           {{ t('KANBAN.SCHEDULES_NO_DEAL_TASKS') }}
         </p>
       </section>
@@ -351,7 +351,7 @@ onMounted(async () => {
                   {{ messageStatusLabel(message) }}
                 </span>
               </p>
-              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p class="mt-0.5 text-xs text-n-slate-11">
                 {{ formatDateTime(message.scheduled_at) }} ·
                 {{ message.contact?.name || '' }} ·
                 {{ message.sender?.name || '' }}
@@ -370,7 +370,7 @@ onMounted(async () => {
               <button
                 v-if="message.status === 'scheduled' && message.can_manage"
                 type="button"
-                class="text-xs font-medium text-red-600 hover:underline"
+                class="text-xs font-medium text-red-600 dark:text-red-300 hover:underline"
                 @click="requestCancelMessage(message)"
               >
                 {{ t('KANBAN.SCHEDULES_CANCEL') }}
@@ -378,7 +378,7 @@ onMounted(async () => {
             </span>
           </li>
         </ul>
-        <p v-else class="mt-2 text-sm text-slate-400 dark:text-slate-500">
+        <p v-else class="mt-2 text-sm text-n-slate-11">
           {{ t('KANBAN.SCHEDULES_NO_CONVERSATION_MESSAGES') }}
         </p>
       </section>

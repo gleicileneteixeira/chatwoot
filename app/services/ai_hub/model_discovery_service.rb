@@ -26,7 +26,12 @@ module AiHub
         { status: :error, discovered: 0, free: 0, error: fetch[:error] }
       else
         @credential.update!(status: 'ok', last_validated_at: Time.current, last_error: nil)
-        sync!(fetch[:data])
+        begin
+          sync!(fetch[:data])
+        rescue StandardError => e
+          Rails.logger.error("[ai-hub-discovery] sync failed: #{e.class}: #{e.message}")
+          { status: :error, discovered: 0, free: 0, error: e.message.to_s.truncate(255) }
+        end
       end
     end
 
@@ -52,6 +57,9 @@ module AiHub
     rescue JSON::ParserError => e
       Rails.logger.warn("[ai-hub-discovery] invalid JSON: #{e.message}")
       { status: :error, error: 'Invalid response from provider' }
+    rescue URI::InvalidURIError, ArgumentError => e
+      Rails.logger.warn("[ai-hub-discovery] invalid base_url: #{e.class}: #{e.message}")
+      { status: :error, error: 'Invalid base URL' }
     end
 
     # Grava/atualiza os modelos descobertos; os que sumiram da lista viram

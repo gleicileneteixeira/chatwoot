@@ -1410,7 +1410,7 @@ onUnmounted(() => {
               {{ sender.phone_number }}
               <button
                 type="button"
-                class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                class="shrink-0 text-n-slate-11 hover:text-n-slate-12"
                 :title="
                   copiedContactKey === 'phone'
                     ? t('KANBAN.COPIED')
@@ -1435,11 +1435,11 @@ onUnmounted(() => {
           class="flex max-w-full items-center gap-1 self-center rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-200"
           :title="attribute.label"
         >
-          <span class="shrink-0 text-slate-400">{{ attribute.label }}:</span>
+          <span class="shrink-0 text-n-slate-11">{{ attribute.label }}:</span>
           <span class="min-w-0 truncate">{{ attribute.value }}</span>
           <button
             type="button"
-            class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+            class="shrink-0 text-n-slate-11 hover:text-n-slate-12"
             :title="
               copiedContactKey === attribute.key
                 ? t('KANBAN.COPIED')
@@ -1461,12 +1461,12 @@ onUnmounted(() => {
           <div class="flex items-center gap-1.5">
             <span
               v-if="inboxLabel"
-              class="flex min-w-0 items-center gap-1 text-xs text-slate-500 dark:text-slate-400"
+              class="flex min-w-0 items-center gap-1 text-xs text-n-slate-11"
             >
               <ChannelIcon
                 :inbox="channelInbox"
                 use-brand-icon
-                class="size-4 shrink-0 text-slate-500 dark:text-slate-400"
+                class="size-4 shrink-0 text-n-slate-11"
               />
               <span class="max-w-40 truncate sm:max-w-none">
                 {{
@@ -1479,7 +1479,7 @@ onUnmounted(() => {
               <button
                 type="button"
                 :title="t('KANBAN.CLOSE')"
-                class="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                class="shrink-0 rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
                 @click="closeDialog"
               >
                 <span class="i-lucide-x size-5" />
@@ -1495,12 +1495,12 @@ onUnmounted(() => {
                 <button
                   type="button"
                   :title="t('CONVERSATION_FLOW.LAUNCHER.TITLE')"
-                  class="flex items-center gap-0.5 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                  class="flex items-center gap-0.5 rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
                   @click="showFlowMenu = !showFlowMenu"
                 >
                   <span class="i-lucide-workflow size-4" />
                   <span
-                    class="i-lucide-chevron-down size-3.5 shrink-0 text-slate-400 transition-transform"
+                    class="i-lucide-chevron-down size-3.5 shrink-0 text-n-slate-11 transition-transform"
                     :class="showFlowMenu ? 'rotate-180' : ''"
                   />
                 </button>
@@ -1532,7 +1532,7 @@ onUnmounted(() => {
                     :class="currentPriorityOption.icon"
                   />
                   <span
-                    class="i-lucide-chevron-down size-3.5 shrink-0 text-slate-400 transition-transform"
+                    class="i-lucide-chevron-down size-3.5 shrink-0 text-n-slate-11 transition-transform"
                     :class="showPriorityMenu ? 'rotate-180' : ''"
                   />
                 </button>
@@ -1552,7 +1552,7 @@ onUnmounted(() => {
                       </span>
                       <span
                         v-if="currentPriority === option.id"
-                        class="i-lucide-check size-4 shrink-0 text-violet-500"
+                        class="i-lucide-check size-4 shrink-0 text-violet-500 dark:text-violet-300"
                       />
                     </button>
                   </li>
@@ -1677,7 +1677,7 @@ onUnmounted(() => {
         </div>
         <p
           v-else-if="messages.length === 0"
-          class="py-6 text-center text-sm text-slate-400 dark:text-slate-500"
+          class="py-6 text-center text-sm text-n-slate-11"
         >
           {{ t('KANBAN.CONVERSATION_KANBAN_QUICK_VIEW_NO_MESSAGES') }}
         </p>
@@ -1704,7 +1704,7 @@ onUnmounted(() => {
         />
         <div
           v-if="typingText"
-          class="flex items-center gap-2 px-2 pt-1 text-xs text-slate-500 dark:text-slate-400"
+          class="flex items-center gap-2 px-2 pt-1 text-xs text-n-slate-11"
         >
           <span class="i-lucide-loader-circle size-3.5 animate-spin" />
           {{ typingText }}
@@ -1806,7 +1806,7 @@ onUnmounted(() => {
                 type="button"
                 :title="t('CONVERSATION.REPLYBOX.COMPACT.MORE_ACTIONS')"
                 :aria-expanded="showActionsMenu"
-                class="flex size-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                class="flex size-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
                 @click="
                   showActionsMenu = !showActionsMenu;
                   showEmojiPicker = false;
@@ -1939,8 +1939,8 @@ onUnmounted(() => {
               class="mb-2 hidden shrink-0 text-xs sm:inline"
               :class="
                 charactersRemaining < 0
-                  ? 'text-red-500'
-                  : 'text-slate-400 dark:text-slate-500'
+                  ? 'text-red-600 dark:text-red-300'
+                  : 'text-n-slate-11'
               "
             >
               {{ charactersRemaining }}

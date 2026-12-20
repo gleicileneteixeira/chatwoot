@@ -177,7 +177,7 @@ onMounted(async () => {
     @close="$emit('close')"
   >
     <div class="flex flex-col gap-6 max-h-[70dvh] overflow-y-auto pr-1">
-      <p class="text-sm text-slate-500 dark:text-slate-400">
+      <p class="text-sm text-n-slate-11">
         {{ t('KANBAN.PRODUCTS_HELP') }}
       </p>
 
@@ -187,7 +187,7 @@ onMounted(async () => {
         </h3>
         <p
           v-if="!isLoading && products.length === 0"
-          class="text-sm text-slate-400 dark:text-slate-500"
+          class="text-sm text-n-slate-11"
         >
           {{ t('KANBAN.PRODUCT_EMPTY') }}
         </p>
@@ -202,7 +202,7 @@ onMounted(async () => {
                 {{ product.name }}
                 <span
                   v-if="!product.active"
-                  class="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-700 dark:text-slate-400"
+                  class="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-200"
                 >
                   {{ t('KANBAN.INACTIVE') }}
                 </span>
@@ -219,7 +219,7 @@ onMounted(async () => {
                   {{ t('KANBAN.PRODUCT_STOCK_LOW') }}
                 </span>
               </p>
-              <p class="text-xs text-slate-500 dark:text-slate-400">
+              <p class="text-xs text-n-slate-11">
                 {{ formatPrice(product.amount) }}
                 <span v-if="product.track_stock">
                   ·
@@ -242,7 +242,7 @@ onMounted(async () => {
               </button>
               <button
                 type="button"
-                class="text-xs font-medium text-red-600 hover:underline"
+                class="text-xs font-medium text-red-600 dark:text-red-300 hover:underline"
                 @click="askDelete(product)"
               >
                 {{ t('KANBAN.PRODUCT_DELETE') }}
@@ -289,7 +289,7 @@ onMounted(async () => {
             >
               {{ t('KANBAN.PRODUCT_STOCK_TRACK') }}
             </label>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
+            <p class="text-xs text-n-slate-11">
               {{ t('KANBAN.PRODUCT_STOCK_TRACK_HELP') }}
             </p>
           </div>
@@ -316,7 +316,7 @@ onMounted(async () => {
               :label="t('KANBAN.PRODUCT_STOCK_LOW_THRESHOLD')"
               :placeholder="t('KANBAN.PRODUCT_STOCK_LOW_THRESHOLD_PLACEHOLDER')"
             />
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <p class="mt-1 text-xs text-n-slate-11">
               {{ t('KANBAN.PRODUCT_STOCK_LOW_THRESHOLD_HELP') }}
             </p>
           </div>

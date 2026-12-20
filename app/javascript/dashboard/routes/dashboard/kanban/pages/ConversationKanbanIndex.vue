@@ -24,6 +24,7 @@ import GlobalSearchButton from 'dashboard/components-next/search/GlobalSearchBut
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import StaleAlertsSettings from '../components/StaleAlertsSettings.vue';
 import ConversationKanbanCard from '../components/ConversationKanbanCard.vue';
+import { readableTextColor } from '../components/contrastText';
 import ConversationQuickView from '../components/ConversationQuickView.vue';
 import BulkLabelActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkLabelActions.vue';
 import BulkUpdateActions from 'dashboard/components/widgets/conversation/conversationBulkActions/BulkUpdateActions.vue';
@@ -84,13 +85,13 @@ const FIXED_COLOR_STYLES = {
   amber: {
     column: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
     header: 'bg-amber-200 border-amber-400 text-slate-900',
-    badge: 'bg-amber-500 text-white',
+    badge: 'bg-amber-700 text-white',
     swatch: 'bg-amber-200 border-amber-400',
   },
   blue: {
     column: 'bg-blue-50/70 dark:bg-blue-950/25 border-blue-200 dark:border-blue-900',
     header: 'bg-blue-200 border-blue-400 text-slate-900',
-    badge: 'bg-blue-500 text-white',
+    badge: 'bg-blue-700 text-white',
     swatch: 'bg-blue-200 border-blue-400',
   },
   green: {
@@ -102,25 +103,25 @@ const FIXED_COLOR_STYLES = {
   rose: {
     column: 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
     header: 'bg-rose-200 border-rose-400 text-slate-900',
-    badge: 'bg-rose-500 text-white',
+    badge: 'bg-rose-700 text-white',
     swatch: 'bg-rose-200 border-rose-400',
   },
   teal: {
     column: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
     header: 'bg-teal-200 border-teal-400 text-slate-900',
-    badge: 'bg-teal-600 text-white',
+    badge: 'bg-teal-700 text-white',
     swatch: 'bg-teal-200 border-teal-400',
   },
   pink: {
     column: 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900',
     header: 'bg-pink-200 border-pink-400 text-slate-900',
-    badge: 'bg-pink-500 text-white',
+    badge: 'bg-pink-700 text-white',
     swatch: 'bg-pink-200 border-pink-400',
   },
   indigo: {
     column: 'bg-indigo-50/70 dark:bg-indigo-950/25 border-indigo-200 dark:border-indigo-900',
     header: 'bg-indigo-200 border-indigo-400 text-slate-900',
-    badge: 'bg-indigo-500 text-white',
+    badge: 'bg-indigo-600 text-white',
     swatch: 'bg-indigo-200 border-indigo-400',
   },
 };
@@ -1380,7 +1381,7 @@ const onBulkAssignTeam = team =>
               {{ t('KANBAN.CONVERSATION_KANBAN_ALL_INBOXES') }}
               <span
                 v-if="!inboxFilter"
-                class="i-lucide-check size-4 shrink-0 text-violet-500"
+                class="i-lucide-check size-4 shrink-0 text-violet-500 dark:text-violet-300"
               />
             </button>
           </li>
@@ -1393,7 +1394,7 @@ const onBulkAssignTeam = team =>
               <span class="truncate">{{ inbox.name }}</span>
               <span
                 v-if="Number(inboxFilter) === inbox.id"
-                class="i-lucide-check size-4 shrink-0 text-violet-500"
+                class="i-lucide-check size-4 shrink-0 text-violet-500 dark:text-violet-300"
               />
             </button>
           </li>
@@ -1439,7 +1440,7 @@ const onBulkAssignTeam = team =>
               <span class="truncate">{{ t(option.labelKey) }}</span>
               <span
                 v-if="attentionFilter === option.value"
-                class="i-lucide-check size-4 shrink-0 text-violet-500"
+                class="i-lucide-check size-4 shrink-0 text-violet-500 dark:text-violet-300"
               />
             </button>
           </li>
@@ -1485,7 +1486,7 @@ const onBulkAssignTeam = team =>
               {{ t('KANBAN.CONVERSATION_KANBAN_ALL_LABELS') }}
               <span
                 v-if="!labelFilter"
-                class="i-lucide-check size-4 shrink-0 text-violet-500"
+                class="i-lucide-check size-4 shrink-0 text-violet-500 dark:text-violet-300"
               />
             </button>
           </li>
@@ -1505,7 +1506,7 @@ const onBulkAssignTeam = team =>
               </span>
               <span
                 v-if="labelFilter === label.title"
-                class="i-lucide-check size-4 shrink-0 text-violet-500"
+                class="i-lucide-check size-4 shrink-0 text-violet-500 dark:text-violet-300"
               />
             </button>
           </li>
@@ -1515,7 +1516,7 @@ const onBulkAssignTeam = team =>
         v-if="!showSearch"
         type="button"
         :title="t('KANBAN.CONVERSATION_KANBAN_SEARCH')"
-        class="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        class="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
         @click="onShowSearch"
       >
         <span class="i-lucide-search size-4" />
@@ -1532,19 +1533,19 @@ const onBulkAssignTeam = team =>
         <button
           type="button"
           :title="t('KANBAN.CONVERSATION_KANBAN_SEARCH_CLOSE')"
-          class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+          class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
           @click="onHideSearch"
         >
           <span class="i-lucide-x size-4" />
         </button>
       </div>
       <GlobalSearchButton
-        button-class="grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        button-class="grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
       />
       <button
         type="button"
         :title="t('KANBAN.STALE_SETTINGS')"
-        class="rounded-lg border border-slate-300 bg-white p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        class="rounded-lg border border-slate-300 bg-white p-2 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
         @click="showStaleSettings = true; staleDialogRef?.open()"
       >
         <span class="i-lucide-settings size-4" />
@@ -1558,7 +1559,7 @@ const onBulkAssignTeam = team =>
       </Dialog>
       <span
         v-if="lastUpdatedLabel"
-        class="text-xs text-slate-400 dark:text-slate-500"
+        class="text-xs text-n-slate-11"
       >
         {{ lastUpdatedLabel }}
       </span>
@@ -1571,7 +1572,7 @@ const onBulkAssignTeam = team =>
         <button
           type="button"
           :title="t('KANBAN.CONVERSATION_KANBAN_HIDDEN_COLUMNS')"
-          class="flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+          class="flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
           @click="showHiddenColumnsMenu = !showHiddenColumnsMenu"
         >
           <span class="i-lucide-eye-off size-4 shrink-0" />
@@ -1582,7 +1583,7 @@ const onBulkAssignTeam = team =>
           class="absolute right-0 z-30 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
         >
           <p
-            class="px-3 py-1.5 text-xs font-medium text-slate-400 dark:text-slate-500"
+            class="px-3 py-1.5 text-xs font-medium text-n-slate-11"
           >
             {{ t('KANBAN.CONVERSATION_KANBAN_HIDDEN_COLUMNS') }}
           </p>
@@ -1751,7 +1752,7 @@ const onBulkAssignTeam = team =>
             isAdministrator
               ? 'cursor-grab select-none active:cursor-grabbing'
               : '',
-            isCustomKey(status) ? 'text-white' : fixedStyle(status).header,
+            isCustomKey(status) ? '' : fixedStyle(status).header,
           ]"
           @dragstart="onColumnDragStart(status, $event)"
           @dragend="onColumnDragEnd"
@@ -1760,6 +1761,9 @@ const onBulkAssignTeam = team =>
               ? {
                   backgroundColor: columnDescriptor(status).custom?.color,
                   borderTopColor: columnDescriptor(status).custom?.color,
+                  color: readableTextColor(
+                    columnDescriptor(status).custom?.color
+                  ),
                 }
               : undefined
           "
@@ -1931,7 +1935,7 @@ const onBulkAssignTeam = team =>
                   </div>
                   <button
                     type="button"
-                    class="flex w-full items-center gap-2 border-t border-slate-200 px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:hover:bg-rose-900/30"
+                    class="flex w-full items-center gap-2 border-t border-slate-200 px-3 py-2 text-left text-sm text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:border-slate-700 dark:hover:bg-rose-900/30"
                     @click="onDeleteColumn(columnDescriptor(status).custom)"
                   >
                     <span class="i-lucide-trash-2 size-4 shrink-0" />
@@ -1974,7 +1978,7 @@ const onBulkAssignTeam = team =>
                       <span class="truncate">{{ t(option.labelKey) }}</span>
                       <span
                         v-if="columnPeriods[status].value === option.value"
-                        class="i-lucide-check size-4 shrink-0 text-rose-500"
+                        class="i-lucide-check size-4 shrink-0 text-rose-500 dark:text-rose-300"
                       />
                     </button>
                   </li>
@@ -1990,7 +1994,7 @@ const onBulkAssignTeam = team =>
                     <input
                       v-model="customPeriodDraft.start"
                       type="date"
-                      class="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900"
+                      class="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </label>
                   <label
@@ -2000,12 +2004,12 @@ const onBulkAssignTeam = team =>
                     <input
                       v-model="customPeriodDraft.end"
                       type="date"
-                      class="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900"
+                      class="rounded-md border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </label>
                   <button
                     type="button"
-                    class="rounded-md bg-rose-500 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                    class="rounded-md bg-rose-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
                     :disabled="!customPeriodDraft.start || !customPeriodDraft.end"
                     @click="onApplyCustomPeriod(status)"
                   >
@@ -2018,7 +2022,7 @@ const onBulkAssignTeam = team =>
               class="rounded-full px-2 py-0.5 text-xs font-semibold"
               :class="
                 isCustomKey(status)
-                  ? 'bg-white/25 text-white'
+                  ? 'bg-black/15 dark:bg-white/20'
                   : fixedStyle(status).badge
               "
             >
@@ -2059,14 +2063,14 @@ const onBulkAssignTeam = team =>
         </Draggable>
         <div
           v-if="loadingMoreByStatus[status]"
-          class="flex items-center justify-center gap-2 px-3 pb-3 text-xs text-slate-400 dark:text-slate-500"
+          class="flex items-center justify-center gap-2 px-3 pb-3 text-xs text-n-slate-11"
         >
           <Spinner :size="14" />
           {{ t('KANBAN.CONVERSATION_KANBAN_LOADING_MORE') }}
         </div>
         <p
           v-if="displayedConversations(status).length === 0"
-          class="px-3 pb-3 text-center text-sm text-slate-400 dark:text-slate-500"
+          class="px-3 pb-3 text-center text-sm text-n-slate-11"
         >
           {{ t('KANBAN.CONVERSATION_KANBAN_EMPTY') }}
         </p>
@@ -2096,7 +2100,7 @@ const onBulkAssignTeam = team =>
             class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-amber-50 dark:text-slate-200 dark:hover:bg-slate-700"
             @click="onChooseSnooze(option.value)"
           >
-            <span class="i-lucide-alarm-clock size-4 shrink-0 text-amber-500" />
+            <span class="i-lucide-alarm-clock size-4 shrink-0 text-amber-600 dark:text-amber-300" />
             {{ t(option.labelKey) }}
           </button>
           <button
@@ -2104,7 +2108,7 @@ const onBulkAssignTeam = team =>
             class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 hover:bg-amber-50 dark:text-slate-200 dark:hover:bg-slate-700"
             @click="showCustomSnooze = !showCustomSnooze"
           >
-            <span class="i-lucide-calendar-clock size-4 shrink-0 text-amber-500" />
+            <span class="i-lucide-calendar-clock size-4 shrink-0 text-amber-600 dark:text-amber-300" />
             {{ t('COMMAND_BAR.COMMANDS.UNTIL_CUSTOM_TIME') }}
           </button>
           <div v-if="showCustomSnooze" class="flex flex-col gap-2 px-3 py-2">
@@ -2115,7 +2119,7 @@ const onBulkAssignTeam = team =>
             />
             <button
               type="button"
-              class="rounded-md bg-amber-500 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+              class="rounded-md bg-amber-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
               :disabled="!customSnoozeDraft"
               @click="onChooseCustomSnooze"
             >

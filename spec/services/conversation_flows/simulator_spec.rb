@@ -40,6 +40,15 @@ RSpec.describe ConversationFlows::SimulatorService do
     expect(ConversationFlowRun.count).to eq(0)
   end
 
+  it 'greets by the account timezone, not the server clock' do
+    # 12:29 UTC = 09:29 em São Paulo: o teste mostrava "Boa tarde".
+    allow(Time).to receive(:current).and_return(Time.utc(2026, 12, 19, 12, 29))
+
+    result = simulate(basic_flow, replies: ['5'], contact: { 'name' => 'Maria' })
+
+    expect(result[:messages].first[:text]).to eq('Bom dia, Maria! São 09:29.')
+  end
+
   it 'waits when there is no simulated reply left' do
     result = simulate(basic_flow, replies: [], contact: { 'name' => 'Maria' })
 
@@ -209,6 +218,20 @@ RSpec.describe ConversationFlows::SimulatorService do
 
     expect(result[:status]).to eq('failed')
     expect(log_text(result)).to include('Limite de 100')
+  end
+
+  it 'exposes button options and delay for the chat simulator window' do
+    flow = { 'name' => 'Chat', 'steps' => [
+      { 'ref' => 'a', 'block_type' => 'delay', 'position' => 1, 'config' => { 'seconds' => 3 }, 'next_ref' => 'b' },
+      { 'ref' => 'b', 'block_type' => 'send_buttons', 'position' => 2,
+        'config' => { 'text' => 'Etapa?', 'options' => %w[Teórica Prática] } }
+    ] }
+    result = simulate(flow)
+
+    expect(result[:status]).to eq('waiting')
+    expect(result[:waiting_options]).to eq(%w[Teórica Prática])
+    expect(result[:messages].last[:options]).to eq(%w[Teórica Prática])
+    expect(result[:messages].last[:delay_before]).to eq(3)
   end
 
   it 'raises InvalidInput for unknown blocks (controller answers 422)' do

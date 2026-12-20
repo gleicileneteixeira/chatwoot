@@ -8,6 +8,8 @@ module ConversationFlows
   # endpoint/serviço que o Chatwoot já tem para aquela ação.
   class ExecutorService
     MAX_STEPS = 100
+    DEFAULT_MESSAGE_DELAY = 3
+    SEND_BLOCK_TYPES = %w[send_text send_file send_audio send_buttons send_list ai_agent].freeze
     MAX_TIMEOUT_REMINDERS = 1
     # Travas anti-loop: profundidade de automações chamando automações
     # e teto de execuções do mesmo fluxo na mesma conversa por hora.
@@ -349,6 +351,13 @@ module ConversationFlows
         @run.log!("Bloco #{step.position} sem próximo: fluxo termina aqui.")
       elsif step.manual_link?(condition_result)
         @run.log!("Ligação manual: bloco #{step.position} -> bloco #{target.position} (#{target.block_type}).")
+      end
+      if target.present? && SEND_BLOCK_TYPES.include?(step.block_type) &&
+         (SEND_BLOCK_TYPES.include?(target.block_type) || target.block_type == 'delay')
+        @run.data['pace_after_send'] = true
+        @run.update!(status: 'waiting', current_step: target)
+        ConversationFlows::ContinueJob.set(wait: DEFAULT_MESSAGE_DELAY.seconds).perform_later(@run.id)
+        return
       end
       walk(target, depth + 1)
     end
@@ -1323,6 +1332,7 @@ module ConversationFlows
     end
 
     def schedule_delay(step)
+      # Delay do nó é EXTRA: os 3s padrão já foram esperados no advance.
       seconds = step.config['seconds'].to_i
       seconds = 0 if seconds.negative?
       next_step = step.next_after

@@ -161,8 +161,18 @@ const saveCredential = async () => {
     showForm.value = false;
     upsertCredential(data);
   } catch (error) {
-    if (error?.response?.status === 422) {
+    // Mostra a causa de verdade: antes qualquer erro que não fosse 422
+    // virava "Erro de conexão" e ninguém sabia o que tinha acontecido.
+    const code = error?.response?.data?.code;
+    const serverMessage = error?.response?.data?.message;
+    if (code === 'invalid_key') {
       useAlert(t('AI_HUB.KEY_INVALID'));
+    } else if (code === 'encryption_required') {
+      useAlert(t('AI_HUB.ENCRYPTION_WARNING'));
+    } else if (code === 'encryption_misconfigured') {
+      useAlert(t('AI_HUB.ENCRYPTION_MISCONFIGURED'));
+    } else if (serverMessage) {
+      useAlert(t('AI_HUB.SAVE_ERROR', { message: serverMessage }));
     } else {
       useAlert(t('AI_HUB.TEST_ERROR'));
     }

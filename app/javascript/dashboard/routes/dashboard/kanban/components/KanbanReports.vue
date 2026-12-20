@@ -331,7 +331,7 @@ const goalProgress = computed(() => {
       </button>
       <span
         v-if="metricsLoading"
-        class="text-sm text-slate-500 dark:text-slate-400"
+        class="text-sm text-n-slate-11"
       >
         {{ t('KANBAN.REPORTS_LOADING') }}
       </span>
@@ -384,7 +384,7 @@ const goalProgress = computed(() => {
             "
           >
             {{ card.delta.text }}
-            <span class="font-normal text-slate-500 dark:text-slate-400">
+            <span class="font-normal text-n-slate-11">
               {{ t('KANBAN.REPORTS_VS_PREVIOUS') }}
             </span>
           </p>
@@ -406,7 +406,7 @@ const goalProgress = computed(() => {
         </div>
         <template v-if="goalValue">
           <div class="mt-3 h-6 overflow-hidden rounded bg-white dark:bg-slate-700">
-            <div class="flex h-6 items-center justify-end rounded bg-green-500 pr-2 text-xs font-bold text-white" :style="{ width: `${Math.max(goalProgress.percent, goalProgress.won ? 8 : 0)}%` }">{{ formatPercent(goalProgress.percent) }}</div>
+            <div class="flex h-6 items-center justify-end rounded bg-green-700 pr-2 text-xs font-bold text-white" :style="{ width: `${Math.max(goalProgress.percent, goalProgress.won ? 8 : 0)}%` }">{{ formatPercent(goalProgress.percent) }}</div>
           </div>
           <p class="mt-2 text-sm font-medium text-green-900 dark:text-green-100">
             {{ t('KANBAN.REPORTS_GOAL_PROGRESS', { won: formatBRL(goalProgress.won), goal: formatBRL(goalValue), remaining: formatBRL(goalProgress.remaining) }) }}
@@ -421,7 +421,7 @@ const goalProgress = computed(() => {
         <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_FUNNEL') }}
         </h3>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p class="mt-1 text-sm text-n-slate-11">
           {{ t('KANBAN.REPORTS_FUNNEL_HELP') }}
         </p>
         <p
@@ -438,7 +438,7 @@ const goalProgress = computed(() => {
         </p>
         <p
           v-if="!cohort || cohort.total === 0"
-          class="mt-3 text-sm text-slate-500 dark:text-slate-400"
+          class="mt-3 text-sm text-n-slate-11"
         >
           {{ t('KANBAN.REPORTS_FUNNEL_EMPTY') }}
         </p>
@@ -464,7 +464,7 @@ const goalProgress = computed(() => {
             </div>
             <p
               v-if="stage.conversion_to_next !== null"
-              class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400"
+              class="mt-1 text-xs font-medium text-n-slate-11"
             >
               ↓
               {{
@@ -483,18 +483,18 @@ const goalProgress = computed(() => {
         <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_RANKING') }}
         </h3>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p class="mt-1 text-sm text-n-slate-11">
           {{ t('KANBAN.REPORTS_RANKING_HELP') }}
         </p>
         <p
           v-if="ranking.length === 0"
-          class="mt-3 text-sm text-slate-500 dark:text-slate-400"
+          class="mt-3 text-sm text-n-slate-11"
         >
           {{ t('KANBAN.REPORTS_RANKING_EMPTY') }}
         </p>
         <div v-else class="mt-4 flex flex-col gap-2">
           <div
-            class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:grid-cols-[minmax(0,1fr)_6rem_5rem_8rem]"
+            class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 text-xs font-medium uppercase tracking-wide text-n-slate-11 sm:grid-cols-[minmax(0,1fr)_6rem_5rem_8rem]"
           >
             <span>{{ t('KANBAN.REPORTS_RANKING_AGENT') }}</span>
             <span class="text-right">
@@ -515,7 +515,7 @@ const goalProgress = computed(() => {
             <span class="min-w-0 truncate text-slate-800 dark:text-slate-100">
               {{ index + 1 }}.
               {{ row.name || t('KANBAN.ASSIGNEE_NONE') }}
-              <span class="text-xs text-slate-500 dark:text-slate-400 sm:hidden">
+              <span class="text-xs text-n-slate-11 sm:hidden">
                 · {{ row.won_count }} {{ t('KANBAN.REPORTS_RANKING_WON') }}
               </span>
             </span>
@@ -538,12 +538,12 @@ const goalProgress = computed(() => {
         <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_LOSS_REASONS_PERIOD') }}
         </h3>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p class="mt-1 text-sm text-n-slate-11">
           {{ t('KANBAN.REPORTS_LOSS_HELP') }}
         </p>
         <p
           v-if="lossReasons.length === 0"
-          class="mt-2 text-sm text-slate-500 dark:text-slate-400"
+          class="mt-2 text-sm text-n-slate-11"
         >
           {{ t('KANBAN.REPORTS_LOSS_EMPTY') }}
         </p>
@@ -577,7 +577,7 @@ const goalProgress = computed(() => {
 
     <p
       v-if="deals.length === 0"
-      class="text-sm text-slate-500 dark:text-slate-400"
+      class="text-sm text-n-slate-11"
     >
       {{ t('KANBAN.REPORTS_NO_DATA') }}
     </p>
@@ -588,7 +588,7 @@ const goalProgress = computed(() => {
         <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_VALUE_BY_STAGE') }}
         </h3>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p class="mt-1 text-sm text-n-slate-11">
           {{ t('KANBAN.REPORTS_VALUE_BY_STAGE_HELP') }}
         </p>
         <ul class="mt-4 flex flex-col gap-3">
@@ -623,7 +623,7 @@ const goalProgress = computed(() => {
         <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.REPORTS_WON_VS_LOST_BY_MONTH') }}
         </h3>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p class="mt-1 text-sm text-n-slate-11">
           {{ t('KANBAN.REPORTS_MONTHLY_HELP') }}
         </p>
         <div class="mt-4 flex h-48 items-end gap-2 sm:gap-3">
@@ -652,12 +652,12 @@ const goalProgress = computed(() => {
                 />
               </div>
             </div>
-            <span class="text-xs text-slate-500 dark:text-slate-400">
+            <span class="text-xs text-n-slate-11">
               {{ month.label }}
             </span>
           </div>
         </div>
-        <p class="mt-3 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+        <p class="mt-3 flex items-center gap-4 text-xs text-n-slate-11">
           <span class="flex items-center gap-1">
             <span class="inline-block h-3 w-3 rounded-sm bg-green-500" />
             {{ t('KANBAN.REPORTS_WON') }}
@@ -674,12 +674,12 @@ const goalProgress = computed(() => {
         <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.LTV_TOP_CUSTOMERS') }}
         </h3>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <p class="mt-1 text-sm text-n-slate-11">
           {{ t('KANBAN.REPORTS_LTV_HELP') }}
         </p>
         <p
           v-if="customerLtv.length === 0"
-          class="mt-2 text-sm text-slate-500 dark:text-slate-400"
+          class="mt-2 text-sm text-n-slate-11"
         >
           {{ t('KANBAN.LTV_NO_DATA') }}
         </p>
@@ -690,14 +690,14 @@ const goalProgress = computed(() => {
             class="flex items-center gap-3 text-sm"
           >
             <span
-              class="w-6 shrink-0 text-right font-medium text-slate-500 dark:text-slate-400"
+              class="w-6 shrink-0 text-right font-medium text-n-slate-11"
             >
               {{ index + 1 }}.
             </span>
             <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">
               {{ row.name }}
             </span>
-            <span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+            <span class="shrink-0 text-xs text-n-slate-11">
               {{ t('KANBAN.LTV_WON_DEALS', { count: row.won_count }) }}
             </span>
             <span class="shrink-0 font-medium tabular-nums text-slate-900 dark:text-white">

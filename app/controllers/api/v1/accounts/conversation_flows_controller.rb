@@ -110,7 +110,8 @@ class Api::V1::Accounts::ConversationFlowsController < Api::V1::Accounts::BaseCo
       flow: raw['flow'].presence || raw,
       replies: raw['replies'],
       variables: raw['variables'],
-      contact: raw['contact']
+      contact: raw['contact'],
+      timezone: Current.account.reporting_timezone
     ).perform
     render json: { payload: result }
   rescue ConversationFlows::PortableFlow::InvalidInput => e

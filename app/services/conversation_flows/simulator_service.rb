@@ -48,7 +48,8 @@ module ConversationFlows
       'not_equal' => 'not_equals', 'different' => 'not_equals', 'contains_text' => 'contains'
     }.freeze
 
-    def initialize(flow:, replies: [], variables: {}, contact: {})
+    def initialize(flow:, replies: [], variables: {}, contact: {}, timezone: nil)
+      @timezone = timezone
       @flow_payload = flow
       @replies_input = replies
       @variables_input = variables
@@ -60,6 +61,8 @@ module ConversationFlows
       @waiting_for_reply = false
       @waiting_for_human = false
       @halted = false
+      @pending_delay = 0
+      @waiting_options = []
     end
 
     def perform
@@ -90,6 +93,20 @@ module ConversationFlows
       log("Simulação do fluxo \"#{flow['name'].presence || 'sem nome'}\" (nada é enviado de verdade).")
       log_audience_filter
       log_schedule_window
+      keywords = keyword_list(@trigger_config['keywords'] || @trigger_config['keyword'])
+      if keywords.any?
+        first = @replies.first.to_s.downcase
+        unless keywords.any? { |k| first.include?(k.downcase) }
+          @status = 'waiting'
+          @waiting_for_reply = true
+          @halted = true
+          log("Aguardando a palavra-chave do gatilho (#{keywords.join(', ')}).")
+        else
+          @replies = @replies.drop(1)
+          @variables['last_reply'] = first
+          @variables['mensagem_recebida'] = first
+        end
+      end
     end
 
     def validate_trigger!(flow)
@@ -225,7 +242,7 @@ module ConversationFlows
     # Melhor esforço sobre o formato gravado pela UI: dias +
     # início/fim. Sem formato reconhecível, não afirma nada.
     def schedule_allows_now?(schedule)
-      now = Time.current
+      now = account_now
       days = schedule['days'] || schedule['weekdays'] || schedule['week_days'] || schedule['dias']
       return false if days.present? && !schedule_day_match?(Array(days), now)
 
@@ -261,6 +278,7 @@ module ConversationFlows
     # ---------- caminhada ----------
 
     def walk
+      return if @halted
       step = @steps.find { |item| item[:block_type] == 'start' } || @steps.first
       count = 0
       while step.present?
@@ -361,8 +379,8 @@ module ConversationFlows
       kind = step[:block_type] == 'send_list' ? 'Lista' : 'Botões'
       options = interactive_options(step)
       text = interpolate(step[:config]['text'].to_s)
-      numbered = options.each_with_index.map { |option, index| "#{index + 1}. #{option}" }.join("\n")
-      deliver_message([text.presence, numbered.presence].compact.join("\n").presence || 'Escolha uma opção:')
+      deliver_message(text.presence || 'Escolha uma opção:', options: options)
+      @waiting_options = options
       log("#{kind} seriam enviados: #{options.join(' | ')}.")
       return advance(step) if step[:config]['wait_reply'] == false
 
@@ -516,8 +534,9 @@ module ConversationFlows
       log("palavra de saída: bot pausado, humano chamado (\"#{keyword}\").")
     end
 
-    def deliver_message(text)
-      @messages << { text: text }
+    def deliver_message(text, options: [])
+      @messages << { text: text, options: options, delay_before: (@messages.any? ? 3 : 0) + @pending_delay }
+      @pending_delay = 0
       @variables['last_sent'] = text
       @variables['mensagem_enviada'] = text
     end
@@ -586,7 +605,7 @@ module ConversationFlows
       when 'contact_email' then @contact['email'].to_s
       when 'contact_custom' then contact_custom_attributes[field].to_s
       when 'variable' then @variables[field].to_s
-      when 'hour' then Time.current.hour.to_s
+      when 'hour' then account_now.hour.to_s
       else @variables['last_reply'].to_s.presence || @variables['mensagem_recebida'].to_s
       end
     end
@@ -650,7 +669,8 @@ module ConversationFlows
     def simulate_delay(step)
       config = step[:config]
       seconds = config['seconds'].to_i + (config['minutes'].to_i * 60) + (config['hours'].to_i * 3600)
-      log("Delay de #{seconds}s registrado (a simulação não espera de verdade).")
+      @pending_delay += seconds
+      log("Delay de #{seconds}s (a janela de teste espera esse tempo).")
       advance(step)
     end
 
@@ -879,8 +899,17 @@ module ConversationFlows
       text.to_s.gsub(/\{\{\s*([\w.]+)\s*\}\}/) { values[Regexp.last_match(1)].to_s }
     end
 
+    # Mesmo relógio do executor: fuso da conta, senão
+    # America/Sao_Paulo. Sem isso o teste mostrava "Boa tarde"
+    # às 9h29 (hora UTC do servidor) e o fluxo real, certo.
+    def account_now
+      timezone = @timezone.to_s
+      timezone = 'America/Sao_Paulo' unless ActiveSupport::TimeZone[timezone].present?
+      Time.current.in_time_zone(timezone)
+    end
+
     def interpolation_values
-      now = Time.current
+      now = account_now
       values = {
         'saudacao' => greeting(now.hour), 'greeting' => greeting(now.hour),
         'hora' => now.strftime('%H:%M'), 'time' => now.strftime('%H:%M'),
@@ -898,11 +927,14 @@ module ConversationFlows
       values
     end
 
+    # Mesmas faixas do executor: 05:00–11:59 Bom dia,
+    # 12:00–17:59 Boa tarde, resto Boa noite.
     def greeting(hour)
-      return 'Bom dia' if hour < 12
-      return 'Boa tarde' if hour < 18
-
-      'Boa noite'
+      case hour
+      when 5..11 then 'Bom dia'
+      when 12..17 then 'Boa tarde'
+      else 'Boa noite'
+      end
     end
 
     def digits(value)
@@ -920,7 +952,8 @@ module ConversationFlows
         messages: @messages,
         variables: @variables,
         waiting_for_reply: @waiting_for_reply,
-        waiting_for_human: @waiting_for_human
+        waiting_for_human: @waiting_for_human,
+        waiting_options: @waiting_for_reply ? @waiting_options : []
       }
     end
   end

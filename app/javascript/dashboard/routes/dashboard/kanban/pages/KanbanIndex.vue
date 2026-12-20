@@ -715,7 +715,7 @@ const onDealsImported = async importedPipelineId => {
         class="relative order-last h-10 min-w-40 flex-1 basis-full sm:order-none sm:max-w-xs sm:basis-auto"
       >
         <span
-          class="i-lucide-search pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400"
+          class="i-lucide-search pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-n-slate-11"
         />
         <input
           v-model="searchQuery"
@@ -746,7 +746,7 @@ const onDealsImported = async importedPipelineId => {
               {{ t('KANBAN.FILTER') }}
             </p>
             <label class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span class="text-xs font-medium text-n-slate-11">
                 {{ t('KANBAN.STATUS') }}
               </span>
               <select
@@ -760,7 +760,7 @@ const onDealsImported = async importedPipelineId => {
               </select>
             </label>
             <label class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span class="text-xs font-medium text-n-slate-11">
                 {{ t('KANBAN.PERIOD') }}
               </span>
               <select
@@ -775,7 +775,7 @@ const onDealsImported = async importedPipelineId => {
               </select>
             </label>
             <label class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span class="text-xs font-medium text-n-slate-11">
                 {{ t('KANBAN.DEAL_SOURCE') }}
               </span>
               <select
@@ -789,7 +789,7 @@ const onDealsImported = async importedPipelineId => {
               </select>
             </label>
             <label class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span class="text-xs font-medium text-n-slate-11">
                 {{ t('KANBAN.CONTACT_TYPE') }}
               </span>
               <select
@@ -803,7 +803,7 @@ const onDealsImported = async importedPipelineId => {
             </label>
             <div class="h-px bg-slate-200 dark:bg-slate-700" />
             <label class="flex flex-col gap-1">
-              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span class="text-xs font-medium text-n-slate-11">
                 {{ t('KANBAN.FILTER_BY') }}
               </span>
               <select
@@ -857,7 +857,7 @@ const onDealsImported = async importedPipelineId => {
               </button>
               <span
                 v-if="filteredCount !== null"
-                class="text-sm text-slate-500 dark:text-slate-400"
+                class="text-sm text-n-slate-11"
               >
                 {{ t('KANBAN.FILTER_COUNT', { count: filteredCount }) }}
               </span>
@@ -960,7 +960,7 @@ const onDealsImported = async importedPipelineId => {
         </template>
       </Popover>
       <GlobalSearchButton
-        button-class="ml-auto grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        button-class="ml-auto grid size-10 shrink-0 place-content-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
       />
       <button
         type="button"
@@ -986,7 +986,7 @@ const onDealsImported = async importedPipelineId => {
       v-else-if="pipelines.length === 0"
       class="flex flex-1 flex-col items-center justify-center gap-3 text-center"
     >
-      <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('KANBAN.NO_PIPELINES') }}</p>
+      <p class="text-sm text-n-slate-11">{{ t('KANBAN.NO_PIPELINES') }}</p>
       <button
         type="button"
         class="rounded-lg bg-woot-500 px-3 py-2 text-sm font-medium text-white hover:bg-woot-600"
@@ -999,7 +999,7 @@ const onDealsImported = async importedPipelineId => {
       v-else-if="stages.length === 0"
       class="flex flex-1 items-center justify-center"
     >
-      <p class="text-sm text-slate-500 dark:text-slate-400">{{ t('KANBAN.EMPTY_PIPELINE') }}</p>
+      <p class="text-sm text-n-slate-11">{{ t('KANBAN.EMPTY_PIPELINE') }}</p>
     </div>
     <DealList
       v-else-if="view === 'list'"

@@ -42,7 +42,7 @@ const save = async () => {
     <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
       {{ t('KANBAN.STALE_ALERTS') }}
     </h3>
-    <p class="text-xs text-slate-500 dark:text-slate-400">
+    <p class="text-xs text-n-slate-11">
       {{ t('KANBAN.STALE_ALERTS_HELP') }}
     </p>
     <div class="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-200">

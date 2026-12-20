@@ -163,7 +163,7 @@ const deleteNote = async noteId => {
     <button
       v-if="!embedded"
       type="button"
-      class="leads-no-drag relative flex items-center justify-center rounded-lg text-amber-500 transition hover:bg-amber-100 dark:text-amber-400 dark:hover:bg-amber-500/20"
+      class="leads-no-drag relative flex items-center justify-center rounded-lg text-amber-600 transition hover:bg-amber-100 dark:text-amber-400 dark:hover:bg-amber-500/20"
       :class="buttonClass"
       :aria-label="t('KANBAN.NOTES')"
       :title="t('KANBAN.NOTES')"
@@ -176,7 +176,7 @@ const deleteNote = async noteId => {
       <span class="i-lucide-notebook-pen text-lg" />
       <span
         v-if="notes.length"
-        class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white"
+        class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-700 px-1 text-[10px] font-semibold leading-none text-white"
       >
         {{ notes.length }}
       </span>
@@ -202,12 +202,12 @@ const deleteNote = async noteId => {
         <p
           class="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white"
         >
-          <span class="i-lucide-notebook-pen text-base text-amber-500" />
+          <span class="i-lucide-notebook-pen text-base text-amber-600 dark:text-amber-300" />
           {{ t('KANBAN.NOTES') }}
         </p>
         <button
           type="button"
-          class="flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+          class="flex size-7 items-center justify-center rounded-md text-n-slate-11 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200"
           :aria-label="t('KANBAN.CANCEL')"
           @click.stop="close"
         >
@@ -224,7 +224,7 @@ const deleteNote = async noteId => {
       <div class="min-h-0 flex-1 overflow-y-auto">
         <p
           v-if="loading"
-          class="py-4 text-center text-sm text-slate-400 dark:text-slate-500"
+          class="py-4 text-center text-sm text-n-slate-11"
         >
           <span class="i-lucide-loader-circle animate-spin text-base" />
         </p>
@@ -256,7 +256,7 @@ const deleteNote = async noteId => {
                 <span class="font-medium text-slate-700 dark:text-slate-200">
                   {{ item.note.sender?.name || t('CONVERSATION.BOT') }}
                 </span>
-                <span class="text-slate-400 dark:text-slate-500">
+                <span class="text-n-slate-11">
                   {{ dynamicTime(item.note.created_at) }}
                 </span>
               </div>
@@ -270,7 +270,7 @@ const deleteNote = async noteId => {
         </template>
         <p
           v-else
-          class="py-4 text-center text-sm text-slate-400 dark:text-slate-500"
+          class="py-4 text-center text-sm text-n-slate-11"
         >
           {{ t('KANBAN.NO_NOTES') }}
         </p>
@@ -287,7 +287,7 @@ const deleteNote = async noteId => {
         />
         <button
           type="submit"
-          class="flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-amber-500 px-3 text-sm font-medium text-white transition hover:bg-amber-600 disabled:opacity-50"
+          class="flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-amber-700 px-3 text-sm font-medium text-white transition hover:bg-amber-800 disabled:opacity-50"
           :disabled="saving || !draft.trim()"
         >
           <span class="i-lucide-plus text-base" />

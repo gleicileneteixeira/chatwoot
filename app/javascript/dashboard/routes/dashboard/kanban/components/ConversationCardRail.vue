@@ -78,13 +78,13 @@ const actions = computed(() => {
           key: 'mark-read',
           icon: 'i-lucide-mail-open',
           label: t('CONVERSATION.CARD_CONTEXT_MENU.MARK_AS_READ'),
-          colorClass: 'text-sky-500',
+          colorClass: 'text-sky-600 dark:text-sky-300',
         }
       : {
           key: 'mark-unread',
           icon: 'i-lucide-mail',
           label: t('CONVERSATION.CARD_CONTEXT_MENU.MARK_AS_UNREAD'),
-          colorClass: 'text-sky-500',
+          colorClass: 'text-sky-600 dark:text-sky-300',
         },
   ];
   list.push(
@@ -93,13 +93,13 @@ const actions = computed(() => {
           key: 'resolve',
           icon: 'i-lucide-circle-check',
           label: t('CONVERSATION.CARD_CONTEXT_MENU.RESOLVED'),
-          colorClass: 'text-green-500',
+          colorClass: 'text-green-700 dark:text-green-300',
         }
       : {
           key: 'reopen',
           icon: 'i-lucide-rotate-ccw',
           label: t('CONVERSATION.CARD_CONTEXT_MENU.REOPEN'),
-          colorClass: 'text-green-500',
+          colorClass: 'text-green-700 dark:text-green-300',
         }
   );
   if (status !== 'pending') {
@@ -107,7 +107,7 @@ const actions = computed(() => {
       key: 'pending',
       icon: 'i-lucide-clock',
       label: t('CONVERSATION.CARD_CONTEXT_MENU.PENDING'),
-      colorClass: 'text-amber-500',
+      colorClass: 'text-amber-600 dark:text-amber-300',
     });
   }
   if (status === 'open') {
@@ -115,7 +115,7 @@ const actions = computed(() => {
       key: 'snooze',
       icon: 'i-lucide-alarm-clock',
       label: t('CONVERSATION.CARD_CONTEXT_MENU.SNOOZE.TITLE'),
-      colorClass: 'text-indigo-500',
+      colorClass: 'text-indigo-500 dark:text-indigo-300',
     });
   }
   list.push(
@@ -123,7 +123,7 @@ const actions = computed(() => {
       key: 'priority',
       icon: 'i-lucide-flag',
       label: t('CONVERSATION.PRIORITY.TITLE'),
-      colorClass: 'text-rose-500',
+      colorClass: 'text-rose-500 dark:text-rose-300',
     },
     {
       key: 'label',
@@ -131,19 +131,19 @@ const actions = computed(() => {
       label: props.leadContext
         ? t('KANBAN.LEAD_LABEL_ASSIGN')
         : t('CONVERSATION.CARD_CONTEXT_MENU.ASSIGN_LABEL'),
-      colorClass: 'text-violet-500',
+      colorClass: 'text-violet-500 dark:text-violet-300',
     },
     {
       key: 'agent',
       icon: 'i-lucide-user-round-plus',
       label: t('CONVERSATION.CARD_CONTEXT_MENU.ASSIGN_AGENT'),
-      colorClass: 'text-teal-500',
+      colorClass: 'text-teal-600 dark:text-teal-300',
     },
     {
       key: 'team',
       icon: 'i-lucide-users-round',
       label: t('CONVERSATION.CARD_CONTEXT_MENU.ASSIGN_TEAM'),
-      colorClass: 'text-blue-500',
+      colorClass: 'text-blue-500 dark:text-blue-300',
     }
   );
   if (props.notesContactId) {
@@ -152,7 +152,7 @@ const actions = computed(() => {
       key: 'notes',
       icon: 'i-lucide-notebook-pen',
       label: t('KANBAN.NOTES'),
-      colorClass: 'text-amber-500',
+      colorClass: 'text-amber-600 dark:text-amber-300',
     });
   }
   if (isAdmin.value) {
@@ -160,7 +160,7 @@ const actions = computed(() => {
       key: 'delete',
       icon: 'i-lucide-trash-2',
       label: t('CONVERSATION.CARD_CONTEXT_MENU.DELETE'),
-      colorClass: 'text-red-500',
+      colorClass: 'text-red-600 dark:text-red-300',
     });
   }
   return list;
@@ -354,11 +354,11 @@ const onPickTeam = team =>
         :disabled="busy"
         @click.stop="onPickPriority(option.value)"
       >
-        <span class="i-lucide-flag shrink-0 text-base text-rose-500" />
+        <span class="i-lucide-flag shrink-0 text-base text-rose-500 dark:text-rose-300" />
         <span class="flex-1">{{ option.label }}</span>
         <span
           v-if="(conversation.priority || null) === option.value"
-          class="i-lucide-check shrink-0 text-base text-green-500"
+          class="i-lucide-check shrink-0 text-base text-green-700 dark:text-green-300"
         />
       </button>
     </template>
@@ -379,7 +379,7 @@ const onPickTeam = team =>
         <span class="flex-1 truncate">{{ label.title }}</span>
         <span
           v-if="(conversation.labels || []).includes(label.title)"
-          class="i-lucide-check shrink-0 text-base text-green-500"
+          class="i-lucide-check shrink-0 text-base text-green-700 dark:text-green-300"
         />
       </button>
     </template>
@@ -390,7 +390,7 @@ const onPickTeam = team =>
         :disabled="busy"
         @click.stop="onPickAgent(null)"
       >
-        <span class="i-lucide-user-round-x shrink-0 text-base text-slate-400" />
+        <span class="i-lucide-user-round-x shrink-0 text-base text-n-slate-11" />
         {{ t('KANBAN.CONVERSATION_KANBAN_NO_ASSIGNEE') }}
       </button>
       <button
@@ -401,11 +401,11 @@ const onPickTeam = team =>
         :disabled="busy"
         @click.stop="onPickAgent(agent)"
       >
-        <span class="i-lucide-user-round shrink-0 text-base text-teal-500" />
+        <span class="i-lucide-user-round shrink-0 text-base text-teal-600 dark:text-teal-300" />
         <span class="flex-1 truncate">{{ agent.name }}</span>
         <span
           v-if="conversation.meta?.assignee?.id === agent.id"
-          class="i-lucide-check shrink-0 text-base text-green-500"
+          class="i-lucide-check shrink-0 text-base text-green-700 dark:text-green-300"
         />
       </button>
     </template>
@@ -416,7 +416,7 @@ const onPickTeam = team =>
         :disabled="busy"
         @click.stop="onPickTeam(null)"
       >
-        <span class="i-lucide-users-round shrink-0 text-base text-slate-400" />
+        <span class="i-lucide-users-round shrink-0 text-base text-n-slate-11" />
         {{ t('BULK_ACTION.TEAMS.NONE') }}
       </button>
       <button
@@ -427,11 +427,11 @@ const onPickTeam = team =>
         :disabled="busy"
         @click.stop="onPickTeam(team)"
       >
-        <span class="i-lucide-users-round shrink-0 text-base text-blue-500" />
+        <span class="i-lucide-users-round shrink-0 text-base text-blue-500 dark:text-blue-300" />
         <span class="flex-1 truncate">{{ team.name }}</span>
         <span
           v-if="conversation.meta?.team?.id === team.id"
-          class="i-lucide-check shrink-0 text-base text-green-500"
+          class="i-lucide-check shrink-0 text-base text-green-700 dark:text-green-300"
         />
       </button>
     </template>

@@ -578,7 +578,7 @@ const saveCardDisplay = async () => {
               {{ option.label }}
             </option>
           </select>
-          <span class="text-xs font-normal text-slate-500 dark:text-slate-400">
+          <span class="text-xs font-normal text-n-slate-11">
             {{ t('KANBAN.PIPELINE_SOURCE_HELP') }}
           </span>
         </label>
@@ -642,7 +642,7 @@ const saveCardDisplay = async () => {
           >
             {{ t('KANBAN.DELETE_PIPELINE') }}
           </button>
-          <p v-if="!canDeletePipeline" class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p v-if="!canDeletePipeline" class="mt-1 text-xs text-n-slate-11">
             {{ t('KANBAN.DELETE_PIPELINE_BLOCKED') }}
           </p>
         </div>
@@ -655,7 +655,7 @@ const saveCardDisplay = async () => {
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.AUTOMATION_RULES') }}
         </h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
+        <p class="text-xs text-n-slate-11">
           {{ t('KANBAN.AUTOMATION_RULES_HELP') }}
         </p>
         <ul v-if="automations.length > 0" class="flex flex-col gap-1">
@@ -668,7 +668,7 @@ const saveCardDisplay = async () => {
               <span class="block truncate font-medium text-slate-800 dark:text-slate-100">
                 {{ automation.name }}
               </span>
-              <span class="block truncate text-xs text-slate-500 dark:text-slate-400">
+              <span class="block truncate text-xs text-n-slate-11">
                 {{ automationTriggerLabel(automation.trigger) }}
               </span>
             </span>
@@ -691,7 +691,7 @@ const saveCardDisplay = async () => {
               </button>
               <button
                 type="button"
-                class="text-xs font-medium text-red-600 hover:underline"
+                class="text-xs font-medium text-red-600 dark:text-red-300 hover:underline"
                 @click="onRequestDeleteAutomation(automation)"
               >
                 {{ t('KANBAN.DELETE') }}
@@ -699,7 +699,7 @@ const saveCardDisplay = async () => {
             </span>
           </li>
         </ul>
-        <p v-else class="text-sm text-slate-400 dark:text-slate-500">
+        <p v-else class="text-sm text-n-slate-11">
           {{ t('KANBAN.AUTOMATION_RULE_NO_RULES') }}
         </p>
         <div>
@@ -720,7 +720,7 @@ const saveCardDisplay = async () => {
         <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">
           {{ t('KANBAN.LEAD_SCORING') }}
         </h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">
+        <p class="text-xs text-n-slate-11">
           {{ t('KANBAN.LEAD_SCORING_HELP') }}
         </p>
         <div class="flex flex-wrap items-end gap-3">
@@ -750,7 +750,7 @@ const saveCardDisplay = async () => {
           >
             {{ t('KANBAN.SAVE') }}
           </button>
-          <span class="text-xs text-slate-500 dark:text-slate-400">
+          <span class="text-xs text-n-slate-11">
             {{ t('KANBAN.LEAD_SCORING_THRESHOLD_HELP') }}
           </span>
         </div>
@@ -767,7 +767,7 @@ const saveCardDisplay = async () => {
                   +{{ rule.points }} {{ t('KANBAN.LEAD_SCORING_POINTS') }}
                 </span>
               </span>
-              <span class="block truncate text-xs text-slate-500 dark:text-slate-400">
+              <span class="block truncate text-xs text-n-slate-11">
                 {{ conditionSummary(rule) }}
               </span>
             </span>
@@ -785,7 +785,7 @@ const saveCardDisplay = async () => {
               </button>
               <button
                 type="button"
-                class="text-xs font-medium text-red-600 hover:underline"
+                class="text-xs font-medium text-red-600 dark:text-red-300 hover:underline"
                 @click="onRequestDeleteScoringRule(rule)"
               >
                 {{ t('KANBAN.DELETE') }}
@@ -793,7 +793,7 @@ const saveCardDisplay = async () => {
             </span>
           </li>
         </ul>
-        <p v-else class="text-sm text-slate-400 dark:text-slate-500">
+        <p v-else class="text-sm text-n-slate-11">
           {{ t('KANBAN.LEAD_SCORING_NO_RULES') }}
         </p>
         <div class="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
@@ -853,7 +853,7 @@ const saveCardDisplay = async () => {
           >
             <span class="flex min-w-0 flex-wrap items-center gap-1">
               <span class="truncate">{{ definition.name }}</span>
-              <span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+              <span class="shrink-0 text-xs text-n-slate-11">
                 · {{ fieldTypeLabel(definition.field_type) }}
               </span>
               <span
@@ -896,7 +896,7 @@ const saveCardDisplay = async () => {
               </button>
               <button
                 type="button"
-                class="text-xs font-medium text-red-600 hover:underline"
+                class="text-xs font-medium text-red-600 dark:text-red-300 hover:underline"
                 @click="onRequestDeleteField(definition)"
               >
                 {{ t('KANBAN.DELETE') }}
@@ -904,7 +904,7 @@ const saveCardDisplay = async () => {
             </span>
           </li>
         </ul>
-        <p v-else class="text-sm text-slate-400 dark:text-slate-500">
+        <p v-else class="text-sm text-n-slate-11">
           {{ t('KANBAN.NO_CUSTOM_FIELDS') }}
         </p>
         <div class="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
