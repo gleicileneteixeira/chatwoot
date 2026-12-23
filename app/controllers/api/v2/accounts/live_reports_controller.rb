@@ -22,6 +22,10 @@ class Api::V2::Accounts::LiveReportsController < Api::V1::Accounts::BaseControll
     render json: Reports::MetricsDashboard.new(
       account: Current.account, since: since, until_time: until_time, user_id: user_id
     ).perform
+  rescue StandardError => e
+    # Erro visível com causa (tela + log), nunca só "não foi possível".
+    Rails.logger.error("[metrics_dashboard] #{e.class}: #{e.message}")
+    render json: { error: "#{e.class}: #{e.message}" }, status: :internal_server_error
   end
 
   def grouped_conversation_metrics

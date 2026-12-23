@@ -102,7 +102,34 @@ const LEGACY_BRAND_THEMES = { original: 'chatwoot' };
 const BRAND_INTENSITIES = new Set(['soft', 'balanced', 'vibrant']);
 const BUBBLE_COLOR_MODES = new Set(['channel', 'system']);
 const WOOT_STEPS = [25, 50, 75, 100, 200, 300, 400, 500, 600, 700, 800, 900];
+// Neutral surfaces (sidebar/footer background, panels, borders, text)
+// are fixed navy blue in the stylesheet. A chosen theme color must
+// repaint them too, or the footer stays blue under a green theme.
+const NEUTRAL_SURFACE_VARIABLES = [
+  ...Array.from({ length: 12 }, (_, index) => `--slate-${index + 1}`),
+  ...Array.from({ length: 12 }, (_, index) => `--gray-${index + 1}`),
+  '--background-color',
+  '--surface-1',
+  '--surface-2',
+  '--surface-active',
+  '--background-input-box',
+  '--border-container',
+  '--border-strong',
+  '--border-weak',
+  '--solid-1',
+  '--solid-2',
+  '--solid-3',
+  '--solid-active',
+  '--card-color',
+  '--button-color',
+  '--label-background',
+  '--alpha-1',
+  '--alpha-2',
+  '--alpha-3',
+  '--overlay',
+];
 const THEME_COLOR_VARIABLES = [
+  ...NEUTRAL_SURFACE_VARIABLES,
   '--brand-color',
   '--text-blue',
   '--text-purple',
@@ -215,6 +242,33 @@ const createPalette = (
     mix(base, black, 0.1),
     mix(base, black, 0.2),
     mix(base, black, 0.31),
+  ];
+};
+
+// Slate/gray scale tinted by the chosen color at low saturation, so
+// backgrounds, the sidebar footer and panels follow the theme (green
+// stays green) while text steps keep strong contrast in both modes:
+// step 11 measures 8.5:1+ and step 12 14:1+ against step 1.
+const createNeutralPalette = (color, isDark) => {
+  const base = adjustSaturation(hexToRgb(color), 0.55);
+  const white = { r: 255, g: 255, b: 255 };
+  const black = { r: 0, g: 0, b: 0 };
+
+  if (isDark) {
+    const darkBase = { r: 16, g: 18, b: 20 };
+    return [
+      ...[0.93, 0.9, 0.86, 0.81, 0.75, 0.68, 0.58, 0.45].map(amount =>
+        mix(base, darkBase, amount)
+      ),
+      ...[0.05, 0.22, 0.58, 0.84].map(amount => mix(base, white, amount)),
+    ];
+  }
+
+  return [
+    ...[0.985, 0.97, 0.94, 0.9, 0.85, 0.79, 0.7, 0.55].map(amount =>
+      mix(base, white, amount)
+    ),
+    ...[0.18, 0.3, 0.52, 0.78].map(amount => mix(base, black, amount)),
   ];
 };
 
@@ -418,6 +472,63 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
   setThemeProperty('--brand-gradient-start', rgbValue(palette[10]));
   setThemeProperty('--brand-gradient-end', rgbValue(violetPalette[10]));
 
+  // Repaint the neutral surfaces from the chosen color so no fixed
+  // navy blue survives in the sidebar footer, panels or borders when
+  // the theme is green (or any other color). The ATTO mode keeps its
+  // approved navy surfaces from the stylesheet, so switching back to
+  // it removes every inline neutral instead of leaving a tint behind.
+  let neutralBackground = null;
+  if (normalized.brand_theme === 'viper') {
+    targets.forEach(target =>
+      NEUTRAL_SURFACE_VARIABLES.forEach(variable =>
+        target.style.removeProperty(variable)
+      )
+    );
+  } else {
+    const neutral = createNeutralPalette(color, isDark);
+    const commaValue = (value, alpha) =>
+      `${rgbValue(value).replaceAll(' ', ', ')}, ${alpha}`;
+    neutral.forEach((value, index) => {
+      setThemeProperty(`--slate-${index + 1}`, rgbValue(value));
+      setThemeProperty(`--gray-${index + 1}`, rgbValue(value));
+    });
+    neutralBackground = isDark ? neutral[1] : neutral[2];
+    setThemeProperty('--background-color', rgbValue(neutralBackground));
+    setThemeProperty('--surface-1', rgbValue(isDark ? neutral[1] : neutral[0]));
+    setThemeProperty('--surface-2', rgbValue(isDark ? neutral[2] : neutral[1]));
+    setThemeProperty('--surface-active', rgbValue(neutral[3]));
+    setThemeProperty(
+      '--background-input-box',
+      commaValue(neutral[isDark ? 11 : 8], isDark ? 0.04 : 0.05)
+    );
+    setThemeProperty('--border-container', rgbValue(neutral[3]));
+    setThemeProperty('--border-strong', rgbValue(neutral[5]));
+    setThemeProperty('--border-weak', rgbValue(neutral[3]));
+    setThemeProperty('--solid-1', rgbValue(isDark ? neutral[2] : neutral[0]));
+    setThemeProperty('--solid-2', rgbValue(isDark ? neutral[3] : neutral[1]));
+    setThemeProperty('--solid-3', rgbValue(isDark ? neutral[4] : neutral[2]));
+    setThemeProperty('--solid-active', rgbValue(neutral[3]));
+    setThemeProperty(
+      '--card-color',
+      rgbValue(isDark ? neutral[3] : neutral[0])
+    );
+    setThemeProperty(
+      '--button-color',
+      rgbValue(isDark ? neutral[3] : neutral[0])
+    );
+    setThemeProperty('--label-background', rgbValue(neutral[2]));
+    setThemeProperty('--alpha-1', commaValue(neutral[4], isDark ? 0.8 : 0.35));
+    setThemeProperty('--alpha-2', commaValue(neutral[5], isDark ? 0.35 : 0.25));
+    setThemeProperty('--alpha-3', commaValue(neutral[2], 0.96));
+    setThemeProperty(
+      '--overlay',
+      commaValue(
+        mix(hexToRgb(color), { r: 0, g: 0, b: 0 }, 0.85),
+        isDark ? 0.55 : 0.12
+      )
+    );
+  }
+
   // Legacy palette class name for the ATTO mode (kept so saved markup and
   // stylesheets keep matching); the inline palette above paints the
   // actual ATTO colors over it. The class must follow the chosen mode so
@@ -445,13 +556,12 @@ export const applyBrandTheme = (settings = {}, isDark = false) => {
   // Overscroll and safe-area edges show the html/body background, which
   // had no color at all. Paint it with the app background so the exterior
   // of the page follows light/dark instead of a leftover brand color.
-  const pageBackground = isDark
-    ? normalized.brand_theme === 'viper'
-      ? ATTO_DARK_BACKGROUND
-      : '#1C1D20'
-    : normalized.brand_theme === 'viper'
-      ? '#EEF3FF'
-      : '#F7F7F7';
+  const pageBackground =
+    normalized.brand_theme === 'viper'
+      ? isDark
+        ? ATTO_DARK_BACKGROUND
+        : '#EEF3FF'
+      : rgbToHex(neutralBackground);
   targets.forEach(target => {
     target.style.backgroundColor = pageBackground;
     // Installer glow behind the app edges: violet top-right, blue

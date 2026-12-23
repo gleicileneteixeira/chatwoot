@@ -24,6 +24,36 @@ RSpec.describe 'Public Inbox Contacts API', type: :request do
       db_contact = api_channel.account.contacts.find_by(identifier: identifier)
       expect(db_contact).not_to be_nil
     end
+
+    context 'when the inbox is a TiktokLite channel' do
+      let!(:account) { create(:account) }
+      let!(:tiktok_lite_channel) { Channel::TiktokLite.create!(account: account, webhook_url: 'http://example.com') }
+      let!(:tiktok_lite_inbox) { create(:inbox, channel: tiktok_lite_channel, account: account) }
+
+      it 'creates the contact in the Lite inbox without calling the Unoapi merger' do
+        expect(tiktok_lite_inbox.channel_type).to eq 'Channel::TiktokLite'
+        expect(Whatsapp::Unoapi::GroupParticipantContactMerger).not_to receive(:new)
+
+        post "/public/api/v1/inboxes/#{tiktok_lite_channel.identifier}/contacts",
+             params: { source_id: 'tiktok-user-1', name: 'TikTok User' }
+
+        expect(response).to have_http_status(:success)
+        created = tiktok_lite_inbox.contact_inboxes.find_by(source_id: 'tiktok-user-1')
+        expect(created).to be_present
+        expect(created.contact.name).to eq 'TikTok User'
+        expect(response.parsed_body['source_id']).to eq 'tiktok-user-1'
+      end
+    end
+
+    context 'when the channel has no inbox' do
+      let!(:orphan_channel) { Channel::Api.create!(account: create(:account), webhook_url: 'http://example.com') }
+
+      it 'returns not found instead of a 500' do
+        post "/public/api/v1/inboxes/#{orphan_channel.identifier}/contacts"
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
   end
 
   describe 'GET /public/api/v1/inboxes/{identifier}/contact/{source_id}' do

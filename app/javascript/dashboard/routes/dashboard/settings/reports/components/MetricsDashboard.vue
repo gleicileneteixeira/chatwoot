@@ -17,6 +17,7 @@ const customUntil = ref('');
 const metrics = ref(null);
 const isLoading = ref(false);
 const hasError = ref(false);
+const errorDetail = ref('');
 
 const numberFormatter = computed(
   () => new Intl.NumberFormat(locale.value || 'pt-BR')
@@ -132,6 +133,7 @@ const fetchMetrics = async () => {
   const [since, until] = rangeForPreset();
   isLoading.value = true;
   hasError.value = false;
+  errorDetail.value = '';
   try {
     const { data } = await LiveReportsAPI.getMetricsDashboard({
       since: since.toISOString(),
@@ -141,6 +143,14 @@ const fetchMetrics = async () => {
     metrics.value = data;
   } catch (error) {
     hasError.value = true;
+    // Mostra a causa de verdade (status + mensagem do servidor), nunca só
+    // o erro genérico — foi assim que o erro ficou escondido.
+    const status = error?.response?.status;
+    const serverMessage =
+      error?.response?.data?.error || error?.response?.data?.message;
+    errorDetail.value = [status, serverMessage || error?.message]
+      .filter(Boolean)
+      .join(' · ');
   } finally {
     isLoading.value = false;
   }
@@ -217,6 +227,13 @@ onMounted(() => {
     <div v-else-if="hasError" class="py-10 text-center">
       <p class="text-n-slate-11">
         {{ t('OVERVIEW_REPORTS.METRICS_DASHBOARD.ERROR') }}
+      </p>
+      <p v-if="errorDetail" class="mt-1 break-words text-sm text-n-slate-11">
+        {{
+          t('OVERVIEW_REPORTS.METRICS_DASHBOARD.ERROR_DETAIL', {
+            detail: errorDetail,
+          })
+        }}
       </p>
       <button
         type="button"

@@ -174,7 +174,7 @@ describe('themeHelper', () => {
           ?.getAttribute('content')
       ).toBe('#1F6FEB');
       expect(document.documentElement.style.backgroundColor).toBe(
-        'rgb(247, 247, 247)'
+        'rgb(244, 247, 251)'
       );
 
       applyBrandTheme({ brand_theme: 'viper' }, false);
@@ -288,6 +288,60 @@ describe('themeHelper', () => {
       );
       expect(document.documentElement.style.getPropertyValue('--woot-75')).toBe(
         '12 72 51'
+      );
+    });
+
+    it('paints neutral surfaces and the footer background with the chosen green, never fixed navy', () => {
+      applyBrandTheme(
+        { brand_theme: 'custom', custom_brand_color: '#00A86B' },
+        true
+      );
+
+      // Sidebar/footer use --background-color; panels and borders use
+      // the slate/surface steps. All must carry the green tint.
+      expect(
+        document.documentElement.style.getPropertyValue('--background-color')
+      ).toBe('19 30 28');
+      expect(document.documentElement.style.getPropertyValue('--slate-1')).toBe(
+        '18 26 26'
+      );
+      expect(
+        document.documentElement.style.getPropertyValue('--surface-1')
+      ).toBe('19 30 28');
+      expect(document.body.style.getPropertyValue('--background-color')).toBe(
+        '19 30 28'
+      );
+      expect(document.documentElement.style.backgroundColor).toBe(
+        'rgb(19, 30, 28)'
+      );
+
+      applyBrandTheme(
+        { brand_theme: 'custom', custom_brand_color: '#00A86B' },
+        false
+      );
+      expect(
+        document.documentElement.style.getPropertyValue('--background-color')
+      ).toBe('242 248 246');
+      expect(document.documentElement.style.backgroundColor).toBe(
+        'rgb(242, 248, 246)'
+      );
+    });
+
+    it('removes the tinted neutrals when switching back to the ATTO mode', () => {
+      applyBrandTheme(
+        { brand_theme: 'custom', custom_brand_color: '#00A86B' },
+        true
+      );
+      applyBrandTheme({ brand_theme: 'viper' }, true);
+
+      expect(
+        document.documentElement.style.getPropertyValue('--background-color')
+      ).toBe('');
+      expect(document.documentElement.style.getPropertyValue('--slate-1')).toBe(
+        ''
+      );
+      expect(document.documentElement.style.backgroundColor).toBe(
+        'rgb(11, 18, 32)'
       );
     });
   });

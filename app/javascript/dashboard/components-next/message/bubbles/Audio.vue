@@ -12,7 +12,10 @@ const attachment = computed(() => {
 </script>
 
 <template>
-  <BaseBubble class="bg-transparent" data-bubble-name="audio">
+  <!-- !rounded-xl: o player interno já é rounded-xl nos 4 cantos; sem
+       isto, o cantinho quase quadrado da bolha (rounded-*-sm embaixo e,
+       agrupado, em cima) sobra atrás da volta oval do player. -->
+  <BaseBubble class="bg-transparent !rounded-xl" data-bubble-name="audio">
     <AudioChip
       :attachment="attachment"
       class="p-2 text-n-slate-12 skip-context-menu"

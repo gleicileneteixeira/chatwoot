@@ -127,6 +127,9 @@ watch(
       'hover:bg-n-alpha-1 dark:hover:bg-n-alpha-3':
         !isActiveChat && !selected,
       'selected bg-n-slate-2 !border-n-surface-1': selected,
+      // Respondida segurada em Não respondidas: apagadinha até clicar
+      // na próxima; o hovercard teleporta para fora, não apaga junto.
+      'opacity-70': chat.heldRepliedInWaiting,
       'px-0': compact,
       'px-3': !compact,
     }"
@@ -254,8 +257,15 @@ watch(
             :conversation-id="chat.id"
           />
         </span>
+        <span
+          v-if="chat.heldRepliedInWaiting"
+          class="ltr:ml-auto rtl:mr-auto mt-1 text-sm font-bold leading-4 text-n-teal-11"
+          aria-hidden="true"
+        >
+          ✓
+        </span>
         <UnreadBadge
-          v-if="hasUnread"
+          v-else-if="hasUnread"
           :count="unreadCount"
           class="ltr:ml-auto rtl:mr-auto mt-1"
         />

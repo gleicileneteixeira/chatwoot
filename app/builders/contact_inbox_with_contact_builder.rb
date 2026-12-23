@@ -6,6 +6,8 @@ class ContactInboxWithContactBuilder
   pattr_initialize [:inbox!, :contact_attributes!, :source_id, :hmac_verified]
 
   def perform
+    raise ArgumentError, 'inbox is required' if inbox.blank?
+
     merge_unoapi_duplicate_contact
     find_or_create_contact_and_contact_inbox
   # in case of race conditions where contact is created by another thread

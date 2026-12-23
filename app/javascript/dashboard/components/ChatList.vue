@@ -52,6 +52,7 @@ import {
 } from 'dashboard/helper/permissionsHelper.js';
 import { matchesFilters } from '../store/modules/conversations/helpers/filterHelpers';
 import {
+  applyPageFilters,
   filterGroupsByAssigneeType,
   isConversationMine,
   isConversationUnassigned,
@@ -126,6 +127,7 @@ const getAccountFn = useMapGetter('accounts/getAccount');
 // We can't useFunctionGetter here since it needs to be called on setup?
 const getTeamFn = useMapGetter('teams/getTeam');
 const getConversationById = useMapGetter('getConversationById');
+const selectedChat = useMapGetter('getSelectedChat');
 
 const isFeatureEnabledonAccount = useMapGetter(
   'accounts/isFeatureEnabledonAccount'
@@ -437,7 +439,7 @@ function sortByUnreadStatus(conversations) {
   });
 }
 
-const conversationList = computed(() => {
+const baseConversationList = computed(() => {
   let localConversationList = [];
 
   if (!hasAppliedFiltersOrActiveFolders.value) {
@@ -489,6 +491,91 @@ const conversationList = computed(() => {
     localConversationList,
     activeAssigneeTab.value
   );
+});
+
+// MODELO NOVO (2026-12-21, pedido da Gleice): segurar a respondida na
+// lista de Não respondidas até clicar na próxima. Para VOLTAR ao modelo
+// anterior (respondeu -> sai da lista na hora, como era antes), basta
+// trocar esta chavinha para false: nada mais precisa mudar, o filtro
+// antigo de Não respondidas continua intacto em filterByUnattended.
+const HOLD_REPLIED_IN_WAITING = true;
+
+// Não respondidas: respondeu com a conversa aberta, ela continua na
+// lista (apagadinha com ✓ no card) enquanto estiver aberta, para dar
+// tempo de passar o mouse no nome e ver a prévia dos negócios. Só sai
+// ao clicar em outra conversa ou trocar de aba/filtro. O contador é do
+// servidor e diminui na hora da resposta; a segurada não entra nele.
+// Robô/nota privada não limpam waiting_since, então não disparam isto;
+// cliente respondendo de novo volta a waiting_since e ela fica forte.
+const heldReplied = ref(null);
+let prevSelectedChat = { id: null, unattended: false };
+let lastSelectedInList = { id: null, index: 0 };
+
+const isUnattendedChat = chat =>
+  !!chat?.id && (!chat.first_reply_created_at || !!chat.waiting_since);
+
+watch(baseConversationList, list => {
+  const index = list.findIndex(chat => chat.id === selectedChat.value?.id);
+  if (index >= 0) {
+    lastSelectedInList = { id: selectedChat.value.id, index };
+  }
+});
+
+watch(
+  [
+    () => selectedChat.value?.id,
+    () => isUnattendedChat(selectedChat.value),
+    activeAssigneeTab,
+    hasAppliedFiltersOrActiveFolders,
+  ],
+  ([id, unattended, tab, hasFilters]) => {
+    const isWaitingTab =
+      HOLD_REPLIED_IN_WAITING &&
+      tab === wootConstants.ASSIGNEE_TYPE.WAITING &&
+      !hasFilters &&
+      !props.conversationType;
+    if (!isWaitingTab || id !== prevSelectedChat.id || unattended) {
+      heldReplied.value = null;
+    } else if (
+      prevSelectedChat.unattended &&
+      lastSelectedInList.id === id &&
+      !selectedChat.value?.group
+    ) {
+      heldReplied.value = { id, index: lastSelectedInList.index };
+    }
+    prevSelectedChat = { id, unattended };
+  }
+);
+
+const conversationList = computed(() => {
+  const list = [...baseConversationList.value];
+  const held = heldReplied.value;
+  if (
+    !HOLD_REPLIED_IN_WAITING ||
+    !held ||
+    activeAssigneeTab.value !== wootConstants.ASSIGNEE_TYPE.WAITING ||
+    hasAppliedFiltersOrActiveFolders.value ||
+    list.some(chat => chat.id === held.id)
+  ) {
+    return list;
+  }
+  const chat = selectedChat.value;
+  if (
+    !chat ||
+    chat.id !== held.id ||
+    isUnattendedChat(chat) ||
+    !applyPageFilters(chat, {
+      ...conversationFilters.value,
+      assigneeType: wootConstants.ASSIGNEE_TYPE.ALL,
+    })
+  ) {
+    return list;
+  }
+  list.splice(Math.min(held.index, list.length), 0, {
+    ...chat,
+    heldRepliedInWaiting: true,
+  });
+  return list;
 });
 
 const showEndOfListMessage = computed(() => {

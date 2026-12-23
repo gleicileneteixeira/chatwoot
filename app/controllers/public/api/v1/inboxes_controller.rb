@@ -4,15 +4,31 @@ class Public::Api::V1::InboxesController < PublicController
   before_action :set_conversation
 
   def show
-    @inbox_channel = ::Channel::Api.find_by!(identifier: params[:id])
+    @inbox_channel = resolve_inbox_channel(params[:id])
   end
 
   private
 
+  # As caixas Lite (TikTok/Whatsapp) reutilizam a tabela channel_api, mas
+  # gravam inbox.channel_type como Channel::TiktokLite/Channel::WhatsappLite.
+  # Buscar só Channel::Api devolve a classe base e a associação polimórfica
+  # `inbox` procura channel_type='Channel::Api' — não acha a caixa Lite e
+  # @inbox_channel.inbox vem nil (500 na criação de contato). Resolver pela
+  # inbox e devolver inbox.channel garante a instância da classe certa.
+  API_CHANNEL_TYPES = %w[Channel::Api Channel::TiktokLite Channel::WhatsappLite].freeze
+
+  def resolve_inbox_channel(identifier)
+    channel = ::Channel::Api.find_by!(identifier: identifier)
+    inbox = ::Inbox.find_by(channel_id: channel.id, channel_type: API_CHANNEL_TYPES)
+    raise ActiveRecord::RecordNotFound, 'Inbox not found for channel' if inbox.blank?
+
+    inbox.channel
+  end
+
   def set_inbox_channel
     return if params[:inbox_id].blank?
 
-    @inbox_channel = ::Channel::Api.find_by!(identifier: params[:inbox_id])
+    @inbox_channel = resolve_inbox_channel(params[:inbox_id])
   end
 
   def set_contact_inbox

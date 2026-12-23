@@ -43,7 +43,13 @@ const isOpen = ref(false);
 const isLoading = ref(false);
 const hasError = ref(false);
 const data = ref(null);
-const position = ref({ left: 8, top: 8, width: 320, above: false });
+const position = ref({
+  left: 8,
+  top: 8,
+  width: 320,
+  maxHeight: 480,
+  above: false,
+});
 
 let showTimer = null;
 let hideTimer = null;
@@ -89,19 +95,40 @@ const clearTimers = () => {
 const placePopover = () => {
   const rect = triggerRef.value?.getBoundingClientRect();
   if (!rect) return;
-  const width = Math.min(320, window.innerWidth - 16);
+  const margin = 8;
+  const gap = 8;
+  const width = Math.min(320, window.innerWidth - margin * 2);
   const left = Math.max(
-    8,
-    Math.min(rect.left, window.innerWidth - width - 8)
+    margin,
+    Math.min(rect.left, window.innerWidth - width - margin)
   );
-  // Sem espaço embaixo, abre acima do nome em vez de sair da tela.
-  const above =
-    rect.bottom + 380 > window.innerHeight && rect.top > 200;
+  // A altura máxima sai do espaço real até a beirada da tela, não de
+  // uma estimativa fixa: antes o cartão podia crescer (conteúdo que
+  // carrega depois) além do espaço embaixo e vazar para fora, mesmo
+  // com a rolagem interna. Agora ele nunca passa da tela — o que não
+  // couber rola dentro dele.
+  const desiredHeight = Math.min(480, window.innerHeight * 0.7);
+  const spaceBelow = window.innerHeight - rect.bottom - gap - margin;
+  const spaceAbove = rect.top - gap - margin;
+  const above = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
+  const available = above ? spaceAbove : spaceBelow;
+  if (available < 160) {
+    // Janela muito baixinha: gruda no topo ocupando a altura da tela.
+    position.value = {
+      left,
+      width,
+      above: false,
+      top: margin,
+      maxHeight: window.innerHeight - margin * 2,
+    };
+    return;
+  }
   position.value = {
     left,
     width,
     above,
-    top: above ? rect.top - 8 : rect.bottom + 8,
+    top: above ? rect.top - gap : rect.bottom + gap,
+    maxHeight: Math.min(desiredHeight, available),
   };
 };
 
@@ -211,11 +238,12 @@ onBeforeUnmount(close);
         ref="popoverRef"
         role="group"
         :aria-label="contact.name || contactName"
-        class="fixed z-[100] max-h-[min(70vh,30rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+        class="fixed z-[100] overflow-y-auto overscroll-contain rounded-2xl border border-n-weak bg-n-solid-1 p-3.5 shadow-xl"
         :style="{
           left: `${position.left}px`,
           top: `${position.top}px`,
           width: `${position.width}px`,
+          maxHeight: `${position.maxHeight}px`,
           transform: position.above ? 'translateY(-100%)' : undefined,
         }"
         @mouseenter="cancelClose"
@@ -237,13 +265,13 @@ onBeforeUnmount(close);
           </span>
           <div class="min-w-0 flex-1">
             <p
-              class="truncate text-sm font-bold text-slate-900 dark:text-slate-50"
+              class="truncate text-sm font-bold text-n-slate-12"
             >
               {{ contact.name || contactName || '…' }}
             </p>
             <p
               v-if="locationLabel || contact.company_name"
-              class="truncate text-xs text-slate-500 dark:text-slate-400"
+              class="truncate text-xs text-n-slate-11"
             >
               {{ [contact.company_name, locationLabel].filter(Boolean).join(' · ') }}
             </p>
@@ -252,7 +280,7 @@ onBeforeUnmount(close);
 
         <p
           v-if="isLoading"
-          class="mt-3 text-xs text-slate-500 dark:text-slate-400"
+          class="mt-3 text-xs text-n-slate-11"
         >
           {{ t('KANBAN.HOVERCARD_LOADING') }}
         </p>
@@ -262,7 +290,7 @@ onBeforeUnmount(close);
         <template v-else-if="data">
           <div
             v-if="contact.phone_number || contact.email"
-            class="mt-2.5 flex flex-col gap-1 text-xs text-slate-600 dark:text-slate-300"
+            class="mt-2.5 flex flex-col gap-1 text-xs text-n-slate-11"
           >
             <span
               v-if="contact.phone_number"
@@ -291,7 +319,7 @@ onBeforeUnmount(close);
           </h5>
           <p
             v-if="!openDeals.length"
-            class="mt-1 text-xs text-slate-500 dark:text-slate-400"
+            class="mt-1 text-xs text-n-slate-11"
           >
             {{ t('KANBAN.HOVERCARD_NO_OPEN_DEALS') }}
           </p>
@@ -299,24 +327,24 @@ onBeforeUnmount(close);
             <li
               v-for="deal in openDeals"
               :key="deal.id"
-              class="rounded-lg bg-violet-50 px-2.5 py-1.5 dark:bg-violet-950/50"
+              class="rounded-lg border border-n-weak bg-n-solid-2 px-2.5 py-1.5"
             >
               <span class="flex items-baseline justify-between gap-2">
                 <span
-                  class="min-w-0 truncate text-xs font-semibold text-slate-800 dark:text-slate-100"
+                  class="min-w-0 truncate text-xs font-semibold text-n-slate-12"
                 >
                   {{ deal.name }}
                 </span>
                 <span
                   v-if="deal.amount_in_cents"
-                  class="shrink-0 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                  class="shrink-0 text-xs font-bold text-n-teal-11"
                 >
                   {{ formatAmount(deal.amount_in_cents) }}
                 </span>
               </span>
               <span
                 v-if="deal.stage_name || deal.pipeline_name"
-                class="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400"
+                class="mt-0.5 block truncate text-[11px] text-n-slate-11"
               >
                 {{ [deal.stage_name, deal.pipeline_name].filter(Boolean).join(' · ') }}
               </span>
@@ -324,7 +352,7 @@ onBeforeUnmount(close);
           </ul>
           <p
             v-if="extraDeals > 0"
-            class="mt-1 text-[11px] text-slate-500 dark:text-slate-400"
+            class="mt-1 text-[11px] text-n-slate-11"
           >
             {{ t('KANBAN.HOVERCARD_MORE', { count: extraDeals }) }}
           </p>
@@ -343,7 +371,7 @@ onBeforeUnmount(close);
           </h5>
           <p
             v-if="!pendingTasks.length"
-            class="mt-1 text-xs text-slate-500 dark:text-slate-400"
+            class="mt-1 text-xs text-n-slate-11"
           >
             {{ t('KANBAN.HOVERCARD_NO_PENDING_TASKS') }}
           </p>
@@ -351,11 +379,11 @@ onBeforeUnmount(close);
             <li
               v-for="task in pendingTasks"
               :key="task.id"
-              class="rounded-lg bg-amber-50 px-2.5 py-1.5 dark:bg-amber-950/50"
+              class="rounded-lg border border-n-weak bg-n-solid-2 px-2.5 py-1.5"
             >
               <span class="flex items-baseline justify-between gap-2">
                 <span
-                  class="min-w-0 truncate text-xs font-semibold text-slate-800 dark:text-slate-100"
+                  class="min-w-0 truncate text-xs font-semibold text-n-slate-12"
                 >
                   {{ task.title }}
                 </span>
@@ -368,7 +396,7 @@ onBeforeUnmount(close);
               </span>
               <span
                 v-if="task.scheduled_at || task.deal_name"
-                class="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400"
+                class="mt-0.5 block truncate text-[11px] text-n-slate-11"
               >
                 {{
                   [formatDateTime(task.scheduled_at), task.deal_name]
@@ -380,13 +408,13 @@ onBeforeUnmount(close);
           </ul>
           <p
             v-if="extraTasks > 0"
-            class="mt-1 text-[11px] text-slate-500 dark:text-slate-400"
+            class="mt-1 text-[11px] text-n-slate-11"
           >
             {{ t('KANBAN.HOVERCARD_MORE', { count: extraTasks }) }}
           </p>
         </template>
 
-        <div class="mt-3 flex gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+        <div class="mt-3 flex gap-1.5 border-t border-n-weak pt-2.5">
           <router-link
             v-if="route.params.accountId && contactId"
             :to="{

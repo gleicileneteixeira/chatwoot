@@ -615,7 +615,7 @@
       "AVAILABLE": "Disponível",
       "BUSY": "Ocupado",
       "OFFLINE": "Desconectado",
-      "DETAILS": "Detalhes e gráficos antigos",
+      "DETAILS": "Tráfego e resoluções por dia",
       "START_DATE": "Data inicial",
       "END_DATE": "Data final",
       "CHANNELS": {
@@ -628,7 +628,11 @@
         "SMS": "SMS",
         "TELEGRAM": "Telegram",
         "OTHER": "Outros"
-      }
+      },
+      "CHART_TOTAL": "Total no período",
+      "CHART_DAILY_AVERAGE": "Média por dia",
+      "CHART_PEAK_HOUR": "Horário de pico",
+      "ERROR_DETAIL": "Causa: {detail}"
     }
   },
   "DAYS_OF_WEEK": {

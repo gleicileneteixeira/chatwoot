@@ -76,10 +76,12 @@ class Reports::MetricsDashboard
   end
 
   def incoming_messages(range)
+    # created_at qualificado: com o join, messages/conversations/inboxes
+    # têm a coluna e o Postgres recusa a referência ambígua (erro 500).
     scope = Message.joins(conversation: :inbox)
                    .where(conversations: { account_id: @account.id })
                    .where(message_type: :incoming, private: false)
-                   .where(created_at: range)
+                   .where(messages: { created_at: range })
     scope = scope.where(conversations: { assignee_id: @user_id }) if @user_id
     scope.group('inboxes.id', 'inboxes.name', 'inboxes.channel_type')
          .count
@@ -99,8 +101,7 @@ class Reports::MetricsDashboard
 
   def average_first_response(range)
     conversations.where(first_reply_created_at: range)
-                 .where.not(first_reply_created_at: nil)
-                 .average(Arel.sql('EXTRACT(EPOCH FROM (first_reply_created_at - created_at))'))
+                 .pick(Arel.sql('AVG(EXTRACT(EPOCH FROM (first_reply_created_at - conversations.created_at)))'))
                  &.to_f
   end
 
@@ -110,7 +111,7 @@ class Reports::MetricsDashboard
   end
 
   def lead_sources
-    conversations.where(created_at: current_range)
+    conversations.where(conversations: { created_at: current_range })
                  .joins(:inbox)
                  .group('inboxes.id', 'inboxes.name', 'inboxes.channel_type')
                  .count
