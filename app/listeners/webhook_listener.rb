@@ -83,34 +83,6 @@ class WebhookListener < BaseListener
     deliver_account_webhooks(payload, account)
   end
 
-  def deal_created(event)
-    deliver_deal_webhook(event)
-  end
-
-  def deal_updated(event)
-    deliver_deal_webhook(event)
-  end
-
-  def deal_stage_changed(event)
-    deliver_deal_webhook(event)
-  end
-
-  def deal_won(event)
-    deliver_deal_webhook(event)
-  end
-
-  def deal_lost(event)
-    deliver_deal_webhook(event)
-  end
-
-  def deal_task_created(event)
-    deliver_deal_task_webhook(event)
-  end
-
-  def deal_task_completed(event)
-    deliver_deal_task_webhook(event)
-  end
-
   def conversation_typing_on(event)
     handle_typing_status(__method__.to_s, event)
   end
@@ -120,35 +92,6 @@ class WebhookListener < BaseListener
   end
 
   private
-
-  def deliver_deal_webhook(event)
-    deal = event.data[:deal]
-    payload = deal.webhook_data.merge(event: event.name.tr('.', '_'))
-    changed_attributes = extract_changed_attributes(event)
-    payload[:changed_attributes] = changed_attributes if changed_attributes.present?
-    payload[:previous_stage] = event.data[:previous_stage] if event.data[:previous_stage].present?
-    deliver_account_webhooks(payload, deal.account)
-  end
-
-  def deliver_deal_task_webhook(event)
-    deal = event.data[:deal]
-    task = event.data[:task]
-    payload = deal.webhook_data.merge(
-      event: event.name.tr('.', '_'),
-      task: {
-        id: task.id,
-        title: task.title,
-        kind: task.kind,
-        schedule_type: task.schedule_type,
-        scheduled_at: task.scheduled_at,
-        done: task.done?,
-        done_at: task.done_at,
-        created_at: task.created_at,
-        updated_at: task.updated_at
-      }
-    )
-    deliver_account_webhooks(payload, deal.account)
-  end
 
   def handle_typing_status(event_name, event)
     conversation = event.data[:conversation]
@@ -177,7 +120,7 @@ class WebhookListener < BaseListener
   end
 
   def deliver_api_inbox_webhooks(payload, inbox)
-    return unless ['Channel::Api', 'Channel::TiktokLite'].include?(inbox.channel_type)
+    return unless %w[Channel::Api Channel::TiktokLite Channel::WhatsappLite].include?(inbox.channel_type)
     return if inbox.channel.webhook_url.blank?
 
     WebhookJob.perform_later(inbox.channel.webhook_url, payload, :api_inbox_webhook,

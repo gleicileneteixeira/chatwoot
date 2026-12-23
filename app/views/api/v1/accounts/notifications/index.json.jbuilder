@@ -1,7 +1,6 @@
 json.data do
   json.meta do
     json.unread_count @unread_count
-    json.system_unread_count @system_unread_count
     json.count @count
     json.current_page @current_page
   end
@@ -12,11 +11,12 @@ json.data do
       json.notification_type notification.notification_type
       json.push_message_title notification.push_message_title
       json.push_message_body notification.push_message_body
-      json.preview_message_body notification.preview_message_body
+      json.identified_title notification.identified_title
+      json.identified_body notification.identified_body
       # TODO: front end assumes primary actor to be conversation. should fix in future
       json.primary_actor_type notification.primary_actor_type
       json.primary_actor_id notification.primary_actor_id
-      json.primary_actor notification.primary_actor.respond_to?(:push_event_data) ? notification.primary_actor.push_event_data : { id: notification.primary_actor_id, meta: {} }
+      json.primary_actor notification.primary_actor.push_event_data
       json.read_at notification.read_at
       # Secondary actor could be nil for cases like system assigning conversation
       json.secondary_actor notification.secondary_actor&.push_event_data

@@ -146,9 +146,6 @@ class Message < ApplicationRecord
   after_create_commit :execute_after_create_commit_callbacks
 
   after_update_commit :dispatch_update_event
-  # Caixa que falhou ao enviar vira aviso do sistema no sino (com
-  # anti-spam no serviço: 1 por caixa/hora e enquanto não lido).
-  after_update_commit :notify_inbox_send_failed, if: -> { saved_change_to_status? && failed? && outgoing? }
   after_commit :reindex_for_search, if: :should_index?, on: [:create, :update]
 
   def channel_token
@@ -220,6 +217,11 @@ class Message < ApplicationRecord
       source_id: source_id
     }
     data[:attachments] = attachments.map(&:push_event_data) if attachments.present?
+    # Resposta do ATTO volta para a ponte com a origem amarrada (tipo, @,
+    # comentário original e vídeo), para a ponte postar em cima do comentário
+    # da pessoa marcando o @ dela. Quem não é TikTok não recebe o campo.
+    reply_context = Conversations::TiktokOrigin.from(conversation, self).reply_context
+    data[:reply_context] = reply_context if reply_context.present?
     data
   end
 
@@ -245,15 +247,6 @@ class Message < ApplicationRecord
     return false unless incoming_email? || inbox.email?
 
     content_attributes.dig(:email, :auto_reply) == true
-  end
-
-  # Resposta humana de verdade (inclui responder pelo aplicativo
-  # nativo, que entra como external_echo). Robô, automação, campanha
-  # e nota privada não são resposta dela.
-  def human_reply?
-    !private? && human_response? &&
-      content_attributes['conversation_flow_id'].blank? &&
-      content_attributes['kanban_stage_automation'].blank?
   end
 
   def valid_first_reply?
@@ -361,7 +354,6 @@ class Message < ApplicationRecord
     reopen_conversation
     mark_pending_conversation_as_open_for_human_response
     set_conversation_activity
-    mark_conversation_read_on_human_response
     dispatch_create_events
     send_reply
     execute_message_template_hooks
@@ -380,29 +372,6 @@ class Message < ApplicationRecord
 
   def update_contact_activity
     sender.update(last_activity_at: DateTime.now) if sender.is_a?(Contact)
-  end
-
-  # Quem respondeu viu a conversa — inclusive pelo WhatsApp/celular.
-  # Avança a última leitura para a bolinha de não lidas zerar na hora,
-  # sem precisar abrir no Chatwoot, e baixa o sino de notificações de
-  # espera de resposta. Nunca anda para trás (sincronização de
-  # histórico antigo não ressuscita bolinha nem limpa aviso novo).
-  def mark_conversation_read_on_human_response
-    return unless human_reply?
-
-    Notification::MarkConversationReadService.new(
-      account: account,
-      conversation: conversation,
-      notification_types: %i[
-        conversation_creation conversation_assignment
-        assigned_conversation_new_message participating_conversation_new_message
-      ],
-      before: created_at
-    ).perform
-
-    return if conversation.agent_last_seen_at.present? && conversation.agent_last_seen_at >= created_at
-
-    conversation.update!(agent_last_seen_at: created_at)
   end
 
   def update_waiting_since
@@ -433,13 +402,10 @@ class Message < ApplicationRecord
     # if automation rule id is present, it's not a human response
     # if campaign id is present, it's not a human response
     # external echo messages are responses sent from the native app (WhatsApp Business, Instagram)
-    # template messages sent by an agent from the composer are human replies too:
-    # the composer sends them with the contact as sender (Messages::MessageBuilder#sender),
-    # so the sender check can't apply to them — the automation/campaign markers do.
-    (outgoing? || template?) &&
+    outgoing? &&
       content_attributes['automation_rule_id'].blank? &&
       additional_attributes['campaign_id'].blank? &&
-      (template? || sender.is_a?(User) || content_attributes['external_echo'].present?)
+      (sender.is_a?(User) || content_attributes['external_echo'].present?)
   end
 
   def bot_response?
@@ -456,10 +422,6 @@ class Message < ApplicationRecord
     else
       update_waiting_since
     end
-  end
-
-  def notify_inbox_send_failed
-    SystemNotificationService.inbox_send_failed(self)
   end
 
   def dispatch_update_event

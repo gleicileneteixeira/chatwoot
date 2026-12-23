@@ -105,6 +105,34 @@ const snoozedDisplayText = computed(() => {
   return t('CONVERSATION.HEADER.SNOOZED_UNTIL_NEXT_REPLY');
 });
 
+// Origem TikTok amarrada na conversa: @ da pessoa, DM/comentário e vídeo,
+// para ela saber em cima de qual comentário a resposta vai sair.
+const tiktokOrigin = computed(() => {
+  const attrs = props.chat.additional_attributes || {};
+  const contactAttrs = currentContact.value?.additional_attributes || {};
+  const kind = attrs.tiktok_kind || attrs.kind;
+  const username = (
+    attrs.tiktok_username ||
+    contactAttrs.tiktok_username ||
+    contactAttrs.social_profiles?.tiktok ||
+    contactAttrs.username ||
+    ''
+  ).replace(/^@/, '');
+  if (!kind && !username) return null;
+  const label =
+    kind === 'comment'
+      ? 'TikTok Comentário'
+      : kind === 'dm'
+        ? 'TikTok DM'
+        : null;
+  return {
+    mention: username ? `@${username}` : null,
+    label,
+    videoTitle: attrs.tiktok_video_title || attrs.video_title || null,
+    videoUrl: attrs.tiktok_video_url || attrs.video_url || null,
+  };
+});
+
 const inbox = computed(() => {
   const { inbox_id: inboxId } = props.chat;
   return store.getters['inboxes/getInbox'](inboxId);
@@ -148,7 +176,6 @@ const copyConversationId = async () => {
         :name="conversationTitle"
         :src="conversationAvatarSrc"
         :size="32"
-        rounded-full
         :status="currentContact.availability_status"
         hide-offline-status
       />
@@ -180,13 +207,34 @@ const copyConversationId = async () => {
           >
             {{ `#${chat.id}` }}
           </button>
-          <span>•</span>
-          <InboxName :inbox="inbox" class="!mx-0" />
+          <span v-if="hasMultipleInboxes">•</span>
+          <InboxName v-if="hasMultipleInboxes" :inbox="inbox" class="!mx-0" />
           <span v-if="chat.group && chat.group_contacts_count">•</span>
           <span v-if="chat.group && chat.group_contacts_count">
             {{ chat.group_contacts_count }}
             {{ t('CONVERSATION.GROUP.MEMBERS') }}
           </span>
+          <template v-if="tiktokOrigin">
+            <span>•</span>
+            <span v-if="tiktokOrigin.mention">{{ tiktokOrigin.mention }}</span>
+            <span v-if="tiktokOrigin.mention && tiktokOrigin.label">•</span>
+            <span v-if="tiktokOrigin.label">{{ tiktokOrigin.label }}</span>
+            <template v-if="tiktokOrigin.videoTitle">
+              <span>•</span>
+              <a
+                v-if="tiktokOrigin.videoUrl"
+                :href="tiktokOrigin.videoUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="truncate hover:text-n-slate-12"
+              >
+                {{ tiktokOrigin.videoTitle }}
+              </a>
+              <span v-else class="truncate">
+                {{ tiktokOrigin.videoTitle }}
+              </span>
+            </template>
+          </template>
           <span v-if="isSnoozed">•</span>
           <span v-if="isSnoozed" class="font-medium text-n-amber-10">
             {{ snoozedDisplayText }}
@@ -206,7 +254,6 @@ const copyConversationId = async () => {
       />
       <ConversationCallButton :inbox="inbox" :chat="currentChat" />
       <MoreActions :conversation-id="currentChat.id" />
-      <slot name="actions" />
     </div>
   </div>
 </template>

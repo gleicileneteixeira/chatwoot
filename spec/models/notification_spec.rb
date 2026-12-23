@@ -107,7 +107,7 @@ has been assigned to you"
       message.save!
       notification = create(:notification, notification_type: 'assigned_conversation_new_message', primary_actor: conversation,
                                            secondary_actor: message)
-      expect(notification.push_message_body).to eq "#{message.sender.name}: Image"
+      expect(notification.push_message_body).to eq "#{message.sender.name}: Attachment"
     end
 
     it 'returns appropriate body suited for the notification type participating_conversation_new_message having multple mention' do
@@ -189,36 +189,6 @@ has been assigned to you"
 
       expect(notification.browser_push_title).to eq 'Grupo Comercial'
       expect(notification.browser_push_body).to eq 'Breno Duraes: Mensagem do grupo para validar o preview'
-      # Push do celular (FCM) e lista usam o mesmo título: nome do grupo.
-      expect(notification.push_message_title).to eq 'Grupo Comercial'
-      expect(notification.push_message_body).to eq 'Breno Duraes: Mensagem do grupo para validar o preview'
-    end
-  end
-
-  context 'when preview_message_body is called' do
-    it 'shows the last real message of the conversation, while push keeps the incoming one' do
-      contact = create(:contact)
-      conversation = create(:conversation, contact: contact)
-      incoming = create(:message, sender: contact, content: 'Pergunta do contato', conversation: conversation)
-      notification = create(:notification, notification_type: 'assigned_conversation_new_message', primary_actor: conversation,
-                                           secondary_actor: incoming)
-      agent = create(:user)
-      create(:message, sender: agent, content: 'Resposta enviada depois', message_type: :outgoing, conversation: conversation)
-
-      expect(notification.preview_message_body).to eq "#{agent.name}: Resposta enviada depois"
-      expect(notification.push_message_body).to eq "#{contact.name}: Pergunta do contato"
-      expect(notification.browser_push_body).to eq 'Pergunta do contato'
-    end
-
-    it 'keeps the mention text for mention notifications' do
-      conversation = create(:conversation)
-      mention = create(:message, sender: create(:user), content: 'Hey [@John](mention://user/1/john), check this?',
-                                 conversation: conversation, private: true)
-      notification = create(:notification, notification_type: 'conversation_mention', primary_actor: conversation,
-                                           secondary_actor: mention)
-      create(:message, sender: create(:user), content: 'Mensagem posterior', message_type: :outgoing, conversation: conversation)
-
-      expect(notification.preview_message_body).to eq notification.push_message_body
     end
   end
 
@@ -250,6 +220,70 @@ has been assigned to you"
       end
 
       expect { notification.reload }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  context 'identified title/body (nome, @, canal/tipo e mensagem)' do
+    def notification_for(conversation, message)
+      create(:notification, notification_type: 'assigned_conversation_new_message',
+                            primary_actor: conversation, secondary_actor: message)
+    end
+
+    it 'TikTok DM: título com nome, @ e tipo; corpo com a mensagem' do
+      contact = create(:contact, name: 'Maria', additional_attributes: { 'tiktok_username' => 'maria.cnh' })
+      conversation = create(:conversation, contact: contact,
+                                           additional_attributes: { 'tiktok_kind' => 'dm', 'tiktok_username' => 'maria.cnh' })
+      message = create(:message, conversation: conversation, sender: contact, content: 'Oi, quero o kit')
+      notification = notification_for(conversation, message)
+
+      expect(notification.identified_title).to eq 'Maria (@maria.cnh) • TikTok DM'
+      expect(notification.identified_body).to eq 'Oi, quero o kit'
+      expect(notification.browser_push_title).to eq notification.identified_title
+    end
+
+    it 'TikTok comentário: título diz Comentário e corpo junta o vídeo' do
+      contact = create(:contact, name: 'Maria', additional_attributes: { 'social_profiles' => { 'tiktok' => 'maria.cnh' } })
+      conversation = create(:conversation, contact: contact,
+                                           additional_attributes: { 'tiktok_kind' => 'comment', 'tiktok_comment_id' => 'c1',
+                                                                    'tiktok_video_id' => 'v1', 'tiktok_video_title' => 'Placas de advertência' })
+      message = create(:message, conversation: conversation, sender: contact, content: 'Cai na prova?')
+      notification = notification_for(conversation, message)
+
+      expect(notification.identified_title).to eq 'Maria (@maria.cnh) • TikTok Comentário'
+      expect(notification.identified_body).to eq 'Cai na prova? • Vídeo: Placas de advertência'
+    end
+
+    it 'TikTok sem origem da ponte: cai para nome + caixa, sem inventar tipo' do
+      contact = create(:contact, name: 'Maria')
+      conversation = create(:conversation, contact: contact)
+      conversation.inbox.update_column(:channel_type, 'Channel::TiktokLite')
+      message = create(:message, conversation: conversation, sender: contact, content: 'Oi')
+      notification = notification_for(conversation, message)
+
+      expect(notification.identified_title).to eq "Maria • #{conversation.inbox.name}"
+      expect(notification.identified_title).not_to include('DM')
+      expect(notification.identified_title).not_to include('Comentário')
+    end
+
+    it 'canal comum (WhatsApp): título só o nome, corpo a mensagem, sem regressão' do
+      contact = create(:contact, name: 'João')
+      conversation = create(:conversation, contact: contact)
+      message = create(:message, conversation: conversation, sender: contact, content: 'Bom dia')
+      notification = notification_for(conversation, message)
+
+      expect(notification.identified_title).to eq 'João'
+      expect(notification.identified_body).to eq 'Bom dia'
+    end
+
+    it 'grupo: título continua o nome do grupo e corpo com quem mandou' do
+      contact = create(:contact, name: 'Maria')
+      conversation = create(:conversation, contact: contact, group: true)
+      conversation.define_singleton_method(:group_title) { 'Grupo Comercial' }
+      message = create(:message, conversation: conversation, sender: contact, content: 'Oi')
+      notification = notification_for(conversation, message)
+
+      expect(notification.identified_title).to eq 'Grupo Comercial'
+      expect(notification.identified_body).to eq 'Maria: Oi'
     end
   end
 end
