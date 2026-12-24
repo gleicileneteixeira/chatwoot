@@ -176,6 +176,7 @@ const copyConversationId = async () => {
         :name="conversationTitle"
         :src="conversationAvatarSrc"
         :size="32"
+        rounded-full
         :status="currentContact.availability_status"
         hide-offline-status
       />
@@ -207,8 +208,8 @@ const copyConversationId = async () => {
           >
             {{ `#${chat.id}` }}
           </button>
-          <span v-if="hasMultipleInboxes">•</span>
-          <InboxName v-if="hasMultipleInboxes" :inbox="inbox" class="!mx-0" />
+          <span>•</span>
+          <InboxName :inbox="inbox" class="!mx-0" />
           <span v-if="chat.group && chat.group_contacts_count">•</span>
           <span v-if="chat.group && chat.group_contacts_count">
             {{ chat.group_contacts_count }}
@@ -254,6 +255,7 @@ const copyConversationId = async () => {
       />
       <ConversationCallButton :inbox="inbox" :chat="currentChat" />
       <MoreActions :conversation-id="currentChat.id" />
+      <slot name="actions" />
     </div>
   </div>
 </template>

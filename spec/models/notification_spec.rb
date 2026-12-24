@@ -107,7 +107,7 @@ has been assigned to you"
       message.save!
       notification = create(:notification, notification_type: 'assigned_conversation_new_message', primary_actor: conversation,
                                            secondary_actor: message)
-      expect(notification.push_message_body).to eq "#{message.sender.name}: Attachment"
+      expect(notification.push_message_body).to eq "#{message.sender.name}: Image"
     end
 
     it 'returns appropriate body suited for the notification type participating_conversation_new_message having multple mention' do
@@ -189,6 +189,36 @@ has been assigned to you"
 
       expect(notification.browser_push_title).to eq 'Grupo Comercial'
       expect(notification.browser_push_body).to eq 'Breno Duraes: Mensagem do grupo para validar o preview'
+      # Push do celular (FCM) e lista usam o mesmo título: nome do grupo.
+      expect(notification.push_message_title).to eq 'Grupo Comercial'
+      expect(notification.push_message_body).to eq 'Breno Duraes: Mensagem do grupo para validar o preview'
+    end
+  end
+
+  context 'when preview_message_body is called' do
+    it 'shows the last real message of the conversation, while push keeps the incoming one' do
+      contact = create(:contact)
+      conversation = create(:conversation, contact: contact)
+      incoming = create(:message, sender: contact, content: 'Pergunta do contato', conversation: conversation)
+      notification = create(:notification, notification_type: 'assigned_conversation_new_message', primary_actor: conversation,
+                                           secondary_actor: incoming)
+      agent = create(:user)
+      create(:message, sender: agent, content: 'Resposta enviada depois', message_type: :outgoing, conversation: conversation)
+
+      expect(notification.preview_message_body).to eq "#{agent.name}: Resposta enviada depois"
+      expect(notification.push_message_body).to eq "#{contact.name}: Pergunta do contato"
+      expect(notification.browser_push_body).to eq 'Pergunta do contato'
+    end
+
+    it 'keeps the mention text for mention notifications' do
+      conversation = create(:conversation)
+      mention = create(:message, sender: create(:user), content: 'Hey [@John](mention://user/1/john), check this?',
+                                 conversation: conversation, private: true)
+      notification = create(:notification, notification_type: 'conversation_mention', primary_actor: conversation,
+                                           secondary_actor: mention)
+      create(:message, sender: create(:user), content: 'Mensagem posterior', message_type: :outgoing, conversation: conversation)
+
+      expect(notification.preview_message_body).to eq notification.push_message_body
     end
   end
 
@@ -222,7 +252,6 @@ has been assigned to you"
       expect { notification.reload }.to raise_error(ActiveRecord::RecordNotFound)
     end
   end
-
   context 'identified title/body (nome, @, canal/tipo e mensagem)' do
     def notification_for(conversation, message)
       create(:notification, notification_type: 'assigned_conversation_new_message',
@@ -284,6 +313,33 @@ has been assigned to you"
 
       expect(notification.identified_title).to eq 'Grupo Comercial'
       expect(notification.identified_body).to eq 'Maria: Oi'
+    end
+  end
+  context 'avisos do sistema (SYSTEM_TYPES)' do
+    it 'define os tipos de sistema e system? reconhece cada um' do
+      expect(described_class::SYSTEM_TYPES).to eq %w[inbox_send_failed inbox_disconnected task_due_soon
+                                                     task_overdue lead_stale deal_stale]
+      described_class::SYSTEM_TYPES.each do |type|
+        expect(build(:notification, notification_type: type).system?).to be(true)
+      end
+      expect(build(:notification, notification_type: 'conversation_creation').system?).to be(false)
+    end
+
+    it 'título/corpo do push e identificado vêm do meta, sem conversa' do
+      notification = create(:notification, notification_type: 'task_overdue',
+                                           meta: { 'title' => 'Agendamento vencido', 'body' => 'Maria • Ligar' })
+      expect(notification.browser_push_title).to eq 'Agendamento vencido'
+      expect(notification.browser_push_body).to eq 'Maria • Ligar'
+      expect(notification.identified_title).to eq 'Agendamento vencido'
+      expect(notification.identified_body).to eq 'Maria • Ligar'
+    end
+
+    it 'system_unread_count_for conta só avisos do sistema não lidos' do
+      user = create(:user)
+      account = create(:account)
+      create(:notification, user: user, account: account, notification_type: 'task_due_soon', read_at: nil)
+      create(:notification, user: user, account: account, notification_type: 'conversation_creation', read_at: nil)
+      expect(described_class.system_unread_count_for(user, account)).to eq 1
     end
   end
 end

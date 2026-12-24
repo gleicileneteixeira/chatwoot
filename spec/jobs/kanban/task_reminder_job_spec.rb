@@ -66,4 +66,8 @@ describe Kanban::TaskReminderJob do
     expect(future.reload.reminded_at).to be_nil
     expect(done.reload.reminded_at).to be_nil
   end
+  it 'a constante do job carrega pelo namespace Kanban (autoload)' do
+    expect(Kanban::TaskReminderJob).to eq described_class
+    expect(Kanban::DealTaskMessageJob).to be < ApplicationJob
+  end
 end

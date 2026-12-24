@@ -22,8 +22,15 @@ class Notification::PushNotificationService
 
   def user_subscribed_to_notification?
     notification_setting = notification_settings.find_by(account_id: notification.account.id)
+    if notification_setting.blank?
+      return true if notification.system?
+
+      Rails.logger.warn("Browser push skipped for #{user.email}: no notification setting for account #{notification.account.id}")
+      return false
+    end
     return true if notification_setting.public_send("push_#{notification.notification_type}?")
 
+    Rails.logger.info("Browser push skipped for #{user.email}: push_#{notification.notification_type} is off")
     false
   end
 
@@ -31,17 +38,69 @@ class Notification::PushNotificationService
     @conversation ||= notification.conversation
   end
 
+  # Estilo WhatsApp: título = contato, corpo = prévia, ícone da instalação e
+  # tag por conversa — mensagens novas da mesma conversa substituem/agrupam
+  # na mesma notificação em vez de empilhar uma por mensagem. O unread_count
+  # alimenta a bolinha no ícone do app (navigator.setAppBadge no sw.js).
   def push_message
+    return system_push_message if notification.system?
+
     {
       title: notification.browser_push_title,
       body: notification.browser_push_body,
-      tag: "#{notification.notification_type}_#{conversation.display_id}_#{notification.id}",
+      icon: push_icon,
+      badge: '/favicon-96x96.png',
+      tag: "conversation_#{conversation.account_id}_#{conversation.display_id}",
+      renotify: true,
+      unread_count: unread_count,
+      account_id: conversation.account_id,
+      conversation_id: conversation.display_id,
       url: push_url
     }
   end
 
+  # Logo da instalação quando é imagem raster (PNG/JPG); SVG não renderiza
+  # como ícone de notificação em vários navegadores, então cai no ícone
+  # padrão da instalação.
+  def push_icon
+    logo = GlobalConfigService.load('LOGO_THUMBNAIL', nil)
+    return logo if logo.present? && logo.match?(/\.(png|jpe?g|webp)(\?.*)?\z/i)
+
+    '/favicon-512x512.png'
+  end
+
+  # Bolinha do ícone/favicon/título: SÓ conversas pendentes de atendimento
+  # (abertas não lidas, mesma contagem da barra lateral). Aviso do sistema
+  # nunca entra aqui — misturar faz perder o controle de quem espera
+  # atendimento, que é a prioridade. Abrir a conversa baixa; só abrir o
+  # atalho não zera.
+  def unread_count
+    @unread_count ||= ::Conversations::UnreadCounts::Counter.new(account: notification.account, user: user).perform[:all_count]
+  rescue StandardError => e
+    Rails.logger.warn("Push badge count failed: #{e.message}")
+    @unread_count = 0
+  end
+
   def push_url
+    return notification.meta&.dig('url').presence || '/' if notification.system?
+
     app_account_conversation_url(account_id: conversation.account_id, id: conversation.display_id)
+  end
+
+  # Aviso do sistema: título/corpo/link do meta, ícone da instalação
+  # (favicon) e tag própria para agrupar sem empilhar.
+  def system_push_message
+    {
+      title: notification.push_message_title,
+      body: notification.push_message_body,
+      icon: push_icon,
+      badge: '/favicon-96x96.png',
+      tag: "system_#{notification.meta&.dig('dedupe_key')}",
+      renotify: true,
+      unread_count: unread_count,
+      account_id: notification.account_id,
+      url: push_url
+    }
   end
 
   def can_send_browser_push?(subscription)
@@ -90,6 +149,7 @@ class Notification::PushNotificationService
   end
 
   def send_fcm_push(subscription)
+    return if notification.system?
     return unless firebase_credentials_present?
     return unless subscription.fcm?
 
@@ -102,6 +162,7 @@ class Notification::PushNotificationService
   end
 
   def send_push_via_chatwoot_hub(subscription)
+    return if notification.system?
     return if firebase_credentials_present?
     return unless chatwoot_hub_enabled?
     return unless subscription.fcm?
@@ -110,6 +171,7 @@ class Notification::PushNotificationService
   end
 
   def send_viper_native_push(subscription)
+    return if notification.system?
     return unless native_push_enabled?
     return unless subscription.viper_native?
 
@@ -166,14 +228,17 @@ class Notification::PushNotificationService
 
   def fcm_notification
     {
-      title: notification.identified_title,
-      body: notification.identified_body
+      title: notification.push_message_title,
+      body: notification.push_message_body
     }
   end
 
   def fcm_android_options
     {
-      priority: 'high'
+      priority: 'high',
+      notification: {
+        notification_count: unread_count
+      }
     }
   end
 
@@ -182,6 +247,7 @@ class Notification::PushNotificationService
       payload: {
         aps: {
           sound: 'default',
+          badge: unread_count,
           category: Time.zone.now.to_i.to_s
         }
       }

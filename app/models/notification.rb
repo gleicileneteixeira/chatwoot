@@ -45,8 +45,18 @@ class Notification < ApplicationRecord
     participating_conversation_new_message: 5,
     sla_missed_first_response: 6,
     sla_missed_next_response: 7,
-    sla_missed_resolution: 8
+    sla_missed_resolution: 8,
+    # Avisos do sistema (não são conversa): caixa que falhou/desconectou e
+    # agendamento vencendo/vencido. Título/corpo/ícone/link vão no meta.
+    inbox_send_failed: 9,
+    inbox_disconnected: 10,
+    task_due_soon: 11,
+    task_overdue: 12,
+    lead_stale: 13,
+    deal_stale: 14
   }.freeze
+
+  SYSTEM_TYPES = %w[inbox_send_failed inbox_disconnected task_due_soon task_overdue lead_stale deal_stale].freeze
 
   enum notification_type: NOTIFICATION_TYPES
 
@@ -55,7 +65,16 @@ class Notification < ApplicationRecord
   after_destroy_commit :dispatch_destroy_event
   after_update_commit :dispatch_update_event
 
-  PRIMARY_ACTORS = ['Conversation'].freeze
+  PRIMARY_ACTORS = %w[Conversation Inbox Event Deal].freeze
+
+  def system?
+    SYSTEM_TYPES.include?(notification_type)
+  end
+
+  def self.system_unread_count_for(user, account)
+    where(user: user, account: account, read_at: nil,
+          notification_type: SYSTEM_TYPES.map { |t| notification_types[t] }).count
+  end
 
   def push_event_data
     # Secondary actor could be nil for cases like system assigning conversation
@@ -71,7 +90,12 @@ class Notification < ApplicationRecord
       last_activity_at: last_activity_at.to_i,
       snoozed_until: snoozed_until,
       meta: meta,
-      account_id: account_id
+      account_id: account_id,
+      # Para a janelinha com a aba aberta (tempo real): mesmo título/corpo do
+      # push do servidor e se este tipo está ligado nas preferências push.
+      browser_push_title: system? ? push_message_title : (primary_actor.present? ? browser_push_title : nil),
+      browser_push_body: system? ? push_message_body : (primary_actor.present? ? browser_push_body : nil),
+      push_enabled: user_subscribed_to_notification?('push')
     }
     payload.merge!(primary_actor_data) if primary_actor.present?
     payload
@@ -84,12 +108,18 @@ class Notification < ApplicationRecord
       notification_type: notification_type,
       primary_actor_id: primary_actor_id,
       primary_actor_type: primary_actor_type,
-      primary_actor: primary_actor.push_event_data.with_indifferent_access.slice('conversation_id', 'id')
+      primary_actor: primary_actor.respond_to?(:push_event_data) ? primary_actor.push_event_data.with_indifferent_access.slice('conversation_id', 'id') : { 'id' => primary_actor_id }
     }
   end
 
   # rubocop:disable Metrics/MethodLength
   def push_message_title
+    return meta&.dig('title').to_s if system?
+
+    # Grupo se identifica pelo nome do grupo (push do celular e lista);
+    # quem mandou continua no corpo/prévia.
+    return conversation_display_name if conversation&.group? && conversation_display_name.present?
+
     notification_title_map = {
       'conversation_creation' => 'notifications.notification_title.conversation_creation',
       'conversation_assignment' => 'notifications.notification_title.conversation_assignment',
@@ -116,6 +146,8 @@ class Notification < ApplicationRecord
   # rubocop:enable Metrics/MethodLength
 
   def push_message_body
+    return meta&.dig('body').to_s if system?
+
     case notification_type
     when 'conversation_creation', 'sla_missed_first_response'
       message_body(conversation.messages.first)
@@ -128,17 +160,31 @@ class Notification < ApplicationRecord
     end
   end
 
+  # Prévia da lista de notificações: última mensagem real da conversa
+  # (enviada ou recebida), para bater com o que está na tela da conversa.
+  # Diferente do push, que continua mostrando a mensagem recebida que
+  # disparou o aviso. Menção mantém o texto da menção.
+  def preview_message_body
+    return push_message_body if system? || notification_type == 'conversation_mention'
+
+    last_message = conversation.messages.chat.last
+    last_message ? message_body(last_message) : push_message_body
+  end
+
   # Título identificado, igual no push e na lista do sininho:
   # "Maria (@maria.cnh) • TikTok Comentário", "Maria (@maria.cnh) • TikTok DM".
   # TikTok sem tipo vindo da ponte cai para nome + nome da caixa, sem inventar
   # comentário/DM. Grupo continua pelo nome do grupo; demais canais, só o nome.
+  # Aviso do sistema continua título/corpo do meta (system?).
   def identified_title
+    return push_message_title if system?
     return conversation_display_name.presence || push_message_title if conversation.group?
 
     origin = tiktok_origin
     name = conversation_display_name.presence
-    name = "#{name} (#{origin.mention})" if name.present? && origin.mention.present? &&
-                                           !name.downcase.include?(origin.username.downcase)
+    if name.present? && origin.mention.present? && !name.downcase.include?(origin.username.downcase)
+      name = "#{name} (#{origin.mention})"
+    end
     suffix = origin.label
     suffix ||= conversation.inbox&.name if origin.tiktok?
     [name, suffix].compact_blank.join(' • ').presence || push_message_title
@@ -146,13 +192,11 @@ class Notification < ApplicationRecord
 
   # Corpo identificado: texto da mensagem; comentário junta o vídeo de origem.
   def identified_body
-    return push_message_body if conversation.group?
+    return push_message_body if system? || conversation.group?
 
     body = message_content(notification_message_actor)
     origin = tiktok_origin
-    if origin.comment? && origin.video_title.present?
-      body = "#{body} • Vídeo: #{origin.video_title}"
-    end
+    body = "#{body} • Vídeo: #{origin.video_title}" if origin.comment? && origin.video_title.present?
     body
   end
 
@@ -165,7 +209,7 @@ class Notification < ApplicationRecord
   end
 
   def conversation
-    primary_actor
+    primary_actor if primary_actor_type == 'Conversation'
   end
 
   private
@@ -175,7 +219,9 @@ class Notification < ApplicationRecord
   end
 
   def conversation_display_name
-    return conversation.group_title if conversation.group?
+    if conversation.group?
+      return conversation.group_title.presence || conversation.contact&.name
+    end
 
     conversation.contact&.name || conversation.contact&.phone_number || conversation.contact&.email
   end
@@ -207,9 +253,28 @@ class Notification < ApplicationRecord
 
     if content.present?
       transform_user_mention_content(content.truncate_words(10))
+    elsif attachments.present?
+      attachment_preview(actor, attachments.first)
     else
-      attachments.present? ? I18n.t('notifications.attachment') : I18n.t('notifications.no_content')
+      localized { I18n.t('notifications.no_content') }
     end
+  end
+
+  # Prévia por tipo de mídia, no idioma da usuária/conta: áudio vira
+  # "Áudio", não "Attachment" genérico em inglês.
+  def attachment_preview(actor, attachment)
+    type = actor.try(:content_type).to_s == 'sticker' ? 'sticker' : attachment.file_type.to_s
+    localized do
+      I18n.t("notifications.attachment_types.#{type}", default: I18n.t('notifications.attachment'))
+    end
+  end
+
+  def localized(&)
+    locale = user&.ui_settings&.dig('locale').presence || account&.locale
+    available = I18n.available_locales.map(&:to_s)
+    safe = available.include?(locale.to_s) ? locale.to_s : locale.to_s.split('_').first
+    safe = I18n.default_locale.to_s unless available.include?(safe)
+    I18n.with_locale(safe, &)
   end
 
   def process_notification_delivery
@@ -225,7 +290,7 @@ class Notification < ApplicationRecord
 
   def user_subscribed_to_notification?(delivery_type)
     notification_setting = user.notification_settings.find_by(account_id: account.id)
-    return false if notification_setting.blank?
+    return system? && delivery_type == 'push' if notification_setting.blank?
 
     # Check if the user has subscribed to the specified type of notification
     notification_setting.public_send("#{delivery_type}_#{notification_type}?")
@@ -259,14 +324,11 @@ class Notification < ApplicationRecord
 
   def primary_actor_data
     {
-      primary_actor: primary_actor&.push_event_data,
+      primary_actor: primary_actor.respond_to?(:push_event_data) ? primary_actor.push_event_data : { id: primary_actor_id, meta: {} },
       # TODO: Rename push_message_title to push_message_body
       push_message_title: push_message_body,
       push_message_body: push_message_body,
-      identified_title: identified_title,
-      identified_body: identified_body,
-      browser_push_title: browser_push_title,
-      browser_push_body: browser_push_body
+      preview_message_body: preview_message_body
     }
   end
 end
