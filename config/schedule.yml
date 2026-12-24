@@ -109,3 +109,11 @@ google_sync_job:
   cron: '*/15 * * * *'
   class: 'Google::SyncJob'
   queue: scheduled_jobs
+
+# executed every minute: resposta TikTok Lite presa em "enviando" sem
+# confirmação da ponte vira falha visível (inclusive as antigas,
+# criadas antes do timeout por mensagem da imagem 34)
+bridge_stuck_messages_sweep_job:
+  cron: '*/1 * * * *'
+  class: 'Messages::BridgeStuckMessagesSweepJob'
+  queue: scheduled_jobs
