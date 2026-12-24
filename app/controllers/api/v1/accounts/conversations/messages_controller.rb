@@ -39,7 +39,15 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
     service = Messages::StatusUpdateService.new(message, 'sent')
     service.perform
     message.update!(content_attributes: retry_content_attributes, source_id: nil)
-    ::SendReplyJob.perform_later(message.id)
+    if message.inbox&.tiktok_lite?
+      # Tentar de novo reusa a MESMA mensagem: redispara o webhook para a
+      # ponte (message_created, com reply_context) e abre novo prazo de
+      # confirmação. Sem duplicar conversa nem bolha.
+      redeliver_to_bridge(message)
+      Messages::BridgeDeliveryTimeoutJob.set(wait: Messages::BridgeDeliveryTimeoutJob::TIMEOUT).perform_later(message.id)
+    else
+      ::SendReplyJob.perform_later(message.id)
+    end
   rescue StandardError => e
     render_could_not_create_error(e.message)
   end
@@ -84,6 +92,14 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
   end
 
   private
+
+  def redeliver_to_bridge(message)
+    channel = message.inbox.channel
+    return if channel.webhook_url.blank?
+
+    payload = message.webhook_data.merge(event: 'message_created')
+    WebhookJob.perform_later(channel.webhook_url, payload, :api_inbox_webhook, secret: channel.secret)
+  end
 
   def message
     @message ||= @conversation.messages.find(permitted_params[:id])

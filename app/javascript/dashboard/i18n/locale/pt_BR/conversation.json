@@ -435,7 +435,7 @@
     "NATIVE_APP": "Aplicativo nativo",
     "NATIVE_APP_ADVISORY": "Esta mensagem foi enviada a partir do aplicativo nativo. Responda pelo Chatwoot para manter a janela de mensagens ativa.",
     "SEND_FAILED": "Não foi possível enviar a mensagem! Tente novamente",
-    "TRY_AGAIN": "tentar novamente",
+    "TRY_AGAIN": "Tentar de novo",
     "ASSIGNMENT": {
       "SELECT_AGENT": "selecionar Agente",
       "REMOVE": "Excluir",

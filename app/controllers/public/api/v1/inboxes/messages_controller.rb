@@ -12,6 +12,18 @@ class Public::Api::V1::Inboxes::MessagesController < Public::Api::V1::InboxesCon
   end
 
   def update
+    # Confirmação de entrega da ponte (caixa Lite/API): status
+    # delivered/read confirma; failed traz o motivo em external_error,
+    # que aparece na bolha para a atendente. source_id é o id na ponte.
+    if params[:status].present?
+      return render json: { error: 'status update is only allowed for outgoing messages' }, status: :unprocessable_entity unless @message.outgoing?
+      return render json: { error: 'invalid status' }, status: :unprocessable_entity unless %w[sent delivered read failed].include?(params[:status])
+
+      Messages::StatusUpdateService.new(@message, params[:status], params[:external_error]).perform
+      @message.update!(source_id: params[:source_id]) if params[:source_id].present?
+      return
+    end
+
     render json: { error: 'You cannot update the CSAT survey after 14 days' }, status: :unprocessable_entity and return if check_csat_locked
 
     @message.update!(message_update_params)

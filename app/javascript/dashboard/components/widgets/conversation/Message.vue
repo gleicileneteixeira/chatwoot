@@ -639,18 +639,16 @@ export default {
     :class="[alignBubble]"
   >
     <div :class="wrapClass">
-      <div
-        v-if="
-          isFailed && !data.source_id && !hasOneDayPassed && !isAnEmailInbox
-        "
-        class="message-failed--alert"
-      >
+      <div v-if="isFailed" class="message-failed--alert">
+        <!-- Falha visível com motivo, nunca só borda vermelha/"Enviando". -->
+        <span class="message-failed--reason">{{ errorMessageTooltip }}</span>
         <NextButton
-          v-tooltip.top-end="$t('CONVERSATION.TRY_AGAIN')"
+          v-if="!data.source_id && !isAnEmailInbox"
           ghost
           xs
           ruby
           icon="i-lucide-refresh-ccw"
+          :label="$t('CONVERSATION.TRY_AGAIN')"
           @click="retrySendMessage"
         />
       </div>
@@ -941,7 +939,11 @@ export default {
 }
 
 .message-failed--alert {
-  @apply text-red-900 dark:text-red-900 flex-grow text-right mt-1 mr-1 mb-0 ml-0;
+  @apply text-red-900 dark:text-red-900 flex flex-col items-end gap-1 flex-grow text-right mt-1 mr-1 mb-0 ml-0;
+}
+
+.message-failed--reason {
+  @apply text-xs font-medium;
 }
 
 li.left,

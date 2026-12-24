@@ -356,6 +356,7 @@ class Message < ApplicationRecord
     set_conversation_activity
     dispatch_create_events
     send_reply
+    schedule_bridge_delivery_timeout
     execute_message_template_hooks
     update_contact_activity
     enqueue_link_preview
@@ -438,6 +439,15 @@ class Message < ApplicationRecord
     end
 
     send_update_event
+  end
+
+  # Resposta em caixa TikTok Lite só é "enviada" quando a ponte confirma.
+  # Sem confirmação em 60s, vira falha visível com motivo (ver job).
+  def schedule_bridge_delivery_timeout
+    return if private? || !outgoing?
+    return unless inbox&.tiktok_lite?
+
+    Messages::BridgeDeliveryTimeoutJob.set(wait: Messages::BridgeDeliveryTimeoutJob::TIMEOUT).perform_later(id)
   end
 
   def send_reply
