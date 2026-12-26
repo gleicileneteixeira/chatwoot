@@ -386,13 +386,11 @@ export const showLocalNotification = async notification => {
   // Janelinha só de mensagem recebida (message_type 0): saída pelo chat,
   // celular ou automação nunca sobe aviso. O servidor já barra na origem;
   // aqui é a trava para notificação criada por outro caminho.
-  const isNewMessageNotification = [
-    'assigned_conversation_new_message',
-    'participating_conversation_new_message',
-  ].includes(notification.notification_type);
+  // Vale para qualquer tipo de aviso (atribuição, criação, menção):
+  // se a mensagem do aviso não é recebida, não sobe pop-up.
   if (
-    isNewMessageNotification &&
     notification.secondary_actor &&
+    'message_type' in notification.secondary_actor &&
     notification.secondary_actor.message_type !== 0
   ) {
     return false;

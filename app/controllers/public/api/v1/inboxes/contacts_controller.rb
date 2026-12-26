@@ -5,6 +5,11 @@ class Public::Api::V1::Inboxes::ContactsController < Public::Api::V1::InboxesCon
   def show; end
 
   def create
+    if tiktok_lite_inbox?
+      return reject_robot_notice if ::Conversations::TiktokIngressGuard.robot_notice?(params[:name])
+      return reject_without_identifier unless ::Conversations::TiktokIngressGuard.identifier_present?(params[:additional_attributes], params)
+    end
+
     source_id = params[:source_id] || SecureRandom.uuid
     @contact_inbox = ::ContactInboxWithContactBuilder.new(
       source_id: source_id,
@@ -48,6 +53,27 @@ class Public::Api::V1::Inboxes::ContactsController < Public::Api::V1::InboxesCon
   end
 
   def permitted_params
-    params.permit(:identifier, :identifier_hash, :email, :name, :avatar_url, :phone_number, :bsuid, :whatsapp_username, custom_attributes: {})
+    params.permit(:identifier, :identifier_hash, :email, :name, :avatar_url, :phone_number, :bsuid, :whatsapp_username,
+                  custom_attributes: {},
+                  additional_attributes: [:tiktok_username, :username, :tiktok_user_id, :user_id, :tiktok_chat_id, :chat_id, :tiktok_conversation_url, :conversation_url,
+                                          { social_profiles: [:tiktok] }])
+  end
+
+  def tiktok_lite_inbox?
+    @inbox_channel.inbox&.tiktok_lite?
+  end
+
+  def reject_robot_notice
+    render json: ::Conversations::TiktokIngressGuard.reject!(
+      inbox: @inbox_channel.inbox, reason: 'robot_notice',
+      detail: 'Leitura/status do robô não cria contato nem conversa.'
+    ), status: :unprocessable_entity
+  end
+
+  def reject_without_identifier
+    render json: ::Conversations::TiktokIngressGuard.reject!(
+      inbox: @inbox_channel.inbox, reason: 'missing_tiktok_identifier',
+      detail: 'Informe tiktok_username, tiktok_user_id ou tiktok_chat_id em additional_attributes; sem identificador não criamos contato.'
+    ), status: :unprocessable_entity
   end
 end

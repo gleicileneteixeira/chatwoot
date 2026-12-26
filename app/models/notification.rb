@@ -150,11 +150,12 @@ class Notification < ApplicationRecord
 
     case notification_type
     when 'conversation_creation', 'sla_missed_first_response'
-      message_body(conversation.messages.first)
+      message_body(conversation.messages.incoming.first)
     when 'assigned_conversation_new_message', 'participating_conversation_new_message', 'conversation_mention'
-      message_body(secondary_actor)
+      # Notificação só de recebimento: saída nunca vira texto de aviso.
+      secondary_actor.is_a?(Message) && !secondary_actor.incoming? ? '' : message_body(secondary_actor)
     when 'conversation_assignment', 'sla_missed_next_response', 'sla_missed_resolution'
-      message_body((conversation.messages.incoming.last || conversation.messages.outgoing.last))
+      message_body(conversation.messages.incoming.last)
     else
       ''
     end
@@ -229,11 +230,11 @@ class Notification < ApplicationRecord
   def notification_message_actor
     case notification_type
     when 'conversation_creation', 'sla_missed_first_response'
-      conversation.messages.first
+      conversation.messages.incoming.first
     when 'assigned_conversation_new_message', 'participating_conversation_new_message', 'conversation_mention'
       secondary_actor
     when 'conversation_assignment', 'sla_missed_next_response', 'sla_missed_resolution'
-      conversation.messages.incoming.last || conversation.messages.outgoing.last
+      conversation.messages.incoming.last
     end
   end
 

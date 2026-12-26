@@ -14,6 +14,8 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
   end
 
   def create
+    return render_tiktok_without_identifier if tiktok_reply_without_identifier? && !params[:private]
+
     user = Current.user || @resource
     mb = Messages::MessageBuilder.new(user, @conversation, params)
     @message = mb.perform
@@ -35,6 +37,7 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
 
   def retry
     return if message.blank?
+    return render_tiktok_without_identifier if tiktok_reply_without_identifier?
 
     service = Messages::StatusUpdateService.new(message, 'sent')
     service.perform
@@ -92,6 +95,22 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
   end
 
   private
+
+  # Conversa antiga sem identificador do TikTok não recebe resposta:
+  # sem @/id/chat id não é seguro adivinhar o destinatário, e nada é
+  # entregue à ponte. Nota privada continua livre (nunca vai ao TikTok).
+  def tiktok_reply_without_identifier?
+    return false unless @conversation.inbox&.tiktok_lite?
+
+    !::Conversations::TiktokOrigin.from(@conversation).identified?
+  end
+
+  def render_tiktok_without_identifier
+    Rails.logger.warn("[TiktokIngressGuard] resposta bloqueada conversation_id=#{@conversation.id} motivo=missing_tiktok_identifier")
+    render json: { error: 'Esta conversa não tem identificador do TikTok (@, id ou chat id), então não é seguro responder. ' \
+                          'Aguarde a pessoa mandar uma DM identificada.' },
+           status: :unprocessable_entity
+  end
 
   def redeliver_to_bridge(message)
     channel = message.inbox.channel

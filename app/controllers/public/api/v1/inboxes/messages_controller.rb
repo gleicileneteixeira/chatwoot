@@ -6,6 +6,15 @@ class Public::Api::V1::Inboxes::MessagesController < Public::Api::V1::InboxesCon
   end
 
   def create
+    if @conversation.inbox&.tiktok_lite?
+      return reject_robot_notice if ::Conversations::TiktokIngressGuard.robot_notice?(permitted_params[:content])
+
+      identified = ::Conversations::TiktokIngressGuard.identifier_present?(
+        params[:additional_attributes], @conversation.additional_attributes, @conversation.contact&.additional_attributes
+      )
+      return reject_without_identifier unless identified
+    end
+
     @message = @conversation.messages.new(message_params)
     build_attachment
     @message.save!
@@ -61,7 +70,24 @@ class Public::Api::V1::Inboxes::MessagesController < Public::Api::V1::InboxesCon
   end
 
   def permitted_params
-    params.permit(:content, :echo_id)
+    params.permit(:content, :echo_id,
+                  additional_attributes: [:tiktok_kind, :kind, :type, :tiktok_username, :username, :tiktok_user_id, :user_id,
+                                          :tiktok_chat_id, :chat_id, :tiktok_conversation_url, :conversation_url, :tiktok_comment_id, :comment_id, :tiktok_video_id,
+                                          :video_id, :tiktok_video_title, :video_title, :tiktok_video_url, :video_url])
+  end
+
+  def reject_robot_notice
+    render json: ::Conversations::TiktokIngressGuard.reject!(
+      inbox: @conversation.inbox, reason: 'robot_notice',
+      detail: 'Leitura/status do robô não cria mensagem nem conversa.'
+    ), status: :unprocessable_entity
+  end
+
+  def reject_without_identifier
+    render json: ::Conversations::TiktokIngressGuard.reject!(
+      inbox: @conversation.inbox, reason: 'missing_tiktok_identifier',
+      detail: 'Informe tiktok_username, tiktok_user_id ou tiktok_chat_id; sem identificador não aceitamos a mensagem.'
+    ), status: :unprocessable_entity
   end
 
   def set_message
@@ -75,7 +101,8 @@ class Public::Api::V1::Inboxes::MessagesController < Public::Api::V1::InboxesCon
       content: permitted_params[:content],
       inbox_id: @conversation.inbox_id,
       echo_id: permitted_params[:echo_id],
-      message_type: :incoming
+      message_type: :incoming,
+      additional_attributes: permitted_params[:additional_attributes]&.to_h || {}
     }
   end
 

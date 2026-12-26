@@ -35,13 +35,33 @@ RSpec.describe 'Public Inbox Contacts API', type: :request do
         expect(Whatsapp::Unoapi::GroupParticipantContactMerger).not_to receive(:new)
 
         post "/public/api/v1/inboxes/#{tiktok_lite_channel.identifier}/contacts",
-             params: { source_id: 'tiktok-user-1', name: 'TikTok User' }
+             params: { source_id: 'tiktok-user-1', name: 'TikTok User',
+                       additional_attributes: { tiktok_username: 'tiktok.user', tiktok_chat_id: 'chat-1' } }
 
         expect(response).to have_http_status(:success)
         created = tiktok_lite_inbox.contact_inboxes.find_by(source_id: 'tiktok-user-1')
         expect(created).to be_present
         expect(created.contact.name).to eq 'TikTok User'
         expect(response.parsed_body['source_id']).to eq 'tiktok-user-1'
+        expect(created.contact.additional_attributes['tiktok_username']).to eq 'tiktok.user'
+      end
+
+      it 'rejeita aviso de leitura do robô sem criar contato' do
+        expect do
+          post "/public/api/v1/inboxes/#{tiktok_lite_channel.identifier}/contacts",
+               params: { name: 'ATTO: leu lista de conversas 00:15:54' }
+        end.not_to change(Contact, :count)
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['error']).to eq 'robot_notice'
+      end
+
+      it 'rejeita contato sem identificador do TikTok' do
+        expect do
+          post "/public/api/v1/inboxes/#{tiktok_lite_channel.identifier}/contacts",
+               params: { name: 'Ooiii' }
+        end.not_to change(Contact, :count)
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['error']).to eq 'missing_tiktok_identifier'
       end
     end
 

@@ -121,11 +121,22 @@ class ContactInboxWithContactBuilder
       bsuid: missing_attribute(contact.bsuid, contact_attributes[:bsuid]),
       whatsapp_username: changed_attribute(contact.whatsapp_username, contact_attributes[:whatsapp_username]),
       phone_number: missing_attribute(contact.phone_number, contact_attributes[:phone_number]),
-      name: missing_attribute(contact.name, contact_attributes[:name])
+      name: missing_attribute(contact.name, contact_attributes[:name]),
+      additional_attributes: merged_additional_attributes(contact)
     }.compact
 
     sanitize_contact_email(contact) if attrs.present?
     update_contact(contact, attrs) if attrs.present?
+  end
+
+  # Identidade (ex.: tiktok_username/chat id) que chega numa entrada
+  # posterior é gravada no contato existente, sem apagar o que já tinha.
+  def merged_additional_attributes(contact)
+    incoming = contact_attributes[:additional_attributes]
+    incoming = incoming.to_h if incoming.respond_to?(:to_h)
+    return nil if incoming.blank?
+
+    (contact.additional_attributes || {}).deep_merge(incoming.deep_stringify_keys)
   end
 
   def update_contact(contact, attrs)

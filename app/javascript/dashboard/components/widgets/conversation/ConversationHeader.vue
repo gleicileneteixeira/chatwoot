@@ -125,8 +125,17 @@ const tiktokOrigin = computed(() => {
       : kind === 'dm'
         ? 'TikTok DM'
         : null;
+  const conversationUrl =
+    attrs.tiktok_conversation_url || attrs.conversation_url || null;
   return {
     mention: username ? `@${username}` : null,
+    // Plano B: clicar no símbolo cai direto na conversa da pessoa no
+    // TikTok (link guardado pela ponte/extensão). Sem link direto
+    // guardado, perfil é o último recurso; sem @, nenhum link quebrado.
+    openUrl:
+      conversationUrl ||
+      (username ? `https://www.tiktok.com/@${username}` : null),
+    openIsDirect: !!conversationUrl,
     label,
     videoTitle: attrs.tiktok_video_title || attrs.video_title || null,
     videoUrl: attrs.tiktok_video_url || attrs.video_url || null,
@@ -217,6 +226,26 @@ const copyConversationId = async () => {
           </span>
           <template v-if="tiktokOrigin">
             <span>•</span>
+            <a
+              v-if="tiktokOrigin.openUrl"
+              :href="tiktokOrigin.openUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-medium hover:text-n-slate-12"
+              :title="
+                tiktokOrigin.openIsDirect
+                  ? 'Abrir conversa no TikTok'
+                  : 'Abrir perfil no TikTok'
+              "
+              :aria-label="
+                tiktokOrigin.openIsDirect
+                  ? 'Abrir conversa no TikTok'
+                  : 'Abrir perfil no TikTok'
+              "
+            >
+              ♪ TikTok
+            </a>
+            <span v-if="tiktokOrigin.openUrl && tiktokOrigin.mention">•</span>
             <span v-if="tiktokOrigin.mention">{{ tiktokOrigin.mention }}</span>
             <span v-if="tiktokOrigin.mention && tiktokOrigin.label">•</span>
             <span v-if="tiktokOrigin.label">{{ tiktokOrigin.label }}</span>

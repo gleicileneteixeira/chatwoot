@@ -24,7 +24,7 @@ module Conversations
     DM_VALUES = %w[dm direct direct_message private privado mensagem].freeze
     COMMENT_VALUES = %w[comment comments comentario comentário].freeze
 
-    attr_reader :kind, :username, :comment_id, :video_id, :video_title, :video_url
+    attr_reader :kind, :username, :comment_id, :video_id, :video_title, :video_url, :chat_id, :user_id, :conversation_url
 
     def self.from(conversation, message = nil)
       new(conversation, message)
@@ -46,10 +46,23 @@ module Conversations
       @video_id = first_present(%w[tiktok_video_id video_id])
       @video_title = first_present(%w[tiktok_video_title video_title])
       @video_url = first_present(%w[tiktok_video_url video_url])
+      @chat_id = first_present(%w[tiktok_chat_id chat_id])
+      @user_id = first_present(%w[tiktok_user_id user_id tiktok_id])
+      # Link direto da conversa no TikTok, guardado pela ponte/extensão
+      # ao ler a DM. Sem ele não há URL pública provada por chat_id:
+      # o clique cai no perfil como último recurso.
+      @conversation_url = first_present(%w[tiktok_conversation_url conversation_url])
     end
 
     def tiktok?
       CHANNEL_TYPES.include?(@conversation&.inbox&.channel_type) || kind.present?
+    end
+
+    # Identidade suficiente para responder com segurança: @, id do
+    # usuário ou id da conversa. Sem isso, conversa antiga não recebe
+    # resposta (não é seguro adivinhar o destinatário).
+    def identified?
+      username.present? || user_id.present? || chat_id.present?
     end
 
     def comment?
@@ -85,7 +98,10 @@ module Conversations
         comment_id: comment_id,
         video_id: video_id,
         video_title: video_title,
-        video_url: video_url
+        video_url: video_url,
+        chat_id: chat_id,
+        user_id: user_id,
+        conversation_url: conversation_url
       }.compact.presence
     end
 

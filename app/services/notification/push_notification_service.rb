@@ -4,6 +4,9 @@ class Notification::PushNotificationService
   pattr_initialize [:notification!]
 
   def perform
+    # Notificação só de mensagem de recebimento: saída da atendente
+    # (chat, celular ou automação) nunca gera push/pop-up para ela.
+    return if notification.secondary_actor.is_a?(Message) && !notification.secondary_actor.incoming?
     return unless user_subscribed_to_notification?
 
     notification_subscriptions.each do |subscription|
