@@ -14,7 +14,10 @@ Rails.application.routes.draw do
   if ActiveModel::Type::Boolean.new.cast(ENV.fetch('CW_API_ONLY_SERVER', false))
     root to: 'api#index'
   else
-    root to: 'dashboard#index'
+    # ATTO CRM: raiz publica (landing) para visitante; logado vai ao sistema.
+    root to: 'public_pages#landing'
+    get '/privacidade', to: 'public_pages#privacy', as: :atto_privacy
+    get '/termos', to: 'public_pages#terms', as: :atto_terms
 
     get '/app', to: 'dashboard#index'
     get '/app/*params', to: 'dashboard#index'

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= @page_title %></title>
+  <meta name="description" content="<%= @page_description %>">
+  <meta property="og:title" content="<%= @page_title %>">
+  <meta property="og:description" content="<%= @page_description %>">
+  <meta property="og:type" content="website">
+  <style>
+    :root{--azul:#2563eb;--roxo:#7c3aed;--fundo:#0b1020;--cartao:#141a30;--texto:#f4f6ff;--suave:#b9c2e0}
+    @media (prefers-color-scheme: light){:root{--fundo:#f6f7ff;--cartao:#ffffff;--texto:#141a30;--suave:#45507a}}
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fundo);color:var(--texto);line-height:1.55}
+    header,footer{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;max-width:1080px;margin:0 auto;padding:18px 20px}
+    .logo{font-weight:800;font-size:22px;background:linear-gradient(90deg,var(--azul),var(--roxo));-webkit-background-clip:text;background-clip:text;color:transparent}
+    nav a{color:var(--texto);text-decoration:none;margin-left:18px}
+    .botao{display:inline-block;background:linear-gradient(90deg,var(--azul),var(--roxo));color:#fff!important;padding:12px 22px;border-radius:999px;font-weight:700;text-decoration:none;box-shadow:0 0 24px rgba(124,58,237,.45)}
+    main{max-width:1080px;margin:0 auto;padding:24px 20px 56px}
+    h1{font-size:clamp(32px,6vw,54px);line-height:1.12;margin:28px 0 14px}
+    .apoio{color:var(--suave);font-size:19px;max-width:640px}
+    .selos{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+    .selo{border:1px solid var(--roxo);border-radius:999px;padding:6px 14px}
+    .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:28px 0}
+    .cartao{background:var(--cartao);border-radius:16px;padding:20px}
+    .cartao p{color:var(--suave)}
+    footer{border-top:1px solid rgba(124,58,237,.35);color:var(--suave)}
+    footer a{color:var(--texto)}
+    .texto{max-width:760px}.texto h2{margin-top:32px}
+  </style>
+</head>
+<body>
+  <header>
+    <a class="logo" href="/">ATTO CRM</a>
+    <nav>
+      <a href="/#recursos">Recursos</a>
+      <a href="/#como-funciona">Como funciona</a>
+      <a class="botao" href="/app/login">Área de membros</a>
+    </nav>
+  </header>
+  <main><%= yield %></main>
+  <footer>
+    <span>ATTO CRM</span>
+    <span>
+      <a href="/privacidade">Privacidade</a> ·
+      <a href="/termos">Termos</a> ·
+      <a href="/app/login">Área de membros</a>
+      <!-- CONTATO_PUBLICO: definir com a Gleice (e-mail ou WhatsApp comercial) -->
+    </span>
+  </footer>
+</body>
+</html>
