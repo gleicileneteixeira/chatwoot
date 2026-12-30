@@ -35,8 +35,24 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // Cor da coluna (hex): borda e cabeçalho claro do card.
+  stageColor: {
+    type: String,
+    default: '',
+  },
 });
 
+const cardBorderStyle = computed(() =>
+  props.stageColor ? { borderColor: props.stageColor } : undefined
+);
+const cardHeaderStyle = computed(() =>
+  props.stageColor
+    ? {
+        backgroundColor: `color-mix(in srgb, ${props.stageColor} 22%, white)`,
+        color: '#0f172a',
+      }
+    : undefined
+);
 const emit = defineEmits([
   'open',
   'toggle-select',
@@ -205,7 +221,8 @@ const attributeItems = computed(() =>
   <div
     role="button"
     tabindex="0"
-    class="group relative cursor-pointer focus-within:z-30 rounded-lg border border-slate-200 bg-white p-2 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
+    class="group relative cursor-pointer focus-within:z-30 rounded-lg border-2 border-slate-200 bg-white p-2 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
+    :style="cardBorderStyle"
     :class="selected ? 'ring-2 ring-violet-400 dark:ring-violet-500' : ''"
     @click="emit('open', conversation)"
     @keydown.enter="emit('open', conversation)"
@@ -214,7 +231,8 @@ const attributeItems = computed(() =>
       segurar aqui e arrastar move o card; clicar na mensagem ou no
       "Ler mais" abre a janela flutuante, sem arrastar. -->
     <div
-      class="card-drag-handle flex cursor-grab items-start gap-2 active:cursor-grabbing"
+      class="card-drag-handle -mx-1 -mt-1 flex cursor-grab items-start gap-2 rounded-t-lg px-1 pt-1 active:cursor-grabbing"
+      :style="cardHeaderStyle"
       :title="t('KANBAN.DRAG_BY_NAME')"
     >
       <input
@@ -242,14 +260,15 @@ const attributeItems = computed(() =>
       <div class="min-w-0 flex-1">
         <div class="flex min-h-9 items-center justify-between gap-2">
           <h4
-            class="min-w-0 truncate text-sm font-semibold leading-tight text-slate-900 dark:text-white"
+            class="min-w-0 break-words text-sm font-semibold leading-tight text-slate-900 dark:text-white"
+            :style="stageColor ? { color: '#0f172a' } : undefined"
           >
             <ContactHovercard
               :contact-id="sender.id"
               :contact-name="contactName"
               :conversation-display-id="conversation.id"
             >
-              <span class="truncate">{{ contactName }}</span>
+              <span class="break-words">{{ contactName }}</span>
             </ContactHovercard>
           </h4>
           <div class="flex shrink-0 items-center gap-1.5">

@@ -57,41 +57,49 @@ const STAGE_COLOR_STYLES = [
     column: 'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200 dark:border-violet-900',
     header: 'bg-violet-200 border-violet-400 text-slate-900',
     badge: 'bg-violet-500 text-white',
+    hex: '#8b5cf6',
   },
   {
     column: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
     header: 'bg-amber-200 border-amber-400 text-slate-900',
     badge: 'bg-amber-700 text-white',
+    hex: '#f59e0b',
   },
   {
     column: 'bg-blue-50/70 dark:bg-blue-950/25 border-blue-200 dark:border-blue-900',
     header: 'bg-blue-200 border-blue-400 text-slate-900',
     badge: 'bg-blue-700 text-white',
+    hex: '#3b82f6',
   },
   {
     column: 'bg-green-50/70 dark:bg-green-950/25 border-green-200 dark:border-green-900',
     header: 'bg-green-200 border-green-400 text-slate-900',
     badge: 'bg-green-600 text-white',
+    hex: '#22c55e',
   },
   {
     column: 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
     header: 'bg-rose-200 border-rose-400 text-slate-900',
     badge: 'bg-rose-700 text-white',
+    hex: '#f43f5e',
   },
   {
     column: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
     header: 'bg-teal-200 border-teal-400 text-slate-900',
     badge: 'bg-teal-700 text-white',
+    hex: '#14b8a6',
   },
   {
     column: 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900',
     header: 'bg-pink-200 border-pink-400 text-slate-900',
     badge: 'bg-pink-700 text-white',
+    hex: '#ec4899',
   },
   {
     column: 'bg-indigo-50/70 dark:bg-indigo-950/25 border-indigo-200 dark:border-indigo-900',
     header: 'bg-indigo-200 border-indigo-400 text-slate-900',
     badge: 'bg-indigo-600 text-white',
+    hex: '#6366f1',
   },
 ];
 const stageStyle = index =>
@@ -362,6 +370,7 @@ const confirmRenameStage = stage => {
         <template #item="{ element }">
           <div :data-deal-id="element.id" @click="$emit('select-deal', element)">
             <DealCard
+              :stage-color="stageStyle(stageIndex).hex"
               :deal="element"
               :card-display="cardDisplay"
               :custom-field-definitions="customFieldDefinitions"

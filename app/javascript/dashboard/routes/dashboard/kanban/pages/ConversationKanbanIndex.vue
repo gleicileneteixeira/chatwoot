@@ -81,48 +81,56 @@ const FIXED_COLOR_STYLES = {
     header: 'bg-violet-200 border-violet-400 text-slate-900',
     badge: 'bg-violet-500 text-white',
     swatch: 'bg-violet-200 border-violet-400',
+    hex: '#8b5cf6',
   },
   amber: {
     column: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
     header: 'bg-amber-200 border-amber-400 text-slate-900',
     badge: 'bg-amber-700 text-white',
     swatch: 'bg-amber-200 border-amber-400',
+    hex: '#f59e0b',
   },
   blue: {
     column: 'bg-blue-50/70 dark:bg-blue-950/25 border-blue-200 dark:border-blue-900',
     header: 'bg-blue-200 border-blue-400 text-slate-900',
     badge: 'bg-blue-700 text-white',
     swatch: 'bg-blue-200 border-blue-400',
+    hex: '#3b82f6',
   },
   green: {
     column: 'bg-green-50/70 dark:bg-green-950/25 border-green-200 dark:border-green-900',
     header: 'bg-green-200 border-green-400 text-slate-900',
     badge: 'bg-green-600 text-white',
     swatch: 'bg-green-200 border-green-400',
+    hex: '#22c55e',
   },
   rose: {
     column: 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
     header: 'bg-rose-200 border-rose-400 text-slate-900',
     badge: 'bg-rose-700 text-white',
     swatch: 'bg-rose-200 border-rose-400',
+    hex: '#f43f5e',
   },
   teal: {
     column: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
     header: 'bg-teal-200 border-teal-400 text-slate-900',
     badge: 'bg-teal-700 text-white',
     swatch: 'bg-teal-200 border-teal-400',
+    hex: '#14b8a6',
   },
   pink: {
     column: 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900',
     header: 'bg-pink-200 border-pink-400 text-slate-900',
     badge: 'bg-pink-700 text-white',
     swatch: 'bg-pink-200 border-pink-400',
+    hex: '#ec4899',
   },
   indigo: {
     column: 'bg-indigo-50/70 dark:bg-indigo-950/25 border-indigo-200 dark:border-indigo-900',
     header: 'bg-indigo-200 border-indigo-400 text-slate-900',
     badge: 'bg-indigo-600 text-white',
     swatch: 'bg-indigo-200 border-indigo-400',
+    hex: '#6366f1',
   },
 };
 const DEFAULT_FIXED_COLORS = {
@@ -135,6 +143,10 @@ const fixedColumnColors = ref({ ...DEFAULT_FIXED_COLORS });
 const fixedStyle = status =>
   FIXED_COLOR_STYLES[fixedColumnColors.value[status]] ||
   FIXED_COLOR_STYLES[DEFAULT_FIXED_COLORS[status]];
+const cardStageColor = status =>
+  isCustomKey(status)
+    ? columnDescriptor(status).custom?.color || ''
+    : fixedStyle(status).hex || '';
 const applyFixedColumnColors = colors => {
   if (!colors || typeof colors !== 'object') return;
   fixedColumnColors.value = { ...DEFAULT_FIXED_COLORS, ...colors };
@@ -2048,6 +2060,7 @@ const onBulkAssignTeam = team =>
         >
           <template #item="{ element: conversation }">
             <ConversationKanbanCard
+              :stage-color="cardStageColor(status)"
               :conversation="conversation"
               :inbox="inboxById(conversation.inbox_id)"
               :account-labels="accountLabels"

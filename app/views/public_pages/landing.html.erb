@@ -1,6 +1,233 @@
+<%# Landing animada aprovada (história, celular, kanbans, Hub/agente). %>
+<style>
+    :root{--azul:#2563eb;--roxo:#7c3aed;--fundo:#0b1020;--cartao:#141a30;--texto:#f4f6ff;--suave:#b9c2e0}
+    @media (prefers-color-scheme: light){:root{--fundo:#f6f7ff;--cartao:#ffffff;--texto:#141a30;--suave:#45507a}}
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fundo);color:var(--texto);line-height:1.55}
+    header,footer{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;max-width:1080px;margin:0 auto;padding:18px 20px}
+    .logo{font-weight:800;font-size:22px;background:linear-gradient(90deg,var(--azul),var(--roxo));-webkit-background-clip:text;background-clip:text;color:transparent}
+    nav a{color:var(--texto);text-decoration:none;margin-left:18px}
+    .botao{display:inline-block;background:linear-gradient(90deg,var(--azul),var(--roxo));color:#fff!important;padding:12px 22px;border-radius:999px;font-weight:700;text-decoration:none;box-shadow:0 0 24px rgba(124,58,237,.45)}
+    main{max-width:1080px;margin:0 auto;padding:24px 20px 56px}
+    h1{font-size:clamp(32px,6vw,54px);line-height:1.12;margin:28px 0 14px}
+    .apoio{color:var(--suave);font-size:19px;max-width:640px}
+    .selos{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+    .selo{border:1px solid var(--roxo);border-radius:999px;padding:6px 14px}
+    .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:28px 0}
+    .cartao{background:var(--cartao);border-radius:16px;padding:20px}
+    .cartao p{color:var(--suave)}
+    footer{border-top:1px solid rgba(124,58,237,.35);color:var(--suave)}
+    footer a{color:var(--texto)}
+    .texto{max-width:760px}.texto h2{margin-top:32px}
+  
+nav button{background:none;border:0;color:var(--texto);font:inherit;cursor:pointer;margin-left:18px;padding:0}
+nav button.ativo{text-decoration:underline;text-underline-offset:5px;font-weight:700}
+.pagina{display:none}.pagina.ativa{display:block}
+.marcador{background:#facc15;color:#111827;padding:1px 7px;border-radius:6px;font-weight:700}
+.aviso{border:1px dashed #facc15;border-radius:12px;padding:12px 16px;margin:18px 0}
+a{color:var(--texto)}
+
+/* ===== Animações inspiradas no vídeo (mensagens subindo) — ATTO azul/roxo ===== */
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center}
+@media(max-width:820px){.hero{grid-template-columns:1fr}}
+.palco{position:relative;display:flex;justify-content:center;padding:26px 0 10px;overflow:visible}
+.orbe{position:absolute;width:340px;height:340px;border-radius:50%;top:50%;left:50%;
+ transform:translate(-50%,-54%);pointer-events:none;
+ background:radial-gradient(circle,transparent 52%,rgba(124,58,237,.35) 68%,transparent 72%),
+            radial-gradient(circle,transparent 60%,rgba(37,99,235,.30) 76%,transparent 80%);
+ animation:orbe-gira 26s linear infinite}
+.orbe::before,.orbe::after{content:"";position:absolute;inset:8%;border-radius:50%;
+ border:1.5px solid rgba(124,58,237,.45);transform:rotateX(62deg)}
+.orbe::after{inset:16%;border-color:rgba(37,99,235,.5);transform:rotateX(62deg) rotateZ(38deg)}
+@keyframes orbe-gira{to{transform:translate(-50%,-54%) rotate(360deg)}}
+.celular{position:relative;width:min(330px,88vw);background:#0d1328;border:1px solid rgba(124,58,237,.55);
+ border-radius:34px;padding:16px 14px 20px;box-shadow:0 24px 60px rgba(0,0,0,.45),0 0 44px rgba(124,58,237,.35);
+ animation:flutua 6s ease-in-out infinite}
+@keyframes flutua{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.cel-topo{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.08);color:#f4f6ff}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;
+ background:linear-gradient(135deg,var(--azul),var(--roxo))}
+.cel-topo small{display:block;color:#9fb0dd}
+.demo{margin-left:auto;font-size:11px;letter-spacing:.12em;color:#c4b5fd}
+.conversa{display:flex;flex-direction:column;gap:10px;padding-top:16px;min-height:300px}
+.bolha{max-width:86%;padding:10px 13px;border-radius:16px;font-size:15px;line-height:1.35;color:#f4f6ff;
+ opacity:0;animation:sobe 11s ease-in-out infinite}
+.bolha small{display:block;text-align:right;font-size:11px;opacity:.75;margin-top:3px}
+.bolha.cliente{align-self:flex-end;background:#14532d;border-bottom-right-radius:5px}
+.bolha.ia{align-self:flex-start;background:#1e2a4d;border:1px solid rgba(124,58,237,.5);border-bottom-left-radius:5px}
+.bolha.negocio{align-self:stretch;max-width:100%;background:linear-gradient(90deg,rgba(37,99,235,.25),rgba(124,58,237,.25));
+ border:1px dashed rgba(167,139,250,.7);text-align:center;font-weight:700}
+.b1{animation-delay:.4s}.b2{animation-delay:3.2s}.b3{animation-delay:5.6s}.b4{animation-delay:7.8s}
+@keyframes sobe{
+ 0%{opacity:0;transform:translateY(34px) scale(.94)}
+ 7%{opacity:1;transform:translateY(-3px) scale(1.015)}
+ 10%,88%{opacity:1;transform:translateY(0) scale(1)}
+ 96%,100%{opacity:0;transform:translateY(-10px) scale(.98)}}
+.digitando{align-self:flex-start;background:#1e2a4d;border-radius:16px;border-bottom-left-radius:5px;
+ padding:12px 16px;opacity:0;animation:sobe 11s ease-in-out infinite;animation-delay:2.1s}
+.digitando i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#c4b5fd;margin-right:4px;
+ animation:ponto 1s ease-in-out infinite}
+.digitando i:nth-child(2){animation-delay:.15s}.digitando i:nth-child(3){animation-delay:.3s;margin-right:0}
+@keyframes ponto{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-4px);opacity:1}}
+.revelar{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+.revelar.visivel{opacity:1;transform:none}
+.selo{animation:flutua 5s ease-in-out infinite}
+.selo:nth-child(2){animation-delay:.6s}.selo:nth-child(3){animation-delay:1.2s}.selo:nth-child(4){animation-delay:1.8s}
+.botao{transition:transform .2s ease,box-shadow .2s ease}
+.botao:hover{transform:translateY(-2px);box-shadow:0 0 36px rgba(124,58,237,.65)}
+@media (prefers-reduced-motion: reduce){
+ .orbe,.celular,.bolha,.digitando,.selo{animation:none!important}
+ .bolha{opacity:1}.digitando{display:none}
+ .revelar{opacity:1;transform:none;transition:none}
+ html{scroll-behavior:auto}}
+
+
+/* mockup celular realista + agente IA */
+.celular{width:min(340px,90vw);padding:11px;border-radius:48px;background:linear-gradient(145deg,#3a4152,#11151f 28%,#05070d 55%,#2b3242 82%,#0a0d14);border:1px solid #59637a;box-shadow:inset 0 0 0 2px #05070d,inset 0 0 0 3px rgba(255,255,255,.16),0 34px 70px rgba(0,0,0,.58),0 0 48px rgba(124,58,237,.38)}
+.celular::before,.celular::after{content:"";position:absolute;right:-3.5px;width:3.5px;border-radius:3px;background:linear-gradient(#6b7590,#202634)}
+.celular::before{top:150px;height:92px}.celular::after{top:255px;height:58px}
+.botoes-fisicos{position:absolute;left:-3.5px;top:132px;width:3.5px;height:118px;border-radius:3px;background:linear-gradient(#6b7590 0 28px,transparent 28px 42px,#6b7590 42px 78px,transparent 78px 88px,#6b7590 88px)}
+.tela{position:relative;overflow:hidden;border-radius:38px;background:radial-gradient(circle at 85% 0,rgba(124,58,237,.28),transparent 36%),linear-gradient(180deg,#101a35,#0a1020 58%,#0d1428);padding:38px 14px 18px;min-height:560px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.tela::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 18%,rgba(255,255,255,.13) 34%,rgba(255,255,255,.025) 43%,transparent 58%);mix-blend-mode:screen}
+.notch{position:absolute;z-index:3;top:9px;left:50%;transform:translateX(-50%);width:104px;height:25px;border-radius:999px;background:#02040a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.notch::after{content:"";position:absolute;right:15px;top:7px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#315a9e 0 18%,#0a1730 42%,#000 72%)}
+.statusbar{position:absolute;z-index:2;top:13px;left:24px;right:24px;display:flex;justify-content:space-between;color:#eef2ff;font-size:12px;font-weight:700}
+.statusbar .icones{letter-spacing:2px;font-size:11px}
+.barra-inicio{position:absolute;z-index:3;left:50%;bottom:7px;transform:translateX(-50%);width:118px;height:4px;border-radius:999px;background:rgba(255,255,255,.72)}
+.composer{position:relative;z-index:2;display:flex;align-items:center;gap:8px;margin-top:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:9px 11px;color:#aebadd;font-size:13px}
+.composer b{margin-left:auto;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:white;background:linear-gradient(135deg,var(--azul),var(--roxo))}
+.cel-topo,.conversa{position:relative;z-index:2}
+.agente-ia{margin:44px 0;padding:30px;border-radius:26px;background:linear-gradient(135deg,rgba(37,99,235,.18),rgba(124,58,237,.22));border:1px solid rgba(167,139,250,.45);box-shadow:0 0 42px rgba(124,58,237,.2)}
+.agente-ia h2{font-size:clamp(27px,4vw,40px);line-height:1.15;margin:8px 0 12px}
+.etiqueta{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#c4b5fd}
+
+/* avatar foto + conversa variada */
+.avatar-foto{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;object-position:center 28%;border:2px solid rgba(167,139,250,.9);box-shadow:0 0 0 3px rgba(124,58,237,.22),0 6px 16px rgba(0,0,0,.35)}
+.conversa{min-height:392px;gap:8px;padding-top:14px}
+.bolha{font-size:14px;padding:9px 12px;animation-duration:15s}
+.digitando{animation-duration:15s;animation-delay:2s;padding:10px 14px}
+.b1{animation-delay:.3s}.b2{animation-delay:3s}.b3{animation-delay:5.5s}.b4{animation-delay:8s}.b5{animation-delay:10.5s}.b6{animation-delay:12.7s}
+@keyframes sobe{0%{opacity:0;transform:translateY(34px) scale(.94)}5%{opacity:1;transform:translateY(-3px) scale(1.015)}8%,92%{opacity:1;transform:translateY(0) scale(1)}97%,100%{opacity:0;transform:translateY(-10px) scale(.98)}}
+.tela{min-height:640px}
+/* ilustração kanban negócios */
+.kanban-demo{position:relative;margin:20px 0 30px;padding:22px;border-radius:24px;background:linear-gradient(135deg,rgba(37,99,235,.14),rgba(124,58,237,.18));border:1px solid rgba(167,139,250,.42);overflow:hidden}
+.kanban-demo h3{margin:0 0 4px;font-size:22px}.kanban-demo>p{margin:0 0 18px;color:var(--suave)}
+.kanban-board{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.kanban-col{min-height:238px;padding:13px;border-radius:17px;background:rgba(10,16,32,.48);border:1px solid rgba(255,255,255,.1)}
+.kanban-col h4{margin:0 0 12px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#c4b5fd;display:flex;justify-content:space-between}
+.kanban-col h4 span{background:rgba(124,58,237,.35);border-radius:999px;padding:1px 8px;color:#fff}
+.deal-card{background:var(--cartao);color:var(--texto);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 10px 24px rgba(0,0,0,.22);border-left:4px solid var(--azul)}
+.deal-card strong{display:block;font-size:14px}.deal-card small{color:var(--suave);line-height:1.35;display:block;margin-top:3px}
+.deal-card.roxo{border-left-color:var(--roxo)}.deal-card.verde{border-left-color:#22c55e}
+.deal-card.movendo{position:relative;z-index:4;border-left-color:#f59e0b;animation:arrasta-card 7s ease-in-out infinite;cursor:grab}
+.deal-card.movendo::after{content:"↗ arrastando";position:absolute;right:9px;top:8px;font-size:10px;font-weight:800;color:#fbbf24}
+@keyframes arrasta-card{0%,12%{transform:translate(0,0) rotate(0);box-shadow:0 10px 24px rgba(0,0,0,.22)}34%,48%{transform:translate(calc(100% + 14px),18px) rotate(2deg);box-shadow:0 24px 42px rgba(0,0,0,.42)}70%,86%{transform:translate(calc(200% + 28px),36px) rotate(-1deg);box-shadow:0 24px 42px rgba(0,0,0,.42)}100%{transform:translate(0,0) rotate(0)}}
+.kanban-seta{position:absolute;z-index:3;left:18%;right:10%;top:118px;height:70px;pointer-events:none;opacity:.95}
+.kanban-seta path{fill:none;stroke:#f59e0b;stroke-width:3;stroke-linecap:round;stroke-dasharray:7 8;animation:seta-anda 1.2s linear infinite}
+.kanban-seta polygon{fill:#f59e0b}
+@keyframes seta-anda{to{stroke-dashoffset:-30}}
+@media(max-width:720px){.kanban-board{grid-template-columns:1fr}.kanban-col{min-height:auto}.kanban-seta{display:none}.deal-card.movendo{animation:arrasta-mobile 5s ease-in-out infinite}@keyframes arrasta-mobile{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(12px) rotate(1.5deg)}}}
+@media (prefers-reduced-motion: reduce){.deal-card.movendo,.kanban-seta path{animation:none!important}}
+
+
+/* dois kanbans: leads -> negócios */
+.fluxo-kanbans{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch;margin-top:20px}
+.kanban-painel{position:relative;border-radius:20px;padding:18px;background:rgba(10,16,32,.46);border:1px solid rgba(255,255,255,.13);overflow:hidden}
+.kanban-painel.leads{box-shadow:inset 0 4px 0 #22c55e}.kanban-painel.negocios{box-shadow:inset 0 4px 0 #f59e0b}
+.kanban-painel .passo{display:inline-block;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#07111f;background:#4ade80}
+.kanban-painel.negocios .passo{background:#fbbf24}
+.kanban-painel h3{font-size:21px;margin:10px 0 4px}.kanban-painel>p{margin:0 0 16px;color:var(--suave);font-size:14.5px;line-height:1.45}
+.kanban-painel .kanban-board{gap:9px}.kanban-painel .kanban-col{min-height:218px;padding:10px;border-radius:14px}
+.kanban-painel .kanban-col h4{font-size:10.5px;line-height:1.25}.kanban-painel .deal-card{padding:10px;border-radius:12px}
+.kanban-painel .deal-card strong{font-size:13px}.kanban-painel .deal-card small{font-size:11.5px}
+.lead-tag{display:inline-block;margin-top:7px;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,.16);color:#86efac;font-size:10px;font-weight:800}
+.deal-tag{display:inline-block;margin-top:7px;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,.16);color:#fcd34d;font-size:10px;font-weight:800}
+.deal-valor{display:block;margin-top:8px;font-size:16px;font-weight:900;letter-spacing:-.02em;color:#fbbf24}
+.col-total{margin-top:10px;padding-top:9px;border-top:1px dashed rgba(251,191,36,.45);color:#fde68a;font-size:11px;font-weight:800;line-height:1.35}
+.col-total strong{display:block;font-size:13.5px;color:#fff}
+.valores-nota{margin:12px 0 0;color:var(--suave);font-size:11.5px}
+.seta-conversao{align-self:center;width:132px;text-align:center;padding:16px 10px;border-radius:18px;background:linear-gradient(145deg,rgba(34,197,94,.18),rgba(245,158,11,.2));border:1px dashed rgba(251,191,36,.65)}
+.seta-conversao .seta{display:block;font-size:38px;line-height:1;color:#fbbf24;animation:seta-pulsa 1.6s ease-in-out infinite}
+.seta-conversao strong{display:block;margin-top:8px;font-size:14px;line-height:1.3}.seta-conversao small{display:block;margin-top:5px;color:var(--suave);font-size:11.5px;line-height:1.35}
+@keyframes seta-pulsa{0%,100%{transform:translateX(0)}50%{transform:translateX(7px)}}
+.fluxo-etapas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px;color:#dbeafe;font-size:13px;font-weight:800}
+.fluxo-etapas span{padding:7px 11px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13)}
+.fluxo-etapas i{color:#fbbf24;font-style:normal;align-self:center}
+@media(max-width:980px){.fluxo-kanbans{grid-template-columns:1fr}.seta-conversao{width:auto}.seta-conversao .seta{transform:rotate(90deg);animation:seta-pulsa-y 1.6s ease-in-out infinite}@keyframes seta-pulsa-y{0%,100%{transform:rotate(90deg) translateX(0)}50%{transform:rotate(90deg) translateX(7px)}}}
+@media(max-width:560px){.kanban-painel{padding:14px}.kanban-painel .kanban-board{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.kanban-painel .kanban-col{min-height:190px;padding:7px}.kanban-painel .deal-card{padding:8px}.kanban-painel .deal-card strong{font-size:11.5px}.kanban-painel .deal-card small{font-size:10px}.kanban-painel .kanban-col h4{font-size:9px}.kanban-painel .kanban-col h4 span{display:none}.deal-valor{font-size:12.5px}.col-total{font-size:9.5px}.col-total strong{font-size:11px}}
+@media (prefers-reduced-motion: reduce){.seta-conversao .seta{animation:none!important}}
+
+/* ilustração Hub de IA */
+.hub-demo{position:relative;margin:26px 0 8px;padding:24px;border-radius:22px;background:rgba(10,16,32,.5);border:1px solid rgba(167,139,250,.38);overflow:hidden}
+.hub-demo h3{margin:0 0 6px;font-size:22px}.hub-demo>p{margin:0 0 20px;color:var(--suave)}
+.hub-map{position:relative;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:54px;align-items:center}
+.hub-col{display:grid;gap:12px;position:relative;z-index:2}
+.hub-node{background:var(--cartao);border:1px solid rgba(167,139,250,.45);border-radius:16px;padding:13px 15px;box-shadow:0 12px 28px rgba(0,0,0,.24)}
+.hub-node strong{display:block}.hub-node small{color:var(--suave);line-height:1.35}
+.hub-node.canal{border-left:4px solid #22c55e}.hub-node.provedor{border-right:4px solid var(--azul)}
+.hub-centro{position:relative;z-index:2;text-align:center;padding:26px 18px;border-radius:26px;color:#fff;background:linear-gradient(145deg,rgba(37,99,235,.92),rgba(124,58,237,.94));box-shadow:0 0 44px rgba(124,58,237,.5)}
+.hub-centro .hub-icone{width:58px;height:58px;margin:0 auto 10px;display:grid;place-items:center;border-radius:50%;font-size:27px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);animation:hub-pulsa 2.6s ease-in-out infinite}
+.hub-centro h4{margin:0;font-size:23px}.hub-centro p{margin:7px 0 0;color:#e0e7ff;line-height:1.4}
+@keyframes hub-pulsa{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,255,255,.28)}50%{transform:scale(1.06);box-shadow:0 0 0 14px rgba(255,255,255,0)}}
+.hub-linhas{position:absolute;z-index:1;inset:0;width:100%;height:100%;pointer-events:none}
+.hub-linhas path{fill:none;stroke:rgba(167,139,250,.72);stroke-width:2.5;stroke-dasharray:6 8;animation:seta-anda 1.1s linear infinite}
+.hub-linhas circle{fill:#f59e0b}
+.hub-equipe{position:relative;z-index:2;margin:22px auto 0;max-width:620px;text-align:center;background:var(--cartao);border:1px solid rgba(34,197,94,.55);border-radius:17px;padding:15px 18px}
+.hub-equipe strong{display:block;font-size:17px}.hub-equipe small{color:var(--suave)}
+.hub-equipe::before{content:"↓ resumo + contexto";display:block;margin:-34px auto 12px;width:max-content;padding:2px 10px;border-radius:999px;background:#f59e0b;color:#111827;font-size:11px;font-weight:800}
+@media(max-width:760px){.hub-map{grid-template-columns:1fr;gap:18px}.hub-linhas{display:none}.hub-centro{order:-1}}
+@media (prefers-reduced-motion: reduce){.hub-centro .hub-icone,.hub-linhas path{animation:none!important}}
+
+/* ===== História visual em 4 atos + microinterações ===== */
+html{scroll-behavior:smooth}
+#progresso-leitura{position:fixed;z-index:50;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--azul),#f59e0b,var(--roxo));box-shadow:0 0 12px rgba(124,58,237,.7)}
+header{position:sticky;top:0;z-index:40;backdrop-filter:blur(14px);background:color-mix(in srgb,var(--fundo) 82%,transparent);border-bottom:1px solid rgba(124,58,237,.18)}
+.cartao{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;border:1px solid transparent}
+.cartao:hover{transform:translateY(-5px);border-color:rgba(167,139,250,.5);box-shadow:0 18px 38px rgba(0,0,0,.24)}
+.botao{position:relative;overflow:hidden}
+.botao::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.38) 50%,transparent 65%);transform:translateX(-120%);transition:transform .55s ease}
+.botao:hover::after{transform:translateX(120%)}
+.historia{margin:54px 0 18px;padding:34px;border-radius:30px;position:relative;overflow:hidden;background:radial-gradient(circle at 88% 8%,rgba(245,158,11,.18),transparent 30%),linear-gradient(145deg,rgba(37,99,235,.16),rgba(124,58,237,.2));border:1px solid rgba(167,139,250,.45)}
+.historia h2{font-size:clamp(30px,4.6vw,46px);line-height:1.12;margin:8px 0 10px;max-width:720px}
+.historia .apoio{max-width:700px}
+.historia-grade{display:grid;grid-template-columns:.92fr 1.08fr;gap:28px;align-items:stretch;margin-top:28px}
+.atos{display:grid;gap:12px}
+.ato{position:relative;text-align:left;font:inherit;color:var(--texto);background:rgba(10,16,32,.42);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:17px 18px 17px 68px;cursor:pointer;transition:transform .25s ease,border-color .25s ease,background .25s ease;overflow:hidden}
+.ato:hover{transform:translateX(5px)}
+.ato.ativo{border-color:#f59e0b;background:linear-gradient(120deg,rgba(245,158,11,.16),rgba(124,58,237,.2));box-shadow:0 14px 32px rgba(0,0,0,.24)}
+.ato .num{position:absolute;left:16px;top:16px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--azul),var(--roxo))}
+.ato.ativo .num{background:linear-gradient(135deg,#f59e0b,#ec4899)}
+.ato strong{display:block;font-size:18px}.ato span{color:var(--suave);font-size:14.5px;line-height:1.4;display:block;margin-top:3px}
+.ato .barra{position:absolute;left:0;bottom:0;height:3px;width:0;background:linear-gradient(90deg,#f59e0b,var(--roxo))}
+.ato.ativo .barra{animation:ato-tempo 4s linear forwards}
+@keyframes ato-tempo{from{width:0}to{width:100%}}
+.cena{position:relative;min-height:430px;border-radius:24px;padding:24px;overflow:hidden;background:linear-gradient(180deg,#101a35,#0a1020);border:1px solid rgba(167,139,250,.4);color:#f4f6ff}
+.cena::before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;right:-110px;top:-130px;background:radial-gradient(circle,rgba(124,58,237,.5),transparent 68%);animation:orbe-gira 22s linear infinite}
+.cena-topo{position:relative;z-index:2;display:flex;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.1)}
+.cena-topo small{display:block;color:#9fb0dd}.cena-relogio{margin-left:auto;font-size:28px;font-weight:900;letter-spacing:.02em;color:#fbbf24;font-variant-numeric:tabular-nums}
+.cena-corpo{position:relative;z-index:2;padding-top:22px;transition:opacity .28s ease,transform .28s ease}
+.cena-corpo.trocando{opacity:0;transform:translateY(14px)}
+.cena-balao{max-width:88%;padding:14px 16px;border-radius:18px;line-height:1.4;margin-bottom:14px;box-shadow:0 14px 30px rgba(0,0,0,.25)}
+.cena-balao.cliente{margin-left:auto;background:#14532d;border-bottom-right-radius:6px}
+.cena-balao.ia{background:#1e2a4d;border:1px solid rgba(167,139,250,.55);border-bottom-left-radius:6px}
+.cena-balao small{display:block;margin-top:6px;color:#c4b5fd;font-weight:700}
+.espera{display:flex;align-items:center;gap:10px;color:#fca5a5;font-weight:800;margin:18px 0}
+.espera i{width:10px;height:10px;border-radius:50%;background:#ef4444;animation:hub-pulsa 1.2s ease-in-out infinite}
+.resumo-cena{background:rgba(34,197,94,.13);border:1px solid rgba(34,197,94,.55);border-radius:18px;padding:18px}
+.resumo-cena li{margin:7px 0;color:#dbeafe}
+.mini-kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.mini-col{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:15px;padding:11px;min-height:150px}
+.mini-col h4{margin:0 0 10px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#c4b5fd}
+.mini-card{background:#fff;color:#141a30;border-radius:12px;padding:11px;font-size:13px;font-weight:800;border-left:4px solid #f59e0b;animation:mini-avanca 2.4s ease-in-out infinite alternate}
+@keyframes mini-avanca{from{transform:translateY(0) rotate(0)}to{transform:translateY(-7px) rotate(1.4deg);box-shadow:0 18px 30px rgba(0,0,0,.35)}}
+.cena-legenda{position:relative;z-index:2;margin-top:20px;color:#c4b5fd;font-weight:800}
+@media(max-width:820px){.historia{padding:24px 18px}.historia-grade{grid-template-columns:1fr}.cena{min-height:390px}.ato{padding-left:62px}.cena-relogio{font-size:23px}}
+@media(max-width:460px){.mini-kanban{gap:7px}.mini-col{padding:8px;min-height:128px}.mini-card{font-size:11.5px;padding:9px}.cena{padding:18px}}
+@media (prefers-reduced-motion: reduce){.ato.ativo .barra,.mini-card,.espera i,.cena::before{animation:none!important}.cartao:hover,.ato:hover{transform:none}}
+</style>
+<section id="pagina-landing" class="pagina ativa">
+<div class="hero"><div>
 <h1>Atenda, organize e venda em um só lugar.</h1>
-<p class="apoio">O ATTO CRM junta as conversas dos seus clientes, o kanban de
-negócios e a automação do repetitivo em uma única ferramenta — sem trocar de
+<p class="apoio">O ATTO CRM junta as conversas dos seus clientes, os kanbans de leads e de negócios e a automação do repetitivo em uma única ferramenta — sem trocar de
 tela para atender, organizar e acompanhar cada venda.</p>
 <p>
   <a class="botao" href="/app/login">Entrar na área de membros</a>
@@ -9,44 +236,230 @@ tela para atender, organizar e acompanhar cada venda.</p>
 <div class="selos">
   <span class="selo">WhatsApp</span>
   <span class="selo">TikTok</span>
-  <span class="selo">Kanban de negócios</span>
+  <span class="selo">Kanban de Leads</span>
+  <span class="selo">Kanban de Negócios</span>
   <span class="selo">Hub de IA</span>
 </div>
+</div>
+<div class="palco" aria-label="Demonstração ilustrativa de conversa subindo no ATTO">
+ <div class="orbe"></div>
+ <div class="celular"><span class="botoes-fisicos"></span><div class="tela"><div class="notch"></div><div class="statusbar"><span>17:42</span><span class="icones">▂▄▆ Wi-Fi ▰</span></div>
+  <div class="cel-topo"><img class="avatar-foto" src="data:image/webp;base64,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" alt="Foto ilustrativa de Mariana">
+   <span><strong>Mariana</strong><small>WhatsApp · conversa identificada</small></span>
+   <span class="demo">● DEMONSTRAÇÃO</span></div>
+  <div class="conversa">
+   <div class="bolha cliente b1">Oi! Vi o anúncio de vocês. Ainda dá tempo de começar este mês?<small>17:42 ✓✓</small></div>
+   <div class="digitando" aria-hidden="true"><i></i><i></i><i></i></div>
+   <div class="bolha ia b2">Oi, Mariana! Dá sim 😊 Você quer para você ou para alguém da família?<small>Agente de IA · quebra-gelo</small></div>
+   <div class="bolha cliente b3">Para mim. Trabalho o dia todo, então preciso de horários flexíveis.<small>17:43 ✓✓</small></div>
+   <div class="bolha ia b4">Entendi. Prefere conversar agora ou agendar um horário no fim do dia?<small>Agente de IA · uma pergunta por vez</small></div>
+   <div class="bolha cliente b5">No fim do dia, por favor. Pode ser depois das 18h?<small>17:44 ✓✓</small></div>
+   <div class="bolha negocio b6">Lead qualificado · negócio criado · retorno às 18h</div>
+  </div>
+  <div class="composer"><span>Mensagem</span><b>➤</b></div><div class="barra-inicio"></div>
+ </div></div>
+</div>
+</div>
+
+
+<section class="historia revelar" id="historia" aria-label="História de uma conversa no ATTO">
+ <span class="etiqueta">Uma conversa · Quatro momentos</span>
+ <h2>A venda não espera. O ATTO também não.</h2>
+ <p class="apoio">Veja o caminho inteiro: a cliente chama, a IA quebra o gelo na hora, a equipe assume com o resumo pronto, o lead vira negócio e avança no kanban — sem a pessoa repetir tudo.</p>
+ <div class="historia-grade">
+  <div class="atos" role="tablist" aria-label="Momentos da conversa">
+   <button class="ato ativo" data-ato="0" role="tab" aria-selected="true"><span class="num">1</span><strong>A cliente chamou — e está esperando</strong><span>17:42. Cada minuto sem resposta é uma chance de ela comprar em outro lugar.</span><i class="barra"></i></button>
+   <button class="ato" data-ato="1" role="tab" aria-selected="false"><span class="num">2</span><strong>A IA quebra o gelo na hora</strong><span>Saudação com nome, uma pergunta por vez, no jeito de cada caixa.</span><i class="barra"></i></button>
+   <button class="ato" data-ato="2" role="tab" aria-selected="false"><span class="num">3</span><strong>A equipe assume com contexto</strong><span>Resumo pronto: o que ela quer, o horário dela e o próximo passo.</span><i class="barra"></i></button>
+   <button class="ato" data-ato="3" role="tab" aria-selected="false"><span class="num">4</span><strong>O lead vira negócio e avança</strong><span>Qualificou no kanban de Leads, nasceu no kanban de Negócios — ligado à conversa e ao agendamento.</span><i class="barra"></i></button>
+  </div>
+  <div class="cena" id="cena-historia">
+   <div class="cena-topo"><img class="avatar-foto" id="cena-avatar" alt="Foto ilustrativa de Mariana"><span><strong>Mariana</strong><small id="cena-canal">WhatsApp · aguardando resposta</small></span><span class="cena-relogio" id="cena-relogio">17:42</span></div>
+   <div class="cena-corpo" id="cena-corpo"></div>
+   <p class="cena-legenda" id="cena-legenda"></p>
+  </div>
+ </div>
+</section>
 
 <h2 id="recursos">Recursos</h2>
 <div class="grade">
-  <section class="cartao">
+  <section class="cartao revelar">
     <h3>Conversas</h3>
     <p>WhatsApp e TikTok no mesmo lugar, com nome e histórico de cada pessoa,
     para responder sem perder o fio da conversa.</p>
   </section>
-  <section class="cartao">
-    <h3>Kanban de negócios</h3>
-    <p>Cada negócio em um card, etapa por etapa, ligado ao contato e ao
-    agendamento — o funil inteiro visível de uma vez.</p>
+  <section class="cartao revelar">
+    <h3>Kanban de Leads</h3>
+    <p>Quem acabou de chegar, etapa por etapa: novo lead, em conversa e
+    qualificado — ninguém fica esquecido esperando resposta.</p>
   </section>
-  <section class="cartao">
+  <section class="cartao revelar">
+    <h3>Kanban de Negócios</h3>
+    <p>Cada negócio em um card com seu valor, etapa por etapa, ligado ao contato e ao agendamento — funil e totais visíveis de uma vez.</p>
+  </section>
+  <section class="cartao revelar">
     <h3>Automação por etapa</h3>
     <p>Moveu o card, a mensagem da etapa sai sozinha, com emoji e variáveis.
     Desligou, move sem notificar.</p>
   </section>
-  <section class="cartao">
+  <section class="cartao revelar">
     <h3>Hub de IA</h3>
     <p>A inteligência artificial sugere, a pessoa aprova. Nada é enviado sem
     revisão humana.</p>
   </section>
 </div>
 
+
+<div class="kanban-demo revelar" aria-label="Ilustrações dos kanbans de Leads e de Negócios do ATTO">
+ <h3>Dois kanbans, um caminho só: do lead ao negócio</h3>
+ <p>Primeiro a pessoa é atendida e qualificada no <strong>kanban de Leads</strong>. Quando faz sentido vender, ela vira um card no <strong>kanban de Negócios</strong> — sem redigitar nada e sem perder a conversa.</p>
+ <div class="fluxo-kanbans">
+  <section class="kanban-painel leads" aria-label="Ilustração do kanban de Leads">
+   <span class="passo">1 · Leads</span>
+   <h3>Kanban de Leads</h3>
+   <p>Quem chegou e ainda está sendo atendido: interesse, conversa e qualificação.</p>
+   <div class="kanban-board">
+    <div class="kanban-col"><h4>Novo lead <span>3</span></h4>
+     <div class="deal-card verde"><strong>Carlos</strong><small>Chegou pelo TikTok</small><span class="lead-tag">aguardando</span></div>
+     <div class="deal-card"><strong>Beatriz</strong><small>Perguntou horários</small></div>
+    </div>
+    <div class="kanban-col"><h4>Em conversa <span>2</span></h4>
+     <div class="deal-card roxo"><strong>Ana Paula</strong><small>Quer horários flexíveis</small><span class="lead-tag">IA quebrou o gelo</span></div>
+     <div class="deal-card"><strong>João</strong><small>Enviou documentos</small></div>
+    </div>
+    <div class="kanban-col"><h4>Qualificado <span>1</span></h4>
+     <div class="deal-card verde"><strong>Mariana</strong><small>Quer começar este mês · retorno às 18h</small><span class="lead-tag">✓ pronta p/ negócio</span></div>
+    </div>
+   </div>
+  </section>
+  <div class="seta-conversao" aria-label="Lead qualificado vira negócio">
+   <span class="seta">→</span>
+   <strong>Lead qualificado vira negócio</strong>
+   <small>nome, conversa, resumo e agendamento vão juntos</small>
+  </div>
+  <section class="kanban-painel negocios" aria-label="Ilustração do kanban de Negócios">
+   <span class="passo">2 · Negócios</span>
+   <h3>Kanban de Negócios</h3>
+   <p>A oportunidade de venda, etapa por etapa, até fechar — ligada ao contato e com o <strong>valor de cada negócio</strong> sempre à vista.</p>
+   <div class="kanban-board">
+    <div class="kanban-col"><h4>Novo negócio <span>2</span></h4>
+     <div class="deal-card movendo"><strong>Mariana</strong><small>Veio do lead qualificado · retorno às 18h</small><span class="deal-valor">R$ 1.497</span><span class="deal-tag">conversa ligada</span></div>
+     <div class="deal-card"><strong>Rafael</strong><small>Indicação de cliente</small><span class="deal-valor">R$ 2.890</span></div>
+     <div class="col-total">Total da etapa<strong>R$ 4.387</strong></div>
+    </div>
+    <div class="kanban-col"><h4>Proposta <span>1</span></h4>
+     <div class="deal-card roxo"><strong>Fernanda</strong><small>Proposta apresentada · acompanhar hoje</small><span class="deal-valor">R$ 4.750</span><span class="deal-tag">mensagem da etapa</span></div>
+     <div class="col-total">Total da etapa<strong>R$ 4.750</strong></div>
+    </div>
+    <div class="kanban-col"><h4>Fechamento <span>1</span></h4>
+     <div class="deal-card verde"><strong>Paulo</strong><small>Combinado feito · agendamento marcado</small><span class="deal-valor">R$ 6.200</span><span class="deal-tag">✓ quase lá</span></div>
+     <div class="col-total">Total da etapa<strong>R$ 6.200</strong></div>
+    </div>
+   </div>
+   <p class="valores-nota">Valores apenas ilustrativos. No kanban de Leads não há valor: ele entra quando o lead vira negócio.</p>
+  </section>
+ </div>
+ <div class="fluxo-etapas" aria-label="Resumo do fluxo"><span>Chegou</span><i>→</i><span>Conversou</span><i>→</i><span>Qualificou</span><i>→</i><span>Virou negócio</span><i>→</i><span>Avançou até fechar</span></div>
+</div>
+
 <h2 id="como-funciona">Como funciona</h2>
 <div class="grade">
-  <section class="cartao"><h3>1. O cliente chama</h3>
+  <section class="cartao revelar"><h3>1. O cliente chama</h3>
     <p>A mensagem cai na caixa certa, com nome e canal identificados.</p></section>
-  <section class="cartao"><h3>2. Você atende e organiza</h3>
-    <p>Responde na conversa e acompanha o negócio no kanban, sem sair da tela.</p></section>
-  <section class="cartao"><h3>3. A automação ajuda</h3>
+  <section class="cartao revelar"><h3>2. Você atende e organiza</h3>
+    <p>Responde na conversa, qualifica no kanban de Leads e acompanha o negócio no kanban de Negócios, sem sair da tela.</p></section>
+  <section class="cartao revelar"><h3>3. A automação ajuda</h3>
     <p>O repetitivo fica com os fluxos e as mensagens por etapa.</p></section>
 </div>
 
+
+<section class="agente-ia revelar" id="agente-ia">
+ <span class="etiqueta">Inteligência artificial · Tecnologia de ponta</span>
+ <h2>Um agente de IA trabalhando ao lado da sua equipe</h2>
+ <p class="apoio">O agente de IA do ATTO ajuda a quebrar o gelo, entende o que a pessoa procura, faz as primeiras perguntas e organiza as informações para o atendimento continuar sem perder o contexto.</p>
+ <div class="grade">
+  <section class="cartao"><h3>Quebra-gelo inteligente</h3><p>Recebe a pessoa com uma conversa natural, uma pergunta por vez, no jeito de cada caixa de atendimento.</p></section>
+  <section class="cartao"><h3>Resumo para a equipe</h3><p>Quando uma pessoa precisa assumir, ela recebe o contexto organizado e continua de onde a conversa parou.</p></section>
+  <section class="cartao"><h3>Você no controle</h3><p>Prompt editável por caixa, modelos prontos para adaptar e regras de segurança que a IA não ultrapassa.</p></section>
+ </div>
+<div class="hub-demo" aria-label="Ilustração do Hub de IA conectando conversas, provedores, agente de IA e equipe">
+ <h3>Hub de IA: tudo conectado em um só lugar</h3>
+ <p>As conversas chegam pelos canais, o agente de IA usa os provedores configurados no Hub e a equipe recebe o resumo para continuar o atendimento.</p>
+ <div class="hub-map">
+  <svg class="hub-linhas" viewBox="0 0 900 360" preserveAspectRatio="none" aria-hidden="true">
+   <path d="M250 55 C360 55,390 145,450 170"/><path d="M250 180 H450"/><path d="M250 305 C360 305,390 215,450 195"/>
+   <path d="M450 155 C540 90,580 55,650 55"/><path d="M450 180 H650"/><path d="M450 205 C540 275,580 305,650 305"/>
+   <circle cx="350" cy="105" r="6"/><circle cx="550" cy="105" r="6"/><circle cx="350" cy="180" r="6"/><circle cx="550" cy="180" r="6"/>
+  </svg>
+  <div class="hub-col">
+   <div class="hub-node canal"><strong>WhatsApp</strong><small>Mensagem, áudio e conversa identificada</small></div>
+   <div class="hub-node canal"><strong>TikTok</strong><small>DM curta, nome e @ da pessoa</small></div>
+   <div class="hub-node canal"><strong>Conversas do ATTO</strong><small>Histórico completo por cliente</small></div>
+  </div>
+  <div class="hub-centro"><div class="hub-icone">✦</div><h4>Hub de IA + Agente de IA</h4><p>Quebra-gelo, perguntas, resumo e regras de segurança de cada caixa.</p></div>
+  <div class="hub-col">
+   <div class="hub-node provedor"><strong>OpenRouter</strong><small>Modelos configurados no Hub</small></div>
+   <div class="hub-node provedor"><strong>Groq</strong><small>Respostas rápidas quando ativado</small></div>
+   <div class="hub-node provedor"><strong>OpenAI compatível</strong><small>Outro provedor pela mesma porta</small></div>
+  </div>
+ </div>
+ <div class="hub-equipe"><strong>Equipe humana assume com contexto</strong><small>Resumo da conversa, dados coletados e próximo passo — sem a pessoa precisar repetir tudo.</small></div>
+</div>
+</section>
 <h2>Já é cliente ATTO?</h2>
 <p class="apoio">Entre com seu login de sempre.</p>
 <p><a class="botao" href="/app/login">Área de membros</a></p>
+
+</section>
+
+<script>
+// links internos das views (/app/login, #recursos, /privacidade, /termos)
+document.querySelectorAll('a[href="/app/login"]').forEach(function(a){a.href='https://atender.bigcreditos.com.br/app/login'});
+
+// cartões sobem ao entrar na tela (respeita movimento reduzido via CSS)
+var obs = new IntersectionObserver(function(entradas){
+  entradas.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('visivel'); obs.unobserve(e.target);} });
+},{threshold:.15});
+document.querySelectorAll('.revelar').forEach(function(el){ obs.observe(el); });
+
+// história em 4 atos: troca automática, clique manual, pausa ao passar o mouse
+(function(){
+ var cenas=[
+  {relogio:'17:42',canal:'WhatsApp · aguardando resposta',legenda:'Sem o ATTO: a conversa esfria e a venda escapa.',
+   corpo:'<div class="cena-balao cliente">Oi! Vi o anúncio de vocês. Ainda dá tempo de começar este mês?<small>17:42 ✓✓</small></div><div class="espera"><i></i> Esperando resposta… o relógio não para.</div><div class="cena-balao cliente">Alguém aí?<small>17:51 ✓✓</small></div>'},
+  {relogio:'17:42',canal:'WhatsApp · agente de IA respondendo',legenda:'Com o Quebra-Gelo: resposta na hora, uma pergunta por vez.',
+   corpo:'<div class="cena-balao cliente">Oi! Vi o anúncio de vocês. Ainda dá tempo de começar este mês?<small>17:42 ✓✓</small></div><div class="cena-balao ia">Oi, Mariana! Dá sim 😊 Você quer para você ou para alguém da família?<small>Agente de IA · quebra-gelo</small></div><div class="cena-balao cliente">Para mim. Trabalho o dia todo, preciso de horários flexíveis.<small>17:43 ✓✓</small></div>'},
+  {relogio:'17:44',canal:'Equipe assumiu · resumo na tela',legenda:'A humana entra sabendo tudo — sem pedir para repetir.',
+   corpo:'<div class="resumo-cena"><strong>Resumo para a equipe</strong><ul><li>Quer começar este mês, para ela mesma</li><li>Trabalha o dia todo · horários flexíveis</li><li>Prefere retorno depois das 18h</li><li>Próximo passo: apresentar as opções</li></ul></div>'},
+  {relogio:'18:05',canal:'Leads → Negócios · avançando',legenda:'Conversa, card e agendamento ligados na mesma tela.',
+   corpo:'<div class="mini-kanban"><div class="mini-col"><h4>Lead qualificado</h4><div class="mini-card">Mariana<br><small>✓ qualificada</small></div></div><div class="mini-col"><h4>Novo negócio</h4><div class="mini-card">Mariana<br><small>retorno 18h ✓</small><br><small style="color:#b45309;font-weight:900">R$ 1.497</small></div></div><div class="mini-col"><h4>Proposta</h4></div></div><p style="color:#dbeafe">A Mariana qualificou no kanban de Leads, virou negócio sem redigitar nada e avança de etapa conforme o atendimento anda.</p>'}
+ ];
+ var botoes=[].slice.call(document.querySelectorAll('.ato'));
+ var corpo=document.getElementById('cena-corpo'),relogio=document.getElementById('cena-relogio'),
+     canal=document.getElementById('cena-canal'),legenda=document.getElementById('cena-legenda'),
+     palco=document.getElementById('historia'),atual=0,timer=null,visivel=false;
+ var reduzido=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function mostrarAto(i){
+   atual=i;
+   botoes.forEach(function(b,j){b.classList.toggle('ativo',j===i);b.setAttribute('aria-selected',j===i?'true':'false');
+     var barra=b.querySelector('.barra'); if(barra&&j===i){barra.style.animation='none';void barra.offsetWidth;barra.style.animation='';}});
+   corpo.classList.add('trocando');
+   setTimeout(function(){corpo.innerHTML=cenas[i].corpo;relogio.textContent=cenas[i].relogio;
+     canal.textContent=cenas[i].canal;legenda.textContent=cenas[i].legenda;corpo.classList.remove('trocando');},reduzido?0:240);
+ }
+ function agendar(){clearInterval(timer); if(reduzido||!visivel) return;
+   timer=setInterval(function(){mostrarAto((atual+1)%cenas.length);},4000);}
+ botoes.forEach(function(b,i){b.addEventListener('click',function(){mostrarAto(i);agendar();});});
+ palco.addEventListener('mouseenter',function(){clearInterval(timer);});
+ palco.addEventListener('mouseleave',agendar);
+ palco.addEventListener('focusin',function(){clearInterval(timer);});
+ palco.addEventListener('focusout',agendar);
+ new IntersectionObserver(function(es){es.forEach(function(e){visivel=e.isIntersecting;agendar();});},{threshold:.25}).observe(palco);
+ var foto=document.querySelector('.cel-topo .avatar-foto'); if(foto) document.getElementById('cena-avatar').src=foto.src;
+ mostrarAto(0);
+})();
+// barra de progresso de leitura
+window.addEventListener('scroll',function(){
+ var h=document.documentElement,max=h.scrollHeight-h.clientHeight;
+ document.getElementById('progresso-leitura').style.width=(max>0?(h.scrollTop/max*100):0)+'%';
+},{passive:true});</script>

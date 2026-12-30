@@ -27,6 +27,12 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  // Cor da etapa (hex) vinda do quadro: borda e cabeçalho claro do
+  // card acompanham a coluna, igual à prévia aprovada.
+  stageColor: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits([
@@ -276,15 +282,35 @@ const taskDueTitle = computed(() => {
 
 // A borda do card acompanha a cor do prazo: verde em dia, amarelo vence
 // hoje, vermelho vencido. Sem tarefa com data, a borda fica neutra.
+// Prazo vencido/hoje continua mandando na borda (alerta); fora
+// isso, a borda é a cor da etapa. O selo do prazo segue visível.
 const cardBorderClass = computed(() => {
   if (taskDueState.value === 'overdue')
     return 'border-2 border-red-500 dark:border-red-500';
   if (taskDueState.value === 'due_today')
     return 'border-2 border-amber-500 dark:border-amber-500';
+  if (props.stageColor) return 'border-2';
   if (taskDueState.value === 'future')
     return 'border-2 border-green-500 dark:border-green-500';
   return 'border border-slate-200 dark:border-slate-700';
 });
+const cardBorderStyle = computed(() =>
+  props.stageColor &&
+  taskDueState.value !== 'overdue' &&
+  taskDueState.value !== 'due_today'
+    ? { borderColor: props.stageColor }
+    : undefined
+);
+// Cabeçalho claro na cor da etapa com letra escura legível nos
+// dois temas (color-mix clareia a cor salva da coluna).
+const cardHeaderStyle = computed(() =>
+  props.stageColor
+    ? {
+        backgroundColor: `color-mix(in srgb, ${props.stageColor} 22%, white)`,
+        color: '#0f172a',
+      }
+    : undefined
+);
 
 // Selo de negócio parado: dias desde a última troca de etapa (ou a
 // criação, se nunca trocou); só para negócios abertos, a partir de 3 dias.
@@ -572,8 +598,12 @@ const onRailAction = key => {
   <div
     class="group relative cursor-pointer focus-within:z-30 rounded-lg bg-white p-2 shadow-sm transition hover:shadow-md dark:bg-slate-800"
     :class="cardBorderClass"
+    :style="cardBorderStyle"
   >
-    <div class="flex items-start gap-2">
+    <div
+      class="-mx-1 -mt-1 flex items-start gap-2 rounded-t-lg px-1 pt-1"
+      :style="cardHeaderStyle"
+    >
       <!-- Foto do contato igual ao card de Leads: sem foto, sem
         círculo e sem iniciais. -->
       <Avatar
@@ -585,7 +615,8 @@ const onRailAction = key => {
       />
       <div class="min-w-0 flex-1">
         <div class="flex items-start justify-between gap-2">
-          <span class="min-w-0 truncate text-sm font-semibold leading-tight text-slate-900 dark:text-white">
+          <span class="min-w-0 break-words text-sm font-semibold leading-tight text-slate-900 dark:text-white"
+            :style="stageColor ? { color: '#0f172a' } : undefined">
             {{ deal.name }}
           </span>
           <span
@@ -869,7 +900,7 @@ const onRailAction = key => {
           @touchstart.stop
         >
           <span class="i-lucide-user shrink-0 text-sm text-n-slate-11" />
-          <span class="truncate">{{ deal.contact.name }}</span>
+          <span class="break-words">{{ deal.contact.name }}</span>
         </router-link>
         </ContactHovercard>
         <button
