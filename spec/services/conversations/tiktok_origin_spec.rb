@@ -12,11 +12,28 @@ RSpec.describe Conversations::TiktokOrigin do
     origin = described_class.from(conversation)
 
     expect(origin.label).to eq 'TikTok Comentário'
-    expect(origin.reply_context).to eq(
+    expect(origin.field_label).to eq '💬 Comentário no post'
+    expect(origin.open_url).to eq 'https://www.tiktok.com/tiktokstudio/comment'
+    expect(origin.reply_context).to include(
       channel: 'tiktok', kind: 'comment', username: 'maria.cnh', mention: '@maria.cnh',
       comment_id: 'c1', video_id: 'v1', video_title: 'Placas',
-      video_url: 'https://www.tiktok.com/@gleicy.cnh/video/v1'
+      video_url: 'https://www.tiktok.com/@gleicy.cnh/video/v1',
+      post_url: 'https://www.tiktok.com/@gleicy.cnh/video/v1',
+      studio_url: 'https://www.tiktok.com/tiktokstudio/comment',
+      open_url: 'https://www.tiktok.com/tiktokstudio/comment'
     )
+  end
+
+  it 'comentário com link guardado abre o comentário; DM segue conversa/perfil' do
+    contact = create(:contact, additional_attributes: { 'tiktok_username' => 'maria.cnh' })
+    comment = create(:conversation, contact: contact,
+                                    additional_attributes: { 'tiktok_kind' => 'comment', 'tiktok_comment_id' => 'c1',
+                                                             'tiktok_comment_url' => 'https://www.tiktok.com/tiktokstudio/comment?x=1' })
+    dm = create(:conversation, contact: contact, additional_attributes: { 'tiktok_kind' => 'dm' })
+
+    expect(described_class.from(comment).open_url).to eq 'https://www.tiktok.com/tiktokstudio/comment?x=1'
+    expect(described_class.from(dm).field_label).to eq '✉️ DM'
+    expect(described_class.from(dm).open_url).to eq 'https://www.tiktok.com/@maria.cnh'
   end
 
   it 'aceita aliases e @ no username; mensagem vence a conversa' do

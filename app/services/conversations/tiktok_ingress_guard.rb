@@ -35,6 +35,40 @@ module Conversations
       end
     end
 
+    def self.kind_of(hash)
+      attrs = hash.respond_to?(:to_h) ? hash.to_h.deep_stringify_keys : {}
+      value = (attrs['tiktok_kind'] || attrs['kind'] || attrs['type']).to_s.strip.downcase
+      return 'comment' if %w[comment comments comentario comentário].include?(value)
+      return 'dm' if %w[dm direct direct_message private privado mensagem].include?(value)
+
+      nil
+    end
+
+    def self.comment_id_of(hash)
+      attrs = hash.respond_to?(:to_h) ? hash.to_h.deep_stringify_keys : {}
+      (attrs['tiktok_comment_id'] || attrs['comment_id']).to_s.strip.presence
+    end
+
+    # Comentário sem comment_id não entra: sem ele não dá para responder
+    # em cima do comentário certo nem separar um comentário do outro.
+    def self.comment_without_id?(*hashes)
+      hashes.compact.any? { |h| kind_of(h) == 'comment' } &&
+        hashes.compact.none? { |h| comment_id_of(h).present? }
+    end
+
+    # DM e comentário são conversas SEPARADAS: mensagem de um tipo (ou de
+    # outro comment_id) não entra na conversa do outro.
+    def self.kind_mismatch?(conversation_attrs, message_attrs)
+      conv_kind = kind_of(conversation_attrs)
+      msg_kind = kind_of(message_attrs)
+      return true if conv_kind.present? && msg_kind.present? && conv_kind != msg_kind
+      return false unless conv_kind == 'comment' && msg_kind == 'comment'
+
+      conv_id = comment_id_of(conversation_attrs)
+      msg_id = comment_id_of(message_attrs)
+      conv_id.present? && msg_id.present? && conv_id != msg_id
+    end
+
     def self.reject!(inbox:, reason:, detail: nil)
       Rails.logger.warn(
         "[TiktokIngressGuard] rejeitado inbox_id=#{inbox&.id} motivo=#{reason}#{detail ? " detalhe=#{detail}" : ''}"

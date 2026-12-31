@@ -264,6 +264,9 @@ Rails.application.routes.draw do
                 end
               end
               resources :forwards, only: [:create]
+              resource :tiktok_comment_like, only: [:create], controller: :tiktok_comment_likes
+              resource :tiktok_dm_invite, only: [:create], controller: :tiktok_dm_invites
+              resource :tiktok_comment_combo, only: [:create], controller: :tiktok_comment_combos
               resources :group_contacts, only: [:index, :create] do
                 delete :destroy, on: :collection
                 patch :update, on: :collection

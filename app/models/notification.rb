@@ -197,7 +197,10 @@ class Notification < ApplicationRecord
 
     body = message_content(notification_message_actor)
     origin = tiktok_origin
-    body = "#{body} • Vídeo: #{origin.video_title}" if origin.comment? && origin.video_title.present?
+    if origin.comment?
+      body = "Comentou no post: #{body}"
+      body = "#{body} • Post: #{origin.video_title}" if origin.video_title.present?
+    end
     body
   end
 

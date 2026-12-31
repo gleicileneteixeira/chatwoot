@@ -127,20 +127,165 @@ const tiktokOrigin = computed(() => {
         : null;
   const conversationUrl =
     attrs.tiktok_conversation_url || attrs.conversation_url || null;
+  const isComment = kind === 'comment';
+  const commentUrl = attrs.tiktok_comment_url || attrs.comment_url || null;
+  const studioUrl = attrs.tiktok_studio_url || attrs.studio_url || null;
   return {
     mention: username ? `@${username}` : null,
-    // Plano B: clicar no símbolo cai direto na conversa da pessoa no
-    // TikTok (link guardado pela ponte/extensão). Sem link direto
-    // guardado, perfil é o último recurso; sem @, nenhum link quebrado.
-    openUrl:
-      conversationUrl ||
-      (username ? `https://www.tiktok.com/@${username}` : null),
-    openIsDirect: !!conversationUrl,
+    isComment,
+    commentLiked:
+      attrs.tiktok_comment_like_state === 'liked' ||
+      Boolean(attrs.tiktok_comment_liked_at),
+    dmInviteSent:
+      attrs.tiktok_dm_invite_state === 'sent' ||
+      Boolean(attrs.tiktok_dm_invite_sent_at),
+    comboDone: attrs.tiktok_comment_combo_state === 'done',
+    comboSteps: attrs.tiktok_comment_combo_steps || null,
+    comboReplyText: attrs.tiktok_comment_combo_reply_text || null,
+    comboDmText: attrs.tiktok_comment_combo_dm_text || null,
+    // Campo separado e claro: comentário não é DM.
+    fieldLabel: isComment
+      ? '💬 Comentário no post'
+      : kind === 'dm'
+        ? '✉️ DM'
+        : null,
+    // Clique no símbolo/palavra tiktok abaixo do nome: comentário abre
+    // o link guardado do comentário, senão o Studio guardado, senão o
+    // Studio padrão de comentários. DM abre a conversa guardada, senão
+    // o perfil. Sem @ e sem link, nenhum link quebrado.
+    openUrl: isComment
+      ? commentUrl ||
+        studioUrl ||
+        'https://www.tiktok.com/tiktokstudio/comment'
+      : conversationUrl ||
+        (username ? `https://www.tiktok.com/@${username}` : null),
+    openLabel: isComment
+      ? 'Abrir comentário no TikTok Studio'
+      : conversationUrl
+        ? 'Abrir conversa no TikTok'
+        : 'Abrir perfil no TikTok',
     label,
-    videoTitle: attrs.tiktok_video_title || attrs.video_title || null,
-    videoUrl: attrs.tiktok_video_url || attrs.video_url || null,
+    videoTitle:
+      attrs.tiktok_video_title ||
+      attrs.video_title ||
+      attrs.tiktok_post_title ||
+      attrs.post_title ||
+      null,
+    videoUrl:
+      attrs.tiktok_video_url ||
+      attrs.video_url ||
+      attrs.tiktok_post_url ||
+      attrs.post_url ||
+      null,
   };
 });
+
+
+// Curtir o comentário original: só conversa TikTok comentário (DM não tem
+// botão). Idempotente no servidor; já curtido não chama de novo.
+const likeState = ref(null); // null | 'liking' | 'liked' | 'error'
+const likeError = ref('');
+const likeComment = async () => {
+  if (likeState.value === 'liking' || likeState.value === 'liked') return;
+  likeState.value = 'liking';
+  likeError.value = '';
+  try {
+    await window.axios.post(
+      `/api/v1/accounts/${accountId.value}/conversations/${props.chat.id}/tiktok_comment_like`
+    );
+    likeState.value = 'liked';
+  } catch (error) {
+    likeState.value = 'error';
+    likeError.value =
+      error?.response?.data?.error ||
+      'Não consegui curtir o comentário agora. Tente de novo.';
+  }
+};
+
+// Chamar no DM: só conversa TikTok comentário, clique manual da atendente,
+// nunca automático. Modal com texto editável aprovado; a DM nasce em
+// conversa separada, nada é postado no comentário.
+const DM_INVITE_DEFAULT_TEXT =
+  'Oi! Seja bem-vinda. Vi seu comentário e te chamei aqui no DM para te atender melhor.';
+const dmInviteOpen = ref(false);
+const dmInviteText = ref(DM_INVITE_DEFAULT_TEXT);
+const dmInviteState = ref(null); // null | 'sending' | 'sent' | 'error'
+const dmInviteError = ref('');
+const openDmInvite = () => {
+  dmInviteError.value = '';
+  dmInviteOpen.value = true;
+};
+const sendDmInvite = async () => {
+  if (dmInviteState.value === 'sending' || dmInviteState.value === 'sent') return;
+  dmInviteState.value = 'sending';
+  dmInviteError.value = '';
+  try {
+    await window.axios.post(
+      `/api/v1/accounts/${accountId.value}/conversations/${props.chat.id}/tiktok_dm_invite`,
+      { text: dmInviteText.value.trim() }
+    );
+    dmInviteState.value = 'sent';
+    dmInviteOpen.value = false;
+  } catch (error) {
+    dmInviteState.value = 'error';
+    dmInviteError.value =
+      error?.response?.data?.error ||
+      'Não consegui chamar no DM agora. Tente de novo.';
+  }
+};
+
+// Ação combinada: responder + chamar no DM + curtir, num clique manual só,
+// com os dois textos editáveis aprovados no modal. No servidor a ordem
+// segura é curtir → responder o comentário → chamar no DM; falha parcial
+// mostra o passo e o motivo, e tentar de novo não repete o concluído.
+const comboOpen = ref(false);
+const comboReplyText = ref('');
+const comboDmText = ref(DM_INVITE_DEFAULT_TEXT);
+const comboState = ref(null); // null | 'sending' | 'done' | 'error'
+const comboSteps = ref(null);
+const comboError = ref('');
+const openCombo = () => {
+  comboError.value = '';
+  comboSteps.value = tiktokOrigin.value?.comboSteps || null;
+  comboReplyText.value =
+    tiktokOrigin.value?.comboReplyText ||
+    `${tiktokOrigin.value?.mention || ''} Oi! Te chamei no DM para te atender melhor.`.trim();
+  comboDmText.value = tiktokOrigin.value?.comboDmText || DM_INVITE_DEFAULT_TEXT;
+  comboOpen.value = true;
+};
+const comboStepLabel = (step, doneLabel, waitingLabel) => {
+  const value = comboSteps.value?.[step];
+  if (value === 'liked' || value === 'sent') return `✅ ${doneLabel}`;
+  if (value === 'pending') return `⚠️ ${doneLabel} — faltou, tentar de novo retoma daqui`;
+  return `⏳ ${waitingLabel}`;
+};
+const sendCombo = async () => {
+  if (comboState.value === 'sending' || comboState.value === 'done') return;
+  comboState.value = 'sending';
+  comboError.value = '';
+  try {
+    const { data } = await window.axios.post(
+      `/api/v1/accounts/${accountId.value}/conversations/${props.chat.id}/tiktok_comment_combo`,
+      {
+        reply_text: comboReplyText.value.trim(),
+        dm_text: comboDmText.value.trim(),
+      }
+    );
+    comboSteps.value = data.steps;
+    comboState.value = 'done';
+    likeState.value = 'liked';
+    dmInviteState.value = 'sent';
+    comboOpen.value = false;
+  } catch (error) {
+    comboState.value = 'error';
+    comboSteps.value = error?.response?.data?.steps || comboSteps.value;
+    if (comboSteps.value?.like === 'liked') likeState.value = 'liked';
+    if (comboSteps.value?.dm === 'sent') dmInviteState.value = 'sent';
+    comboError.value =
+      error?.response?.data?.error ||
+      'Não consegui concluir agora. O que já foi feito não se repete — tente de novo.';
+  }
+};
 
 const inbox = computed(() => {
   const { inbox_id: inboxId } = props.chat;
@@ -232,23 +377,103 @@ const copyConversationId = async () => {
               target="_blank"
               rel="noopener noreferrer"
               class="font-medium hover:text-n-slate-12"
-              :title="
-                tiktokOrigin.openIsDirect
-                  ? 'Abrir conversa no TikTok'
-                  : 'Abrir perfil no TikTok'
-              "
-              :aria-label="
-                tiktokOrigin.openIsDirect
-                  ? 'Abrir conversa no TikTok'
-                  : 'Abrir perfil no TikTok'
-              "
+              :title="tiktokOrigin.openLabel"
+              :aria-label="tiktokOrigin.openLabel"
             >
-              ♪ TikTok
+              ♪ tiktok
             </a>
             <span v-if="tiktokOrigin.openUrl && tiktokOrigin.mention">•</span>
             <span v-if="tiktokOrigin.mention">{{ tiktokOrigin.mention }}</span>
-            <span v-if="tiktokOrigin.mention && tiktokOrigin.label">•</span>
-            <span v-if="tiktokOrigin.label">{{ tiktokOrigin.label }}</span>
+            <span v-if="tiktokOrigin.mention && tiktokOrigin.fieldLabel">•</span>
+            <span
+              v-if="tiktokOrigin.fieldLabel"
+              class="px-1.5 py-0.5 rounded-full font-semibold"
+              :class="
+                tiktokOrigin.isComment
+                  ? 'bg-n-amber-3 text-n-amber-11'
+                  : 'bg-n-teal-3 text-n-teal-11'
+              "
+            >
+              {{ tiktokOrigin.fieldLabel }}
+            </span>
+
+            <button
+              v-if="tiktokOrigin.isComment"
+              type="button"
+              class="px-1.5 py-0.5 rounded-full font-semibold cursor-pointer disabled:cursor-default"
+              :class="
+                likeState === 'liked' || tiktokOrigin.commentLiked
+                  ? 'bg-n-ruby-3 text-n-ruby-11'
+                  : 'bg-n-alpha-2 text-n-slate-11 hover:text-n-slate-12'
+              "
+              :disabled="
+                likeState === 'liking' ||
+                likeState === 'liked' ||
+                tiktokOrigin.commentLiked
+              "
+              :title="likeError || undefined"
+              @click="likeComment"
+            >
+              {{
+                likeState === 'liked' || tiktokOrigin.commentLiked
+                  ? '❤️ Curtido'
+                  : likeState === 'liking'
+                    ? 'Curtindo…'
+                    : likeState === 'error'
+                      ? '🤍 Tentar curtir de novo'
+                      : '🤍 Curtir comentário'
+              }}
+            </button>
+            <span v-if="likeError" class="text-n-ruby-11">{{ likeError }}</span>
+            <button
+              v-if="tiktokOrigin.isComment"
+              type="button"
+              class="px-1.5 py-0.5 rounded-full font-semibold cursor-pointer disabled:cursor-default"
+              :class="
+                dmInviteState === 'sent' || tiktokOrigin.dmInviteSent
+                  ? 'bg-n-teal-3 text-n-teal-11'
+                  : 'bg-n-violet-3 text-n-violet-11 hover:text-n-slate-12'
+              "
+              :disabled="
+                dmInviteState === 'sending' ||
+                dmInviteState === 'sent' ||
+                tiktokOrigin.dmInviteSent
+              "
+              @click="openDmInvite"
+            >
+              {{
+                dmInviteState === 'sent' || tiktokOrigin.dmInviteSent
+                  ? '✉️ Chamado no DM'
+                  : dmInviteState === 'error'
+                    ? '✉️ Tentar chamar de novo'
+                    : '✉️ Chamar no DM'
+              }}
+            </button>
+
+            <button
+              v-if="tiktokOrigin.isComment"
+              type="button"
+              class="px-1.5 py-0.5 rounded-full font-semibold cursor-pointer disabled:cursor-default"
+              :class="
+                comboState === 'done' || tiktokOrigin.comboDone
+                  ? 'bg-n-teal-3 text-n-teal-11'
+                  : 'bg-n-amber-3 text-n-amber-11 hover:text-n-slate-12'
+              "
+              :disabled="
+                comboState === 'sending' ||
+                comboState === 'done' ||
+                tiktokOrigin.comboDone
+              "
+              @click="openCombo"
+            >
+              {{
+                comboState === 'done' || tiktokOrigin.comboDone
+                  ? '✅ Respondido + curtido + chamado no DM'
+                  : comboState === 'error'
+                    ? '⚡ Tentar de novo sem repetir'
+                    : '⚡ Responder + chamar no DM + curtir'
+              }}
+            </button>
             <template v-if="tiktokOrigin.videoTitle">
               <span>•</span>
               <a
@@ -286,5 +511,142 @@ const copyConversationId = async () => {
       <MoreActions :conversation-id="currentChat.id" />
       <slot name="actions" />
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="dmInviteOpen"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+        @click.self="dmInviteOpen = false"
+      >
+        <div class="w-full max-w-md rounded-2xl bg-n-solid-2 p-5 shadow-xl">
+          <h3 class="text-base font-semibold text-n-slate-12">
+            Chamar {{ tiktokOrigin?.mention }} no DM
+          </h3>
+          <p class="mt-1 text-sm text-n-slate-11">
+            A mensagem vai para o DM dela, em conversa separada. Nada é
+            postado no comentário e nada sai sem você clicar em enviar.
+          </p>
+          <textarea
+            v-model="dmInviteText"
+            rows="4"
+            maxlength="150"
+            class="mt-3 w-full rounded-xl border border-n-weak bg-n-alpha-2 p-3 text-sm text-n-slate-12"
+          />
+          <div class="mt-1 text-right text-xs text-n-slate-11">
+            {{ dmInviteText.length }}/150
+          </div>
+          <p v-if="dmInviteError" class="mt-2 text-sm text-n-ruby-11">
+            {{ dmInviteError }}
+          </p>
+          <div class="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-full font-semibold bg-n-alpha-2 text-n-slate-11"
+              :disabled="dmInviteState === 'sending'"
+              @click="dmInviteOpen = false"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-full font-semibold bg-n-violet-9 text-white disabled:opacity-60"
+              :disabled="
+                dmInviteState === 'sending' || !dmInviteText.trim()
+              "
+              @click="sendDmInvite"
+            >
+              {{
+                dmInviteState === 'sending'
+                  ? 'Enviando…'
+                  : dmInviteState === 'error'
+                    ? 'Tentar de novo'
+                    : 'Enviar no DM'
+              }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        v-if="comboOpen"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+        @click.self="comboOpen = false"
+      >
+        <div
+          class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-n-solid-2 p-5 shadow-xl"
+        >
+          <h3 class="text-base font-semibold text-n-slate-12">
+            Responder + chamar no DM + curtir
+          </h3>
+          <p class="mt-1 text-sm text-n-slate-11">
+            Num clique só, nesta ordem segura: 1) curtir o comentário,
+            2) responder o comentário de {{ tiktokOrigin?.mention }},
+            3) chamar no DM em conversa separada. Nada sai sem você clicar
+            em fazer agora. Se um passo falhar, os seguintes esperam e
+            tentar de novo não repete o que já foi feito.
+          </p>
+          <ul class="mt-3 space-y-1 text-sm text-n-slate-11">
+            <li>{{ comboStepLabel('like', 'Curtido', 'Curtir o comentário') }}</li>
+            <li>{{ comboStepLabel('reply', 'Comentário respondido', 'Responder o comentário') }}</li>
+            <li>{{ comboStepLabel('dm', 'Chamado no DM', 'Chamar no DM') }}</li>
+          </ul>
+          <label class="mt-4 block text-sm font-semibold text-n-slate-12">
+            Resposta no comentário
+          </label>
+          <textarea
+            v-model="comboReplyText"
+            rows="3"
+            maxlength="150"
+            class="mt-1 w-full rounded-xl border border-n-weak bg-n-alpha-2 p-3 text-sm text-n-slate-12"
+          />
+          <div class="mt-1 text-right text-xs text-n-slate-11">
+            {{ comboReplyText.length }}/150
+          </div>
+          <label class="mt-3 block text-sm font-semibold text-n-slate-12">
+            Mensagem no DM
+          </label>
+          <textarea
+            v-model="comboDmText"
+            rows="3"
+            maxlength="150"
+            class="mt-1 w-full rounded-xl border border-n-weak bg-n-alpha-2 p-3 text-sm text-n-slate-12"
+          />
+          <div class="mt-1 text-right text-xs text-n-slate-11">
+            {{ comboDmText.length }}/150
+          </div>
+          <p v-if="comboError" class="mt-2 text-sm text-n-ruby-11">
+            {{ comboError }}
+          </p>
+          <div class="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-full font-semibold bg-n-alpha-2 text-n-slate-11"
+              :disabled="comboState === 'sending'"
+              @click="comboOpen = false"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="px-3 py-1.5 rounded-full font-semibold bg-n-amber-9 text-white disabled:opacity-60"
+              :disabled="
+                comboState === 'sending' ||
+                !comboReplyText.trim() ||
+                !comboDmText.trim()
+              "
+              @click="sendCombo"
+            >
+              {{
+                comboState === 'sending'
+                  ? 'Fazendo…'
+                  : comboState === 'error'
+                    ? 'Tentar de novo sem repetir'
+                    : 'Fazer agora'
+              }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>

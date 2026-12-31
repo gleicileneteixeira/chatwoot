@@ -17,6 +17,7 @@ class Public::Api::V1::Inboxes::ConversationsController < Public::Api::V1::Inbox
       )
       return reject_without_identifier unless identified
     end
+      return reject_comment_without_id if ::Conversations::TiktokIngressGuard.comment_without_id?(params[:additional_attributes])
 
     @conversation = create_conversation
   end
@@ -83,13 +84,22 @@ class Public::Api::V1::Inboxes::ConversationsController < Public::Api::V1::Inbox
     params.permit(custom_attributes: {},
                   additional_attributes: [:tiktok_kind, :kind, :type, :tiktok_username, :username, :tiktok_user_id, :user_id,
                                           :tiktok_chat_id, :chat_id, :tiktok_conversation_url, :conversation_url, :tiktok_comment_id, :comment_id, :tiktok_video_id,
-                                          :video_id, :tiktok_video_title, :video_title, :tiktok_video_url, :video_url])
+                                          :video_id, :tiktok_video_title, :video_title, :tiktok_video_url, :video_url, :tiktok_post_id, :post_id, :tiktok_post_url, :post_url,
+                                          :tiktok_post_title, :post_title, :tiktok_comment_url, :comment_url,
+                                          :tiktok_studio_url, :studio_url])
   end
 
   def reject_robot_notice
     render json: ::Conversations::TiktokIngressGuard.reject!(
       inbox: @contact_inbox.inbox, reason: 'robot_notice',
       detail: 'Leitura/status do robô não cria conversa.'
+    ), status: :unprocessable_entity
+  end
+
+  def reject_comment_without_id
+    render json: ::Conversations::TiktokIngressGuard.reject!(
+      inbox: @contact_inbox.inbox, reason: 'missing_tiktok_comment_id',
+      detail: 'Comentário precisa de tiktok_comment_id; sem ele não criamos conversa nem misturamos com DM.'
     ), status: :unprocessable_entity
   end
 

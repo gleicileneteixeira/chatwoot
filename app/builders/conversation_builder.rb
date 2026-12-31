@@ -10,7 +10,36 @@ class ConversationBuilder
   def look_up_exising_conversation
     return unless @contact_inbox.inbox.lock_to_single_conversation?
 
-    @contact_inbox.conversations.last
+    # TikTok: DM e comentário são conversas SEPARADAS mesmo com a caixa
+    # travada em conversa única; comentário separa também por comment_id.
+    # Sem tipo TikTok, comportamento antigo intacto.
+    kind = tiktok_kind(params[:additional_attributes])
+    return @contact_inbox.conversations.last if kind.blank?
+
+    comment_id = tiktok_comment_id(params[:additional_attributes])
+    @contact_inbox.conversations.reverse.find do |conversation|
+      attrs = conversation.additional_attributes || {}
+      next false unless tiktok_kind(attrs) == kind
+      kind != 'comment' || tiktok_comment_id(attrs) == comment_id
+    end
+  end
+
+  def tiktok_kind(attrs)
+    return nil unless attrs.respond_to?(:to_h)
+
+    hash = attrs.to_h.deep_stringify_keys
+    value = (hash['tiktok_kind'] || hash['kind'] || hash['type']).to_s.strip.downcase
+    return 'comment' if %w[comment comments comentario comentário].include?(value)
+    return 'dm' if %w[dm direct direct_message private privado mensagem].include?(value)
+
+    nil
+  end
+
+  def tiktok_comment_id(attrs)
+    return nil unless attrs.respond_to?(:to_h)
+
+    hash = attrs.to_h.deep_stringify_keys
+    (hash['tiktok_comment_id'] || hash['comment_id']).to_s.strip.presence
   end
 
   def create_new_conversation

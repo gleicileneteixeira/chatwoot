@@ -56,6 +56,22 @@ const conversationAvatarSrc = computed(() => {
   );
 });
 
+// TikTok: campo separado na lista — comentário não se confunde com DM.
+const tiktokField = computed(() => {
+  const attrs = props.chat.additional_attributes || {};
+  const kind = attrs.tiktok_kind || attrs.kind;
+  const username = (
+    attrs.tiktok_username ||
+    props.currentContact?.additional_attributes?.tiktok_username ||
+    ''
+  ).replace(/^@/, '');
+  if (kind === 'comment')
+    return { label: '💬 Comentário no post', mention: username ? `@${username}` : null, comment: true };
+  if (kind === 'dm')
+    return { label: '✉️ DM', mention: username ? `@${username}` : null, comment: false };
+  return null;
+});
+
 const voiceCallData = computed(() => ({
   status: props.chat.additional_attributes?.call_status,
   direction: props.chat.additional_attributes?.call_direction,
@@ -211,6 +227,17 @@ watch(
         </ContactHovercard>
         <template v-else>{{ conversationTitle }}</template>
       </h4>
+      <p v-if="tiktokField" class="my-0 mx-2 leading-5 h-5 overflow-hidden whitespace-nowrap">
+        <span
+          class="px-1.5 py-0.5 rounded-full text-xs font-semibold"
+          :class="tiktokField.comment ? 'bg-n-amber-3 text-n-amber-11' : 'bg-n-teal-3 text-n-teal-11'"
+        >
+          ♪ {{ tiktokField.label }}
+        </span>
+        <span v-if="tiktokField.mention" class="text-n-slate-11 text-xs ml-1">
+          {{ tiktokField.mention }}
+        </span>
+      </p>
       <p
         v-if="chat.group && chat.group_contacts_count"
         class="text-n-slate-10 text-xs my-0 mx-2 leading-4 h-4 overflow-hidden text-ellipsis whitespace-nowrap"

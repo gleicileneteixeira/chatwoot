@@ -14,6 +14,8 @@ class Public::Api::V1::Inboxes::MessagesController < Public::Api::V1::InboxesCon
       )
       return reject_without_identifier unless identified
     end
+      return reject_comment_without_id if ::Conversations::TiktokIngressGuard.comment_without_id?(params[:additional_attributes], @conversation.additional_attributes)
+      return reject_kind_mismatch if ::Conversations::TiktokIngressGuard.kind_mismatch?(@conversation.additional_attributes, params[:additional_attributes])
 
     @message = @conversation.messages.new(message_params)
     build_attachment
@@ -73,13 +75,29 @@ class Public::Api::V1::Inboxes::MessagesController < Public::Api::V1::InboxesCon
     params.permit(:content, :echo_id,
                   additional_attributes: [:tiktok_kind, :kind, :type, :tiktok_username, :username, :tiktok_user_id, :user_id,
                                           :tiktok_chat_id, :chat_id, :tiktok_conversation_url, :conversation_url, :tiktok_comment_id, :comment_id, :tiktok_video_id,
-                                          :video_id, :tiktok_video_title, :video_title, :tiktok_video_url, :video_url])
+                                          :video_id, :tiktok_video_title, :video_title, :tiktok_video_url, :video_url, :tiktok_post_id, :post_id, :tiktok_post_url, :post_url,
+                                          :tiktok_post_title, :post_title, :tiktok_comment_url, :comment_url,
+                                          :tiktok_studio_url, :studio_url])
   end
 
   def reject_robot_notice
     render json: ::Conversations::TiktokIngressGuard.reject!(
       inbox: @conversation.inbox, reason: 'robot_notice',
       detail: 'Leitura/status do robô não cria mensagem nem conversa.'
+    ), status: :unprocessable_entity
+  end
+
+  def reject_comment_without_id
+    render json: ::Conversations::TiktokIngressGuard.reject!(
+      inbox: @conversation.inbox, reason: 'missing_tiktok_comment_id',
+      detail: 'Comentário precisa de tiktok_comment_id; sem ele não aceitamos nem misturamos com DM.'
+    ), status: :unprocessable_entity
+  end
+
+  def reject_kind_mismatch
+    render json: ::Conversations::TiktokIngressGuard.reject!(
+      inbox: @conversation.inbox, reason: 'tiktok_kind_mismatch',
+      detail: 'DM e comentário são conversas separadas: crie/abra a conversa do tipo e comment_id certos.'
     ), status: :unprocessable_entity
   end
 

@@ -10,7 +10,11 @@
 #     tiktok_comment_id:  id do comentário original (só comment)
 #     tiktok_video_id:    id do vídeo (só comment)
 #     tiktok_video_title: título do vídeo (só comment, opcional)
-#     tiktok_video_url:   link do vídeo (só comment, opcional)
+#     tiktok_video_url:   link do vídeo/post (só comment, opcional)
+#     tiktok_post_url:    alias do link do post (só comment, opcional)
+#     tiktok_comment_url: link direto do comentário (só comment, opcional)
+#     tiktok_studio_url:  link do TikTok Studio/comentários (opcional;
+#                         sem ele, comentário cai no Studio padrão)
 #   contact.additional_attributes:
 #     tiktok_username / social_profiles.tiktok / username
 #   message.additional_attributes: as mesmas chaves tiktok_* da conversa,
@@ -24,7 +28,10 @@ module Conversations
     DM_VALUES = %w[dm direct direct_message private privado mensagem].freeze
     COMMENT_VALUES = %w[comment comments comentario comentário].freeze
 
-    attr_reader :kind, :username, :comment_id, :video_id, :video_title, :video_url, :chat_id, :user_id, :conversation_url
+    attr_reader :kind, :username, :comment_id, :video_id, :video_title, :video_url, :post_url, :comment_url, :studio_url,
+                :chat_id, :user_id, :conversation_url
+
+    STUDIO_COMMENT_URL = 'https://www.tiktok.com/tiktokstudio/comment'
 
     def self.from(conversation, message = nil)
       new(conversation, message)
@@ -45,7 +52,10 @@ module Conversations
       @comment_id = first_present(%w[tiktok_comment_id comment_id original_comment_id reply_to_comment_id])
       @video_id = first_present(%w[tiktok_video_id video_id])
       @video_title = first_present(%w[tiktok_video_title video_title])
-      @video_url = first_present(%w[tiktok_video_url video_url])
+      @video_url = first_present(%w[tiktok_video_url video_url tiktok_post_url post_url])
+      @post_url = first_present(%w[tiktok_post_url post_url]) || @video_url
+      @comment_url = first_present(%w[tiktok_comment_url comment_url])
+      @studio_url = first_present(%w[tiktok_studio_url studio_url])
       @chat_id = first_present(%w[tiktok_chat_id chat_id])
       @user_id = first_present(%w[tiktok_user_id user_id tiktok_id])
       # Link direto da conversa no TikTok, guardado pela ponte/extensão
@@ -74,11 +84,39 @@ module Conversations
     end
 
     # "TikTok DM" / "TikTok Comentário"; nil quando a ponte não mandou o tipo.
+    # Comentário NUNCA é chamado de DM: são conversas separadas.
     def label
       return 'TikTok DM' if dm?
       return 'TikTok Comentário' if comment?
 
       nil
+    end
+
+    # Campo separado e claro para cabeçalho/lista/notificação.
+    def field_label
+      return '💬 Comentário no post' if comment?
+      return '✉️ DM' if dm?
+
+      nil
+    end
+
+    # Clique no símbolo/palavra "tiktok" abaixo do nome:
+    # comentário -> link guardado do comentário, senão Studio guardado,
+    # senão Studio padrão de comentários. DM -> conversa guardada,
+    # senão perfil. Sem @ e sem link, nil (nenhum link quebrado).
+    def open_url
+      if comment?
+        comment_url || studio_url || STUDIO_COMMENT_URL
+      else
+        conversation_url || (username.present? ? "https://www.tiktok.com/@#{username}" : nil)
+      end
+    end
+
+    def open_label
+      return 'Abrir comentário no TikTok Studio' if comment?
+      return 'Abrir conversa no TikTok' if conversation_url.present?
+
+      'Abrir perfil no TikTok'
     end
 
     def mention
@@ -99,6 +137,10 @@ module Conversations
         video_id: video_id,
         video_title: video_title,
         video_url: video_url,
+        post_url: post_url,
+        comment_url: comment_url,
+        studio_url: comment? ? (studio_url || STUDIO_COMMENT_URL) : studio_url,
+        open_url: open_url,
         chat_id: chat_id,
         user_id: user_id,
         conversation_url: conversation_url

@@ -279,7 +279,7 @@ has been assigned to you"
       notification = notification_for(conversation, message)
 
       expect(notification.identified_title).to eq 'Maria (@maria.cnh) • TikTok Comentário'
-      expect(notification.identified_body).to eq 'Cai na prova? • Vídeo: Placas de advertência'
+      expect(notification.identified_body).to eq 'Comentou no post: Cai na prova? • Post: Placas de advertência'
     end
 
     it 'TikTok sem origem da ponte: cai para nome + caixa, sem inventar tipo' do
