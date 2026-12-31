@@ -8,6 +8,10 @@ RSpec.describe 'Public pages (ATTO landing)', type: :request do
     expect(response.body).to include('Área de membros')
     expect(response.body).to include('/privacidade')
     expect(response.body).to include('/termos')
+    expect(response.body).to include('Big Créditos')
+    expect(response.body).to include('Gleicilene Dias Teixeira')
+    expect(response.body).to include('gleicileneteixeira.gd@gmail.com')
+    expect(response.body).to include('(31) 99177-7947')
   end
 
   it 'redirects a logged-in user from root straight to the app' do
@@ -20,9 +24,19 @@ RSpec.describe 'Public pages (ATTO landing)', type: :request do
     get '/privacidade'
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Política de Privacidade')
+    expect(response.body).to include('Big Créditos')
+    expect(response.body).to include('Gleicilene Dias Teixeira')
+    expect(response.body).to include('31/12/2026')
+    expect(response.body).not_to include('a confirmar')
+    expect(response.body).not_to include('Minuta')
 
     get '/termos'
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('Termos de Uso')
+    expect(response.body).to include('Big Créditos')
+    expect(response.body).to include('Gleicilene Dias Teixeira')
+    expect(response.body).to include('31/12/2026')
+    expect(response.body).not_to include('a confirmar')
+    expect(response.body).not_to include('Minuta')
   end
 end
