@@ -218,6 +218,7 @@ const withTriggerDefaults = config => ({
   date_field: typeof config?.date_field === 'string' ? config.date_field : '',
   days_before: triggerInt(config?.days_before, 1, 0),
   minutes_before: triggerInt(config?.minutes_before, 60, 0),
+  safety_delay_seconds: Math.min(60, Math.max(2, triggerInt(config?.safety_delay_seconds, 3, 2))),
   message_kind: ['any', 'text', 'media'].includes(config?.message_kind)
     ? config.message_kind : 'any',
   media_types: Array.isArray(config?.media_types)
@@ -1741,6 +1742,11 @@ onMounted(async () => {
           <option value="resolved">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_RESOLVED_CLOSED') }}</option>
           <option value="snoozed">{{ t('CONVERSATION_FLOW.BUILDER.STATUS_SNOOZED') }}</option>
         </select>
+      </label>
+      <label class="w-full min-w-0">
+        <span class="mb-1 block text-xs font-medium text-n-slate-11">Delay de segurança entre mensagens (segundos)</span>
+        <input v-model.number="flow.trigger_config.safety_delay_seconds" type="number" min="2" max="60" step="1" inputmode="numeric" class="w-full min-w-0 rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+        <span class="mt-1 block text-xs text-n-slate-10">Anti-ban WhatsApp: mensagens saem espaçadas em fila mesmo sem bloco de delay. Mínimo 2s, nunca zero. Delay manual soma por cima.</span>
       </label>
       <label class="flex cursor-pointer items-center gap-2 text-xs text-n-slate-11">
         <input v-model="flow.trigger_config.only_unassigned" type="checkbox" class="h-4 w-4 shrink-0 accent-n-brand" />

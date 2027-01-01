@@ -19,8 +19,8 @@ module AiHub
       fetch = fetch_models
       case fetch[:status]
       when :invalid
-        @credential.update!(status: 'invalid', last_error: 'Invalid API key')
-        { status: :invalid, discovered: 0, free: 0, error: 'Invalid API key' }
+        @credential.update!(status: 'invalid', last_error: 'Chave inválida. Confira a chave e tente de novo.')
+        { status: :invalid, discovered: 0, free: 0, error: 'Chave inválida. Confira a chave e tente de novo.' }
       when :error
         @credential.update!(status: 'error', last_error: fetch[:error])
         { status: :error, discovered: 0, free: 0, error: fetch[:error] }
@@ -40,15 +40,21 @@ module AiHub
     # Retorna { status: :ok, data: [...] } | { status: :invalid } |
     # { status: :error, error: msg }.
     def fetch_models
-      return { status: :invalid } if @credential.api_key.blank? || @credential.base_url.blank?
+      return { status: :invalid } if @credential.base_url.blank?
+      return { status: :invalid } if @credential.api_key.blank? &&
+                                     !AiHub::Credential::KEYLESS_PROVIDERS.include?(@credential.provider)
 
       response = connection.get("#{@credential.base_url.chomp('/')}/models") do |req|
-        req.headers['Authorization'] = "Bearer #{@credential.api_key}"
+        if @credential.provider == 'elevenlabs'
+          req.headers['xi-api-key'] = @credential.api_key
+        elsif @credential.api_key.present?
+          req.headers['Authorization'] = "Bearer #{@credential.api_key}"
+        end
         req.headers['Content-Type'] = 'application/json'
       end
 
       return { status: :invalid } if response.status == 401
-      return { status: :error, error: "HTTP #{response.status}" } unless response.success?
+      return { status: :error, error: "O provedor respondeu HTTP #{response.status}. Confira a chave e a URL base." } unless response.success?
 
       { status: :ok, data: parsed_models(response.body) }
     rescue Faraday::Error => e
@@ -56,10 +62,10 @@ module AiHub
       { status: :error, error: e.message.to_s.truncate(255) }
     rescue JSON::ParserError => e
       Rails.logger.warn("[ai-hub-discovery] invalid JSON: #{e.message}")
-      { status: :error, error: 'Invalid response from provider' }
+      { status: :error, error: 'O provedor respondeu num formato inesperado.' }
     rescue URI::InvalidURIError, ArgumentError => e
       Rails.logger.warn("[ai-hub-discovery] invalid base_url: #{e.class}: #{e.message}")
-      { status: :error, error: 'Invalid base URL' }
+      { status: :error, error: 'URL base inválida. Confira o endereço do provedor.' }
     end
 
     # Grava/atualiza os modelos descobertos; os que sumiram da lista viram
@@ -97,7 +103,15 @@ module AiHub
 
     def parsed_models(body)
       parsed = JSON.parse(body)
-      parsed.is_a?(Hash) ? Array(parsed['data']) : []
+      if parsed.is_a?(Array)
+        return parsed.filter_map do |m|
+          next unless m.is_a?(Hash)
+
+          { 'id' => m['model_id'] || m['id'], 'name' => m['name'] }
+        end
+      end
+
+      parsed.is_a?(Hash) ? Array(parsed['data'] || parsed['models']) : []
     end
 
     def model_attributes(item)
@@ -116,7 +130,11 @@ module AiHub
     def free_model?(item)
       case @credential.provider
       when 'openrouter' then openrouter_free?(item)
-      when 'groq' then true
+      when 'groq', 'ollama' then true
+      when 'elevenlabs' then false
+      # Gemini/Cerebras/Mistral têm modelo pago/crédito: só contam como
+      # grátis se a pessoa marcar "este provedor é gratuito" na chave
+      # (conta free tier). Sem isso a bolinha gastaria pago achando grátis.
       else @credential.free_provider?
       end
     end

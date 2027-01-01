@@ -202,6 +202,9 @@ Rails.application.routes.draw do
             post :sync_now
           end
           resources :ai_hub_credentials, only: [:index, :show, :create, :update, :destroy] do
+            collection do
+              patch :update_settings
+            end
             member do
               post :test_connection
               post :discover_models

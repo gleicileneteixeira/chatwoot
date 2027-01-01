@@ -14,6 +14,10 @@ class AiHubAPI extends ApiClient {
     return axios.patch(`${this.url}/${id}`, { ai_hub_credential: payload });
   }
 
+  updateSettings(freeOnly) {
+    return axios.patch(`${this.url}/update_settings`, { free_only: freeOnly });
+  }
+
   testConnection(id) {
     return axios.post(`${this.url}/${id}/test_connection`);
   }

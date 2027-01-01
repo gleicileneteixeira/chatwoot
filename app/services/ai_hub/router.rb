@@ -32,7 +32,7 @@ module AiHub
       # credential_id:, provider: } ou { error:, error_code: }.
       def chat(feature:, account:, messages:, max_output_tokens: nil, preferred_model: nil, legacy: nil)
         excluded = []
-        last_error = { error: 'No usable AI model', error_code: 401 }
+        last_error = { error: no_model_message(account), error_code: 401 }
 
         MAX_ATTEMPTS.times do
           resolution = resolve_credential(
@@ -82,7 +82,7 @@ module AiHub
         pair = ordered.first
         return hub_resolution(pair) if pair
 
-        legacy_resolution(legacy, preferred_model, feature) if legacy.present?
+        legacy_resolution(legacy, preferred_model, feature, account) if legacy.present? && !free_only?(account)
       end
 
       # Executa o bloco com uma credencial resolvida; em erro retentável,
@@ -150,12 +150,14 @@ module AiHub
       private
 
       # Candidatos (credencial, modelo) ordenados pela política do §5:
-      # só gratuitos, janela suficiente, maior contexto primeiro, desempate
-      # por menos falhas seguidas e depois por descoberta mais antiga.
+      # grátis primeiro (bolinha ligada: só grátis), janela suficiente,
+      # maior contexto primeiro, desempate por menos falhas seguidas,
+      # rodízio por último sucesso e descoberta mais antiga.
       def candidates(account:, exclude: [], messages: nil, max_output_tokens: nil)
-        credentials = AiHub::Credential.for_account(account).usable.includes(:models)
+        credentials = AiHub::Credential.for_account(account).usable.text_providers.includes(:models)
         pairs = credentials.flat_map do |credential|
-          credential.models.usable.map { |model| [credential, model] }
+          models = free_only?(account) ? credential.models.usable : credential.models.enabled.fresh
+          models.map { |model| [credential, model] }
         end
         pairs = pairs.reject { |_, model| model.in_cooldown? }
         pairs = pairs.reject { |credential, model| exclude.include?([credential.id, model.model_id]) }
@@ -163,6 +165,9 @@ module AiHub
 
         stats = stats_by_pair(pairs)
         pairs.sort do |(cred_a, model_a), (cred_b, model_b)|
+          free_cmp = (model_b.is_free ? 1 : 0) <=> (model_a.is_free ? 1 : 0)
+          next free_cmp unless free_cmp.zero?
+
           window_cmp = (model_b.context_window || -1) <=> (model_a.context_window || -1)
           next window_cmp unless window_cmp.zero?
 
@@ -170,6 +175,14 @@ module AiHub
           fails_b = stats[[cred_b.id, model_b.model_id]]&.consecutive_failures || 0
           fails_cmp = fails_a <=> fails_b
           next fails_cmp unless fails_cmp.zero?
+
+          # Rodízio entre chaves equivalentes (ex.: 10 contas Groq com o
+          # mesmo modelo): quem respondeu há mais tempo vai primeiro, em
+          # vez de esgotar sempre a mesma chave.
+          last_a = stats[[cred_a.id, model_a.model_id]]&.last_success_at || Time.at(0)
+          last_b = stats[[cred_b.id, model_b.model_id]]&.last_success_at || Time.at(0)
+          last_cmp = last_a <=> last_b
+          next last_cmp unless last_cmp.zero?
 
           (model_a.discovered_at || Time.at(0)) <=> (model_b.discovered_at || Time.at(0))
         end
@@ -213,7 +226,20 @@ module AiHub
         }
       end
 
-      def legacy_resolution(legacy, preferred_model, feature)
+      def free_only?(account)
+        account.nil? || !account.respond_to?(:ai_hub_free_only?) || account.ai_hub_free_only?
+      end
+
+      def no_model_message(account)
+        if free_only?(account)
+          'Sem modelo gratuito disponível no Hub. Conecte outra chave gratuita ou desligue "Somente IAs gratuitas".'
+        else
+          'Nenhum modelo de IA utilizável no Hub. Conecte uma chave em Integrações, Hub de IA.'
+        end
+      end
+
+      def legacy_resolution(legacy, preferred_model, feature, _account = nil)
+        # Bolinha ligada: nunca cai no legado (pode ser pago).
         return nil if legacy.blank? || legacy[:api_key].blank?
 
         model = preferred_model.presence

@@ -55,6 +55,13 @@ class Account < ApplicationRecord
   store_accessor :settings, :show_deleted_message_content
   store_accessor :settings, :include_team_conversations_in_mine
   store_accessor :settings, :captain_models, :captain_features
+  store_accessor :settings, :ai_hub_free_only
+
+  # Bolinha "Somente IAs gratuitas" do Hub: nasce ligada (só grátis roda,
+  # nunca gasta token pago sem desligar a bolinha de propósito).
+  def ai_hub_free_only?
+    ai_hub_free_only != false
+  end
   store_accessor :settings, :reporting_timezone
   store_accessor :settings, :keep_pending_on_bot_failure
   store_accessor :settings, :captain_auto_resolve_mode, :captain_false_promise_harness_enabled

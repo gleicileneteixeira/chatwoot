@@ -535,7 +535,7 @@ module ConversationFlows
     end
 
     def deliver_message(text, options: [])
-      @messages << { text: text, options: options, delay_before: (@messages.any? ? 3 : 0) + @pending_delay }
+      @messages << { text: text, options: options, delay_before: (@messages.any? ? safety_delay_seconds : 0) + @pending_delay }
       @pending_delay = 0
       @variables['last_sent'] = text
       @variables['mensagem_enviada'] = text
@@ -665,6 +665,14 @@ module ConversationFlows
     end
 
     # ---------- demais blocos ----------
+
+    # Mesmo delay de segurança do executor: padrão 3s, mínimo 2s, nunca zero.
+    def safety_delay_seconds
+      raw = @trigger_config['safety_delay_seconds']
+      seconds = raw.to_i
+      seconds = 3 if raw.blank? || seconds <= 0
+      seconds.clamp(2, 60)
+    end
 
     def simulate_delay(step)
       config = step[:config]

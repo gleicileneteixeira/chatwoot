@@ -25,7 +25,7 @@ dashboard_apps:
   allow_multiple_hooks: true
 ai_hubs:
   id: ai_hubs
-  logo: ai_hub.png
+  logo: ai_hubs.svg
   i18n_key: ai_hub
   hook_type: account
   allow_multiple_hooks: false

@@ -356,7 +356,7 @@ pt_BR:
     openai:
       name: 'OpenAI'
       short_description: 'Sugestões, resumos e aprimoramento de mensagem e resposta com IA.'
-      description: 'Aproveite o poder dos grandes modelos de linguagem do OpenAI com recursos como sugestões de resposta, resumo, reformulação de mensagens, verificação ortográfica e classificação de rótulos.'
+      description: 'Conecte sua chave OpenAI pelo Hub de IA: ela entra no rodízio com Groq, OpenRouter e as outras IAs conectadas.'
     linear:
       name: 'Linear'
       short_description: 'Crie e vincule issues do Linear diretamente de conversas.'

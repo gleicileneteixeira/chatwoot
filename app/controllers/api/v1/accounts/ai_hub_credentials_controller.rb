@@ -5,12 +5,19 @@ class Api::V1::Accounts::AiHubCredentialsController < Api::V1::Accounts::BaseCon
   rescue_from ActiveRecord::Encryption::Errors::Encryption, with: :render_encryption_misconfigured
 
   before_action :current_account
-  before_action :fetch_credential, except: [:index, :create]
+  before_action :fetch_credential, except: [:index, :create, :update_settings]
   before_action -> { check_authorization(AiHub::Credential) }
 
   def index
     @credentials = Current.account.ai_hub_credentials.includes(:models).order(:provider, :label)
     @encryption_configured = Chatwoot.encryption_configured?
+    @free_only = Current.account.ai_hub_free_only?
+  end
+
+  # Bolinha "Somente IAs gratuitas" da conta inteira.
+  def update_settings
+    Current.account.update!(ai_hub_free_only: ActiveModel::Type::Boolean.new.cast(params[:free_only]))
+    render json: { free_only: Current.account.ai_hub_free_only? }
   end
 
   def show; end
@@ -62,13 +69,17 @@ class Api::V1::Accounts::AiHubCredentialsController < Api::V1::Accounts::BaseCon
   def test_connection
     fetch = AiHub::ModelDiscoveryService.new(@credential).fetch_models
     if fetch[:status] == :invalid
-      @credential.update!(status: 'invalid', last_error: 'Invalid API key')
+      @credential.update!(status: 'invalid', last_error: 'Chave inválida. Confira a chave e tente de novo.')
     elsif fetch[:status] == :error
       @credential.update!(status: 'error', last_error: fetch[:error])
     else
       @credential.update!(status: 'ok', last_validated_at: Time.current, last_error: nil)
     end
-    render json: { status: @credential.status, models_count: fetch[:status] == :ok ? fetch[:data].size : 0 }
+    render json: {
+      status: @credential.status,
+      models_count: fetch[:status] == :ok ? fetch[:data].size : 0,
+      error: @credential.last_error
+    }
   end
 
   def discover_models
@@ -114,6 +125,6 @@ class Api::V1::Accounts::AiHubCredentialsController < Api::V1::Accounts::BaseCon
   end
 
   def render_invalid_key
-    render json: { message: 'Invalid API key', code: 'invalid_key' }, status: :unprocessable_entity
+    render json: { message: 'Chave inválida. Confira a chave e tente de novo.', code: 'invalid_key' }, status: :unprocessable_entity
   end
 end

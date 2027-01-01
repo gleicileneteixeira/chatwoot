@@ -24,6 +24,7 @@ module AccountSettingsSchema
           }
         },
         'audio_transcriptions': { 'type': %w[boolean null] },
+        'ai_hub_free_only': { 'type': %w[boolean null] },
         'show_deleted_message_content': { 'type': %w[boolean null] },
         'include_team_conversations_in_mine': { 'type': %w[boolean null] },
         'auto_resolve_label': { 'type': %w[string null] },

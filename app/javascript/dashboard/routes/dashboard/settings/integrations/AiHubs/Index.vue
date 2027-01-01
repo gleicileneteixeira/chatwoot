@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import AiHubAPI from 'dashboard/api/aiHub';
 import { useAlert } from 'dashboard/composables';
@@ -8,7 +9,8 @@ import BaseSettingsHeader from '../../components/BaseSettingsHeader.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Switch from 'dashboard/components-next/switch/Switch.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
-import RescueSection from './RescueSection.vue';
+// RescueSection saiu da tela do Hub (caixa de entrada não é no Hub);
+// a função e as configs guardadas seguem no backend e voltam no Capitão.
 
 const { t } = useI18n();
 
@@ -34,11 +36,19 @@ const discoveringId = ref(null);
 const credentialToDelete = ref(null);
 const confirmDialogRef = ref(null);
 
-const PROVIDER_DEFAULTS = {
-  openrouter: 'https://openrouter.ai/api/v1',
-  groq: 'https://api.groq.com/openai/v1',
-  openai_compatible: '',
-};
+const PROVIDERS = [
+  { value: 'groq', baseUrl: 'https://api.groq.com/openai/v1', tokenUrl: 'https://console.groq.com/keys', free: true },
+  { value: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', tokenUrl: 'https://openrouter.ai/keys', free: false },
+  { value: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', tokenUrl: 'https://aistudio.google.com/apikey', free: true },
+  { value: 'cerebras', baseUrl: 'https://api.cerebras.ai/v1', tokenUrl: 'https://cloud.cerebras.ai', free: false },
+  { value: 'mistral', baseUrl: 'https://api.mistral.ai/v1', tokenUrl: 'https://console.mistral.ai/api-keys', free: false },
+  { value: 'ollama', baseUrl: 'http://localhost:11434/v1', tokenUrl: 'https://ollama.com/download', free: true },
+  { value: 'elevenlabs', baseUrl: 'https://api.elevenlabs.io/v1', tokenUrl: 'https://elevenlabs.io/app/settings/api-keys', free: false },
+  { value: 'openai_compatible', baseUrl: '', tokenUrl: 'https://platform.openai.com/api-keys', free: false },
+];
+const PROVIDER_DEFAULTS = Object.fromEntries(PROVIDERS.map(p => [p.value, p.baseUrl]));
+const providerInfo = value => PROVIDERS.find(p => p.value === value) || PROVIDERS[0];
+const freeOnly = ref(true);
 
 const providerLabel = provider =>
   t(`AI_HUB.PROVIDER_${provider.toUpperCase()}`);
@@ -48,7 +58,10 @@ const hubActive = computed(() =>
     credential =>
       credential.enabled &&
       credential.status === 'ok' &&
-      credential.free_models_count > 0
+      credential.provider !== 'elevenlabs' &&
+      (freeOnly.value
+        ? credential.free_models_count > 0
+        : credential.models_count > 0)
   )
 );
 
@@ -98,6 +111,7 @@ const loadCredentials = async () => {
     const { data } = await AiHubAPI.get();
     credentials.value = data.credentials || [];
     encryptionConfigured.value = data.encryption_configured !== false;
+    freeOnly.value = data.free_only !== false;
   } catch {
     useAlert(t('AI_HUB.TEST_ERROR'));
   } finally {
@@ -106,17 +120,30 @@ const loadCredentials = async () => {
 };
 
 const onProviderChange = () => {
-  form.value.base_url = PROVIDER_DEFAULTS[form.value.provider] || '';
+  const info = providerInfo(form.value.provider);
+  form.value.base_url = info.baseUrl;
+  form.value.free_provider = info.free;
 };
 
-const openNewForm = () => {
+const toggleFreeOnly = async () => {
+  try {
+    await AiHubAPI.updateSettings(freeOnly.value);
+    useAlert(freeOnly.value ? t('AI_HUB.FREE_ONLY_ON') : t('AI_HUB.FREE_ONLY_OFF'));
+  } catch {
+    freeOnly.value = !freeOnly.value;
+    useAlert(t('AI_HUB.TEST_ERROR'));
+  }
+};
+
+const openNewForm = provider => {
   editingId.value = null;
+  const info = providerInfo(provider || 'openrouter');
   form.value = {
-    provider: 'openrouter',
+    provider: info.value,
     label: '',
     api_key: '',
-    base_url: PROVIDER_DEFAULTS.openrouter,
-    free_provider: false,
+    base_url: info.baseUrl,
+    free_provider: info.free,
     default_context_window: '',
   };
   showForm.value = true;
@@ -199,10 +226,11 @@ const testConnection = async credential => {
     } else if (data.status === 'invalid') {
       useAlert(t('AI_HUB.TEST_INVALID'));
     } else {
-      useAlert(t('AI_HUB.TEST_ERROR'));
+      useAlert(data.error || t('AI_HUB.TEST_ERROR'));
     }
     patchCredential(credential.id, {
       status: data.status,
+      last_error: data.error || null,
       ...(data.status === 'ok' ? { last_error: null } : {}),
     });
   } catch {
@@ -292,7 +320,15 @@ const deleteCredential = async () => {
   }
 };
 
-onMounted(loadCredentials);
+const route = useRoute();
+
+onMounted(async () => {
+  await loadCredentials();
+  const provider =
+    route.query.provider ||
+    new URLSearchParams(window.location.search).get('provider');
+  if (provider) openNewForm(provider);
+});
 </script>
 
 <template>
@@ -332,11 +368,18 @@ onMounted(loadCredentials);
             }}
           </span>
         </div>
+        <label class="flex items-start gap-3 rounded-lg border border-n-weak p-4">
+          <Switch v-model="freeOnly" @change="toggleFreeOnly" />
+          <span>
+            <span class="block text-sm font-medium text-n-slate-12">{{ $t('AI_HUB.FREE_ONLY') }}</span>
+            <span class="block text-xs text-n-slate-10">{{ $t('AI_HUB.FREE_ONLY_HELP') }}</span>
+          </span>
+        </label>
         <div>
           <button
             class="rounded-lg bg-n-brand px-4 py-2 text-sm font-medium text-n-brand-text"
             :disabled="!encryptionConfigured"
-            @click="openNewForm"
+            @click="openNewForm()"
           >
             {{ $t('AI_HUB.ADD_CREDENTIAL') }}
           </button>
@@ -358,15 +401,20 @@ onMounted(loadCredentials);
                 class="rounded-lg border border-n-weak bg-n-solid-2 px-3 py-2 text-sm text-n-slate-12"
                 @change="onProviderChange"
               >
-                <option value="openrouter">
-                  {{ $t('AI_HUB.PROVIDER_OPENROUTER') }}
-                </option>
-                <option value="groq">{{ $t('AI_HUB.PROVIDER_GROQ') }}</option>
-                <option value="openai_compatible">
-                  {{ $t('AI_HUB.PROVIDER_OPENAI_COMPATIBLE') }}
+                <option v-for="p in PROVIDERS" :key="p.value" :value="p.value">
+                  {{ providerLabel(p.value) }}
                 </option>
               </select>
             </label>
+            <a
+              :href="providerInfo(form.provider).tokenUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm font-medium text-n-brand hover:underline"
+            >
+              {{ providerInfo(form.provider).free ? $t('AI_HUB.GET_FREE_TOKEN') : $t('AI_HUB.GET_TOKEN') }} ↗
+            </a>
+            <p class="text-xs text-n-slate-10 -mt-1">{{ $t('AI_HUB.MULTI_KEYS_HELP') }}</p>
             <Input
               v-model="form.label"
               :label="$t('AI_HUB.LABEL')"
@@ -400,7 +448,7 @@ onMounted(loadCredentials);
             <div class="flex gap-2">
               <button
                 class="rounded-lg bg-n-brand px-4 py-2 text-sm font-medium text-n-brand-text disabled:opacity-50"
-                :disabled="isSaving || (!form.api_key && !editingId)"
+                :disabled="isSaving || (!form.api_key && !editingId && form.provider !== 'ollama')"
                 @click="saveCredential"
               >
                 {{ $t('AI_HUB.SAVE') }}
@@ -558,7 +606,9 @@ onMounted(loadCredentials);
             </div>
           </div>
         </div>
-        <RescueSection />
+        <div class="rounded-lg border border-n-weak p-4 text-sm text-n-slate-11">
+          {{ $t('AI_HUB.RESCUE_MOVED') }}
+        </div>
       </div>
     </template>
   </SettingsLayout>

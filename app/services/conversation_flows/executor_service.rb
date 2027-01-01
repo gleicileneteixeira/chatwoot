@@ -8,7 +8,12 @@ module ConversationFlows
   # endpoint/serviço que o Chatwoot já tem para aquela ação.
   class ExecutorService
     MAX_STEPS = 100
+    # Delay de segurança anti-ban: mesmo sem bloco de delay manual, mensagens
+    # do fluxo saem espaçadas em fila. Configurável por fluxo em
+    # trigger_config['safety_delay_seconds'], nunca zero/perigoso (mín. 2s).
     DEFAULT_MESSAGE_DELAY = 3
+    MIN_MESSAGE_DELAY = 2
+    MAX_MESSAGE_DELAY = 60
     SEND_BLOCK_TYPES = %w[send_text send_file send_audio send_buttons send_list ai_agent].freeze
     MAX_TIMEOUT_REMINDERS = 1
     # Travas anti-loop: profundidade de automações chamando automações
@@ -168,6 +173,7 @@ module ConversationFlows
     def walk(step, depth = 0)
       return finish_run if step.blank?
       return finish_run('failed') if depth >= MAX_STEPS
+      return if pace_before_send(step)
 
       @run.update!(current_step: step)
       @run.log!("Bloco #{step.position}: #{step.block_type}")
@@ -356,7 +362,7 @@ module ConversationFlows
          (SEND_BLOCK_TYPES.include?(target.block_type) || target.block_type == 'delay')
         @run.data['pace_after_send'] = true
         @run.update!(status: 'waiting', current_step: target)
-        ConversationFlows::ContinueJob.set(wait: DEFAULT_MESSAGE_DELAY.seconds).perform_later(@run.id)
+        ConversationFlows::ContinueJob.set(wait: safety_delay_seconds.seconds).perform_later(@run.id)
         return
       end
       walk(target, depth + 1)
@@ -544,6 +550,7 @@ module ConversationFlows
         content_attributes: { conversation_flow_id: @flow.id }
       }
       Messages::MessageBuilder.new(nil, @conversation, params).perform
+      mark_flow_send
       @run.data['last_sent'] = text
       @run.data['mensagem_enviada'] = text
       @run.save!
@@ -582,6 +589,7 @@ module ConversationFlows
         content_attributes: { conversation_flow_id: @flow.id, interactive_type: kind, items: options }
       }
       Messages::MessageBuilder.new(nil, @conversation, params).perform
+      mark_flow_send
       @run.data['last_sent'] = params[:content]
       @run.save!
       @run.log!("#{kind == 'list' ? 'Lista' : 'Botões'} enviados no WhatsApp: #{options.map { |o| o['title'] }.join(' | ')}.")
@@ -604,6 +612,8 @@ module ConversationFlows
         attachments: [blob], content_attributes: { conversation_flow_id: @flow.id }
       }
       Messages::MessageBuilder.new(nil, @conversation, params).perform
+      mark_flow_send
+      @run.save!
     end
 
     # Fontes da condição/switch (config['source'], padrão 'received'
@@ -1331,8 +1341,40 @@ module ConversationFlows
       Rails.logger.error("ConversationFlow #{@flow.id} handoff note failed: #{e.message}")
     end
 
+    def safety_delay_seconds
+      raw = @flow.trigger_config&.dig('safety_delay_seconds')
+      seconds = raw.to_i
+      seconds = DEFAULT_MESSAGE_DELAY if raw.blank? || seconds <= 0
+      seconds.clamp(MIN_MESSAGE_DELAY, MAX_MESSAGE_DELAY)
+    end
+
+    # Fila espaçada: se a última mensagem do fluxo saiu há menos que o delay
+    # de segurança, espera o restante antes de enviar a próxima — mesmo com
+    # blocos de ação/condição no meio. Delay manual soma: ele já esperou por
+    # cima do pace do advance, então aqui o relógio já passou.
+    def pace_before_send(step)
+      return false unless SEND_BLOCK_TYPES.include?(step.block_type)
+
+      last = @run.data['last_flow_send_at'].to_f
+      elapsed = Time.current.to_f - last
+      if last.positive? && elapsed < safety_delay_seconds
+        wait = (safety_delay_seconds - elapsed).ceil
+        @run.update!(status: 'waiting', current_step: step)
+        ConversationFlows::ContinueJob.set(wait: wait.seconds).perform_later(@run.id)
+        return true
+      end
+      false
+    end
+
+    # Relógio do pace: marca quando a mensagem REALMENTE saiu (depois do
+    # envio), não quando o bloco começou — bloco de IA demora gerando e
+    # marcar antes deixava a próxima mensagem sair colada na resposta.
+    def mark_flow_send
+      @run.data['last_flow_send_at'] = Time.current.to_f
+    end
+
     def schedule_delay(step)
-      # Delay do nó é EXTRA: os 3s padrão já foram esperados no advance.
+      # Delay do nó é EXTRA: o pace de segurança já foi esperado no advance.
       seconds = step.config['seconds'].to_i
       seconds = 0 if seconds.negative?
       next_step = step.next_after
