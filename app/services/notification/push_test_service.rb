@@ -99,8 +99,8 @@ class Notification::PushTestService
       message: JSON.generate(
         title: resolved_title,
         body: resolved_body,
-        icon: '/favicon-512x512.png',
-        badge: '/favicon-96x96.png',
+        icon: '/favicon-512x512.png?v=atto43',
+        badge: '/favicon-96x96.png?v=atto43',
         tag: tag.presence || "super_admin_test_#{Time.zone.now.to_i}",
         renotify: true,
         url: ENV.fetch('FRONTEND_URL', 'https://app.chatwoot.com')

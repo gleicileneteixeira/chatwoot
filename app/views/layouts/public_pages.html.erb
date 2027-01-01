@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= @page_title %></title>
+  <link rel="icon" type="image/svg+xml" href="/brand-assets/favicon_atto.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-icon-180x180.png?v=atto43">
   <meta name="description" content="<%= @page_description %>">
   <meta property="og:title" content="<%= @page_title %>">
   <meta property="og:description" content="<%= @page_description %>">
@@ -35,19 +37,17 @@
     <nav>
       <a href="/#recursos">Recursos</a>
       <a href="/#como-funciona">Como funciona</a>
-      <a href="/#agente-ia">Agente de IA</a>
       <a class="botao" href="/app/login">Área de membros</a>
     </nav>
   </header>
   <main><%= yield %></main>
   <footer>
-    <span><strong>ATTO CRM</strong> · Big Créditos<br>
-      Responsável: Gleicilene Dias Teixeira<br>
-      <a href="mailto:gleicileneteixeira.gd@gmail.com">gleicileneteixeira.gd@gmail.com</a> · WhatsApp <a href="https://wa.me/5531991777947">(31) 99177-7947</a></span>
+    <span>ATTO CRM</span>
     <span>
       <a href="/privacidade">Privacidade</a> ·
       <a href="/termos">Termos</a> ·
       <a href="/app/login">Área de membros</a>
+      <!-- CONTATO_PUBLICO: definir com a Gleice (e-mail ou WhatsApp comercial) -->
     </span>
   </footer>
 </body>

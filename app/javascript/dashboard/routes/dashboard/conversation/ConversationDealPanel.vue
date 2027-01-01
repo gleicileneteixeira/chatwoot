@@ -58,23 +58,39 @@ const canCreate = computed(() => !!createPipeline.value);
 const stagesFor = pipelineId =>
   store.getters['kanban/getStages'](pipelineId);
 
-// Todos os negócios simplificados sempre (linha menor por negócio),
+// Na barra lateral só aparecem negócios abertos/em andamento.
+// Ganhos e perdidos não somem do sistema: continuam no Kanban e
+// aqui viram só uma linha de contagem, para o painel não ficar
+// extenso com o histórico do contato.
+// Todos os abertos simplificados sempre (linha menor por negócio),
 // com opção de expansão: clicar na linha abre o card completo, com
 // tudo funcionando. Passando de 5 linhas, mostra 5 + botão Mais
 // para o painel não virar uma rolagem sem fim.
+const openDeals = computed(() =>
+  deals.value.filter(deal => deal.status !== 'won' && deal.status !== 'lost')
+);
+const wonDealsTotal = computed(
+  () => deals.value.filter(deal => deal.status === 'won').length
+);
+const lostDealsTotal = computed(
+  () => deals.value.filter(deal => deal.status === 'lost').length
+);
+const hasClosedDeals = computed(
+  () => wonDealsTotal.value + lostDealsTotal.value > 0
+);
 const VISIBLE_DEALS_LIMIT = 5;
 const hasHiddenDeals = computed(
-  () => deals.value.length > VISIBLE_DEALS_LIMIT
+  () => openDeals.value.length > VISIBLE_DEALS_LIMIT
 );
 const showAllDeals = ref(false);
 const expandedDealId = ref(null);
 const visibleDeals = computed(() =>
   hasHiddenDeals.value && !showAllDeals.value
-    ? deals.value.slice(0, VISIBLE_DEALS_LIMIT)
-    : deals.value
+    ? openDeals.value.slice(0, VISIBLE_DEALS_LIMIT)
+    : openDeals.value
 );
 const hiddenDealsCount = computed(
-  () => deals.value.length - VISIBLE_DEALS_LIMIT
+  () => openDeals.value.length - VISIBLE_DEALS_LIMIT
 );
 const isDealExpanded = deal => expandedDealId.value === deal.id;
 const toggleDealExpanded = deal => {
@@ -115,10 +131,6 @@ const lifetimeValue = computed(() =>
   deals.value
     .filter(deal => deal.status === 'won')
     .reduce((total, deal) => total + (deal.amount_in_cents || 0), 0)
-);
-
-const wonDealsCount = computed(
-  () => deals.value.filter(deal => deal.status === 'won').length
 );
 
 const statusLabel = deal => {
@@ -229,7 +241,7 @@ onMounted(loadDeals);
     </div>
     <template v-else-if="deals.length">
       <p
-        v-if="wonDealsCount > 0"
+        v-if="wonDealsTotal > 0"
         class="text-sm text-n-slate-11"
       >
         {{ $t('KANBAN.LTV') }}:
@@ -237,7 +249,7 @@ onMounted(loadDeals);
           {{ formatAmount(lifetimeValue) }}
         </span>
         ·
-        {{ $t('KANBAN.LTV_WON_DEALS', { count: wonDealsCount }) }}
+        {{ $t('KANBAN.LTV_WON_DEALS', { count: wonDealsTotal }) }}
       </p>
       <template v-for="deal in visibleDeals" :key="deal.id">
         <button
@@ -370,6 +382,16 @@ onMounted(loadDeals);
             ? $t('KANBAN.SEE_LESS')
             : `${$t('KANBAN.SEE_MORE')} (${hiddenDealsCount})`
         }}
+      </button>
+      <button
+        v-if="hasClosedDeals"
+        type="button"
+        class="w-full rounded-md px-2.5 py-1 text-left text-xs text-n-slate-11 hover:bg-n-solid-2"
+        @click="onOpenKanban"
+      >
+        {{ wonDealsTotal }} {{ $t('KANBAN.STATUS_WON') }} ·
+        {{ lostDealsTotal }} {{ $t('KANBAN.STATUS_LOST') }} ·
+        {{ $t('KANBAN.VIEW_KANBAN') }}
       </button>
     </template>
     <div v-else class="flex flex-col items-start gap-2">

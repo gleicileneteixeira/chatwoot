@@ -52,7 +52,7 @@ class Notification::PushNotificationService
       title: notification.browser_push_title,
       body: notification.browser_push_body,
       icon: push_icon,
-      badge: '/favicon-96x96.png',
+      badge: '/favicon-96x96.png?v=atto43',
       tag: "conversation_#{conversation.account_id}_#{conversation.display_id}",
       renotify: true,
       unread_count: unread_count,
@@ -69,7 +69,7 @@ class Notification::PushNotificationService
     logo = GlobalConfigService.load('LOGO_THUMBNAIL', nil)
     return logo if logo.present? && logo.match?(/\.(png|jpe?g|webp)(\?.*)?\z/i)
 
-    '/favicon-512x512.png'
+    '/favicon-512x512.png?v=atto43'
   end
 
   # Bolinha do ícone/favicon/título: SÓ conversas pendentes de atendimento
@@ -97,7 +97,7 @@ class Notification::PushNotificationService
       title: notification.push_message_title,
       body: notification.push_message_body,
       icon: push_icon,
-      badge: '/favicon-96x96.png',
+      badge: '/favicon-96x96.png?v=atto43',
       tag: "system_#{notification.meta&.dig('dedupe_key')}",
       renotify: true,
       unread_count: unread_count,

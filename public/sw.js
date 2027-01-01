@@ -72,8 +72,8 @@ self.addEventListener('push', event => {
           notification.title || 'Nova mensagem',
           {
             body: notification.body || '',
-            icon: notification.icon || '/favicon-512x512.png',
-            badge: notification.badge || '/favicon-96x96.png',
+            icon: notification.icon || '/favicon-512x512.png?v=atto43',
+            badge: notification.badge || '/favicon-96x96.png?v=atto43',
             // Tag por conversa: a mensagem nova substitui a notificação
             // anterior da mesma conversa (agrupa, estilo WhatsApp).
             tag: notification.tag,

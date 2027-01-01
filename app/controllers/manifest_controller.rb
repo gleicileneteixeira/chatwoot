@@ -23,26 +23,21 @@ class ManifestController < ActionController::Base
   private
 
   def icons
-    return stock_viper_icons if InstallationBranding.stock_viper_icons?
-
     favicon = InstallationBranding.favicon
-    [
+    list = [
       { src: favicon, sizes: 'any', type: icon_type(favicon), purpose: 'any' },
       { src: favicon, sizes: 'any', type: icon_type(favicon), purpose: 'maskable' }
     ]
-  end
-
-  def stock_viper_icons
-    icons = [36, 48, 72, 96, 144].map do |size|
-      { src: "/android-icon-#{size}x#{size}.png", sizes: "#{size}x#{size}", type: 'image/png' }
+    # Android/launcher e o ícone pequeno da notificação preferem PNG:
+    # sem estes, o aparelho caía nos PNGs antigos (logo "V" da marca
+    # anterior) guardados em public/. Só na marca ATTO embutida; favicon
+    # personalizado do white label continua mandando sozinho.
+    if favicon == InstallationBranding::ATTO_FAVICON
+      list << { src: '/android-icon-192x192.png?v=atto43', sizes: '192x192', type: 'image/png', purpose: 'any' }
+      list << { src: '/favicon-512x512.png?v=atto43', sizes: '512x512', type: 'image/png', purpose: 'any' }
+      list << { src: '/favicon-512x512.png?v=atto43', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
     end
-    icons << { src: '/android-icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }
-    # 512 any + maskable reaproveitando o PNG existente (sem binário novo);
-    # o maskable não tem margem de segurança dedicada e pode cortar bordas
-    # em alguns launchers Android.
-    icons << { src: '/favicon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }
-    icons << { src: '/favicon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-    icons
+    list
   end
 
   def icon_type(path)

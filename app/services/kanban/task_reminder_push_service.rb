@@ -31,7 +31,7 @@ module Kanban
         title: I18n.t('deals.task_reminder.title'),
         body: [event.title, deal&.name, event.contact&.name].compact_blank.join(' · '),
         icon: push_icon,
-        badge: '/favicon-96x96.png',
+        badge: '/favicon-96x96.png?v=atto43',
         tag: "task_reminder_#{event.id}",
         url: push_url
       }
@@ -41,7 +41,7 @@ module Kanban
       logo = GlobalConfigService.load('LOGO_THUMBNAIL', nil)
       return logo if logo.present? && logo.match?(/\.(png|jpe?g|webp)(\?.*)?\z/i)
 
-      '/favicon-512x512.png'
+      '/favicon-512x512.png?v=atto43'
     end
 
     # Conversa do negócio quando existe; senão, o kanban de negócios.

@@ -29,6 +29,11 @@ const isSmallScreen = computed(
 );
 
 const closeContactPanel = () => {
+  // Modal aberto por cima (ex.: Criar negócio) é teleportado para fora
+  // desta barra; tocar dentro dele NÃO é tocar fora da barra. Sem esta
+  // trava, no celular o toque no campo do modal fechava a barra,
+  // desmontava o painel e o modal sumia junto.
+  if (document.querySelector('dialog[open]')) return;
   if (isSmallScreen.value && isContactSidebarOpen.value) {
     closeContactSidebar();
   }
@@ -42,6 +47,9 @@ const closeContactPanel = () => {
       {
         ignore: [
           'dialog.ProseMirror-prompt-backdrop',
+          // Qualquer modal (dialog) aberto por cima: clique/toque
+          // dentro dele nunca fecha a barra lateral.
+          'dialog',
           '[data-popover-content]',
           '[data-popover-backdrop]',
         ],

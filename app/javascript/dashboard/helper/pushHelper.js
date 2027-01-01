@@ -343,8 +343,8 @@ export const showTestNotification = async (title, body) => {
   }
   const options = {
     body,
-    icon: '/favicon-512x512.png',
-    badge: '/favicon-96x96.png',
+    icon: '/favicon-512x512.png?v=atto43',
+    badge: '/favicon-96x96.png?v=atto43',
     tag: 'chatwoot-test-notification',
     renotify: true,
     data: { url: window.location.pathname },
@@ -425,8 +425,8 @@ export const showLocalNotification = async notification => {
     notification.browser_push_body || notification.push_message_body || '';
   const options = {
     body,
-    icon: '/favicon-512x512.png',
-    badge: '/favicon-96x96.png',
+    icon: '/favicon-512x512.png?v=atto43',
+    badge: '/favicon-96x96.png?v=atto43',
     tag: isSystem
       ? `system_${notification.meta.dedupe_key || notification.id}`
       : accountId && conversationId
