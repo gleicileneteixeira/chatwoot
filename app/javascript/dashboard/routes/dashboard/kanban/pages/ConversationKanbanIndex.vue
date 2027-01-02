@@ -2200,4 +2200,4 @@ const onBulkAssignTeam = team =>
 :global(.dark) .atto-kanban-empty {
   color: #94a3b8;
 }
-:global(.dark) :global(.dark) :global(.dark) :global(.dark) </style>
+</style>

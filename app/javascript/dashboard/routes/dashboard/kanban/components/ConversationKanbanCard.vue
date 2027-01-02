@@ -468,7 +468,7 @@ const attributeItems = computed(() =>
 :global(.dark) .atto-kanban-card-name {
   color: #ffffff;
 }
-:global(.dark) :global(.dark) .atto-kanban-card .text-n-slate-11 {
+:global(.dark) .atto-kanban-card .text-n-slate-11 {
   color: #a8b3cf !important;
 }
 :global(.dark) .atto-kanban-card [class~='bg-slate-50'],
