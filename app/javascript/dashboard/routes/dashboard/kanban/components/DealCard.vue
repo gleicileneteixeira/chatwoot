@@ -286,31 +286,25 @@ const taskDueTitle = computed(() => {
 // isso, a borda é a cor da etapa. O selo do prazo segue visível.
 const cardBorderClass = computed(() => {
   if (taskDueState.value === 'overdue')
-    return 'border-2 border-red-500 dark:border-red-500';
+    return 'border border-l-4 border-red-500 dark:border-red-500';
   if (taskDueState.value === 'due_today')
-    return 'border-2 border-amber-500 dark:border-amber-500';
-  if (props.stageColor) return 'border-2';
+    return 'border border-l-4 border-amber-500 dark:border-amber-500';
+  if (props.stageColor) return 'border border-l-4 border-slate-200 dark:border-white/10';
   if (taskDueState.value === 'future')
-    return 'border-2 border-green-500 dark:border-green-500';
-  return 'border border-slate-200 dark:border-slate-700';
+    return 'border border-l-4 border-green-500 dark:border-green-500';
+  return 'border border-l-4 border-slate-200 dark:border-white/10';
 });
 const cardBorderStyle = computed(() =>
   props.stageColor &&
   taskDueState.value !== 'overdue' &&
   taskDueState.value !== 'due_today'
-    ? { borderColor: props.stageColor }
+    ? { borderLeftColor: props.stageColor }
     : undefined
 );
-// Cabeçalho claro na cor da etapa com letra escura legível nos
-// dois temas (color-mix clareia a cor salva da coluna).
-const cardHeaderStyle = computed(() =>
-  props.stageColor
-    ? {
-        backgroundColor: `color-mix(in srgb, ${props.stageColor} 22%, white)`,
-        color: '#0f172a',
-      }
-    : undefined
-);
+// Cara do site (print aprovado): card limpo, barrinha colorida da
+// etapa na esquerda, sem faixa clara no topo. Só visual: nenhum
+// campo/configuração do card muda.
+const cardHeaderStyle = computed(() => undefined);
 
 // Selo de negócio parado: dias desde a última troca de etapa (ou a
 // criação, se nunca trocou); só para negócios abertos, a partir de 3 dias.
@@ -596,12 +590,12 @@ const onRailAction = key => {
 
 <template>
   <div
-    class="group relative cursor-pointer focus-within:z-30 rounded-lg bg-white p-2 shadow-sm transition hover:shadow-md dark:bg-slate-800"
+    class="group relative cursor-pointer focus-within:z-30 rounded-xl bg-white p-2.5 shadow-md transition hover:shadow-lg dark:bg-[#101a30]"
     :class="cardBorderClass"
     :style="cardBorderStyle"
   >
     <div
-      class="-mx-1 -mt-1 flex items-start gap-2 rounded-t-lg px-1 pt-1"
+      class="flex items-start gap-2"
       :style="cardHeaderStyle"
     >
       <!-- Foto do contato igual ao card de Leads: sem foto, sem
@@ -615,8 +609,7 @@ const onRailAction = key => {
       />
       <div class="min-w-0 flex-1">
         <div class="flex items-start justify-between gap-2">
-          <span class="min-w-0 break-words text-sm font-semibold leading-tight text-slate-900 dark:text-white"
-            :style="stageColor ? { color: '#0f172a' } : undefined">
+<span class="min-w-0 break-words text-sm font-semibold leading-tight text-slate-900 dark:text-white">
             {{ deal.name }}
           </span>
           <span
@@ -702,11 +695,11 @@ const onRailAction = key => {
     </div>
     <div
       v-if="hasBadges"
-      class="mt-1.5 flex flex-wrap gap-1 rounded-lg bg-slate-100 px-2 py-1.5 dark:bg-slate-700/60"
+      class="mt-2 flex flex-wrap items-center gap-1.5"
     >
       <span
         v-if="isVisible('amount') && deal.amount_in_cents > 0"
-        class="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/60 dark:text-green-200"
+        class="text-sm font-extrabold text-amber-600 dark:text-amber-400"
       >
         {{ formattedAmount }}
       </span>

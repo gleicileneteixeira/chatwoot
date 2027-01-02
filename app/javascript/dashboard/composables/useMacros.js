@@ -7,7 +7,10 @@ import { PRIORITY_CONDITION_VALUES } from 'dashboard/constants/automation';
  * Composable for handling macro-related functionality
  * @returns {Object} An object containing the getMacroDropdownValues function
  */
-export const useMacros = () => {
+// flowsRef (opcional): fluxos ativos da conta para a ação
+// "Iniciar fluxo" da macro. Quem chama (editor da macro) busca em
+// conversation_flows/available e compartilha a mesma lista.
+export const useMacros = flowsRef => {
   const { t } = useI18n();
   const getters = useStoreGetters();
 
@@ -42,6 +45,11 @@ export const useMacros = () => {
         return labels.value.map(i => ({
           id: i.title,
           name: i.title,
+        }));
+      case 'start_flow':
+        return (flowsRef?.value || []).map(flow => ({
+          id: flow.id,
+          name: flow.name,
         }));
       case 'change_priority':
         return PRIORITY_CONDITION_VALUES.map(item => ({

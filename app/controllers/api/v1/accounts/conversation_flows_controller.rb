@@ -51,24 +51,21 @@ class Api::V1::Accounts::ConversationFlowsController < Api::V1::Accounts::BaseCo
     }
   end
 
-  # Chamar o fluxo no meio da conversa. Registro visível: nota
-  # privada na conversa + log da execução. Erro também visível:
-  # nada de botão girando em silêncio.
+  # Chamar o fluxo no meio da conversa. Mesmo caminho/travas da
+  # ação de macro "Iniciar fluxo" (ManualCallService): caixa,
+  # ativo, já rodando, limite/hora. Registro visível: nota privada
+  # na conversa + log da execução. Erro também visível: nada de
+  # botão girando em silêncio.
   def execute
     conversation = fetch_conversation
     return render_execute_error('conversation_not_found') if conversation.blank?
-    return render_execute_error('flow_inactive') unless @flow.active?
-    return render_execute_error('flow_other_inbox') unless @flow.applies_to?(conversation)
 
-    executor = ConversationFlows::ExecutorService.new(
-      @flow, conversation,
-      variables: { 'disparo' => 'manual', 'chamado_por' => Current.user&.name.to_s },
-      trigger_label: "manual, chamado por #{Current.user&.name}"
-    )
-    run = executor.start
-    return render_execute_error(executor.blocked_reason.presence || 'execute_failed') if run.blank?
+    result = ConversationFlows::ManualCallService.new(
+      flow: @flow, conversation: conversation, user: Current.user
+    ).perform
+    return render_execute_error(result.error_code, result.detail) unless result.success?
 
-    record_manual_call(conversation, run)
+    run = result.run
     render json: {
       payload: {
         run_id: run.id, status: run.status, flow_id: @flow.id, flow_name: @flow.name,
@@ -124,17 +121,6 @@ class Api::V1::Accounts::ConversationFlowsController < Api::V1::Accounts::BaseCo
     return if params[:conversation_id].blank?
 
     Current.account.conversations.find_by(display_id: params[:conversation_id])
-  end
-
-  def record_manual_call(conversation, run)
-    Messages::MessageBuilder.new(
-      Current.user, conversation,
-      { content: "Fluxo de automação chamado: #{@flow.name} (por #{Current.user&.name}).",
-        private: true,
-        content_attributes: { conversation_flow_id: @flow.id, conversation_flow_run_id: run.id } }
-    ).perform
-  rescue StandardError => e
-    Rails.logger.error("ConversationFlow #{@flow.id} manual call note failed: #{e.message}")
   end
 
   def render_execute_error(code, detail = nil)

@@ -79,4 +79,18 @@ export const MACRO_ACTION_TYPES = [
     label: 'SEND_WEBHOOK_EVENT',
     inputType: 'url',
   },
+  {
+    // Esperar manual (segundos): soma ao delay de segurança de 3s
+    // entre mensagens, nunca zera o mínimo.
+    key: 'wait_delay',
+    label: 'WAIT_DELAY',
+    inputType: 'number',
+  },
+  {
+    // Iniciar fluxo nesta conversa: mesmas travas do lançador
+    // manual da conversa (caixa/ativo/limite).
+    key: 'start_flow',
+    label: 'START_FLOW',
+    inputType: 'search_select',
+  },
 ];

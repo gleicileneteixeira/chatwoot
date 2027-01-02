@@ -44,6 +44,33 @@ class ConversationFlow < ApplicationRecord
 
   accepts_nested_attributes_for :steps, reject_if: :all_blank, allow_destroy: true
 
+  # O mesmo bloco nunca entra duas vezes num salvamento: id
+  # repetido mantém a primeira ocorrência, e bloco novo idêntico
+  # ao outro do mesmo payload (mesma posição, tipo e config, a
+  # assinatura da cópia empilhada) também só entra uma vez.
+  # Bloco igual de propósito tem outra posição e passa normal.
+  def steps_attributes=(attributes)
+    list = attributes.is_a?(Hash) ? attributes.values : Array(attributes)
+    seen_ids = {}
+    seen_new = {}
+    deduped = list.reject do |item|
+      item = item.to_h.with_indifferent_access
+      if item[:id].present?
+        next true if seen_ids[item[:id].to_s]
+
+        seen_ids[item[:id].to_s] = true
+        false
+      else
+        key = [item[:position].to_s, item[:block_type].to_s, item[:config].to_json].join('|')
+        next true if seen_new[key]
+
+        seen_new[key] = true
+        false
+      end
+    end
+    super(deduped)
+  end
+
   scope :active, -> { where(active: true) }
   scope :ordered, -> { order(:id) }
 

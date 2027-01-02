@@ -43,16 +43,11 @@ const props = defineProps({
 });
 
 const cardBorderStyle = computed(() =>
-  props.stageColor ? { borderColor: props.stageColor } : undefined
+  props.stageColor ? { borderLeftColor: props.stageColor } : undefined
 );
-const cardHeaderStyle = computed(() =>
-  props.stageColor
-    ? {
-        backgroundColor: `color-mix(in srgb, ${props.stageColor} 22%, white)`,
-        color: '#0f172a',
-      }
-    : undefined
-);
+// Cara do site: barrinha da etapa na esquerda, sem faixa clara.
+// Só visual; campos/configuração do card intactos.
+const cardHeaderStyle = computed(() => undefined);
 const emit = defineEmits([
   'open',
   'toggle-select',
@@ -221,7 +216,7 @@ const attributeItems = computed(() =>
   <div
     role="button"
     tabindex="0"
-    class="group relative cursor-pointer focus-within:z-30 rounded-lg border-2 border-slate-200 bg-white p-2 shadow-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
+    class="group relative cursor-pointer focus-within:z-30 rounded-xl border border-l-4 border-slate-200 bg-white p-2.5 shadow-md transition hover:shadow-lg dark:border-white/10 dark:bg-[#101a30]"
     :style="cardBorderStyle"
     :class="selected ? 'ring-2 ring-violet-400 dark:ring-violet-500' : ''"
     @click="emit('open', conversation)"
@@ -231,7 +226,7 @@ const attributeItems = computed(() =>
       segurar aqui e arrastar move o card; clicar na mensagem ou no
       "Ler mais" abre a janela flutuante, sem arrastar. -->
     <div
-      class="card-drag-handle -mx-1 -mt-1 flex cursor-grab items-start gap-2 rounded-t-lg px-1 pt-1 active:cursor-grabbing"
+      class="card-drag-handle flex cursor-grab items-start gap-2 active:cursor-grabbing"
       :style="cardHeaderStyle"
       :title="t('KANBAN.DRAG_BY_NAME')"
     >
@@ -261,7 +256,6 @@ const attributeItems = computed(() =>
         <div class="flex min-h-9 items-center justify-between gap-2">
           <h4
             class="min-w-0 break-words text-sm font-semibold leading-tight text-slate-900 dark:text-white"
-            :style="stageColor ? { color: '#0f172a' } : undefined"
           >
             <ContactHovercard
               :contact-id="sender.id"
@@ -365,7 +359,7 @@ const attributeItems = computed(() =>
       uma faixa horizontal gigante cobrindo a tela. -->
     <div
       v-if="lastMessage"
-      class="mt-1.5 rounded-lg bg-slate-100 px-2 py-1 dark:bg-slate-700/60"
+      class="mt-2 rounded-lg bg-slate-50 px-2 py-1 dark:bg-white/5"
     >
       <!-- Altura mínima de 2 linhas: mensagem curta não encolhe o
         card; a longa continua crescendo até 6 linhas com Ler mais. -->

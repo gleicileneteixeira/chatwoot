@@ -54,50 +54,50 @@ const { t } = useI18n();
 // posição da coluna, na mesma paleta dos Leads.
 const STAGE_COLOR_STYLES = [
   {
-    column: 'bg-violet-50/70 dark:bg-violet-950/25 border-violet-200 dark:border-violet-900',
-    header: 'bg-violet-200 border-violet-400 text-slate-900',
+    column: 'bg-violet-50/70 dark:bg-[#0a1020]/70 border-violet-200 dark:border-white/10',
+    header: 'border-violet-400 text-slate-900 dark:text-violet-200 uppercase tracking-wide',
     badge: 'bg-violet-500 text-white',
     hex: '#8b5cf6',
   },
   {
-    column: 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200 dark:border-amber-900',
-    header: 'bg-amber-200 border-amber-400 text-slate-900',
+    column: 'bg-amber-50/70 dark:bg-[#0a1020]/70 border-amber-200 dark:border-white/10',
+    header: 'border-amber-400 text-slate-900 dark:text-amber-200 uppercase tracking-wide',
     badge: 'bg-amber-700 text-white',
     hex: '#f59e0b',
   },
   {
-    column: 'bg-blue-50/70 dark:bg-blue-950/25 border-blue-200 dark:border-blue-900',
-    header: 'bg-blue-200 border-blue-400 text-slate-900',
+    column: 'bg-blue-50/70 dark:bg-[#0a1020]/70 border-blue-200 dark:border-white/10',
+    header: 'border-blue-400 text-slate-900 dark:text-blue-200 uppercase tracking-wide',
     badge: 'bg-blue-700 text-white',
     hex: '#3b82f6',
   },
   {
-    column: 'bg-green-50/70 dark:bg-green-950/25 border-green-200 dark:border-green-900',
-    header: 'bg-green-200 border-green-400 text-slate-900',
+    column: 'bg-green-50/70 dark:bg-[#0a1020]/70 border-green-200 dark:border-white/10',
+    header: 'border-green-400 text-slate-900 dark:text-green-200 uppercase tracking-wide',
     badge: 'bg-green-600 text-white',
     hex: '#22c55e',
   },
   {
-    column: 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900',
-    header: 'bg-rose-200 border-rose-400 text-slate-900',
+    column: 'bg-rose-50/70 dark:bg-[#0a1020]/70 border-rose-200 dark:border-white/10',
+    header: 'border-rose-400 text-slate-900 dark:text-rose-200 uppercase tracking-wide',
     badge: 'bg-rose-700 text-white',
     hex: '#f43f5e',
   },
   {
-    column: 'bg-teal-50/70 dark:bg-teal-950/25 border-teal-200 dark:border-teal-900',
-    header: 'bg-teal-200 border-teal-400 text-slate-900',
+    column: 'bg-teal-50/70 dark:bg-[#0a1020]/70 border-teal-200 dark:border-white/10',
+    header: 'border-teal-400 text-slate-900 dark:text-teal-200 uppercase tracking-wide',
     badge: 'bg-teal-700 text-white',
     hex: '#14b8a6',
   },
   {
-    column: 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900',
-    header: 'bg-pink-200 border-pink-400 text-slate-900',
+    column: 'bg-pink-50/70 dark:bg-[#0a1020]/70 border-pink-200 dark:border-white/10',
+    header: 'border-pink-400 text-slate-900 dark:text-pink-200 uppercase tracking-wide',
     badge: 'bg-pink-700 text-white',
     hex: '#ec4899',
   },
   {
-    column: 'bg-indigo-50/70 dark:bg-indigo-950/25 border-indigo-200 dark:border-indigo-900',
-    header: 'bg-indigo-200 border-indigo-400 text-slate-900',
+    column: 'bg-indigo-50/70 dark:bg-[#0a1020]/70 border-indigo-200 dark:border-white/10',
+    header: 'border-indigo-400 text-slate-900 dark:text-indigo-200 uppercase tracking-wide',
     badge: 'bg-indigo-600 text-white',
     hex: '#6366f1',
   },
@@ -272,11 +272,11 @@ const confirmRenameStage = stage => {
     <section
       v-for="(stage, stageIndex) in stages"
       :key="stage.id"
-      class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-xl border"
+      class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-2xl border p-1"
       :class="stageStyle(stageIndex).column"
     >
       <header
-        class="rounded-t-xl border-t-4 px-3 py-2.5"
+        class="border-t-4 px-2.5 py-2.5"
         :class="stageStyle(stageIndex).header"
       >
         <div class="flex items-center justify-between gap-2">
@@ -305,7 +305,7 @@ const confirmRenameStage = stage => {
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800"
+              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200"
               :title="t('KANBAN.BULK_MESSAGE')"
               @click="$emit('open-stage-bulk-message', stage)"
             >
@@ -327,7 +327,7 @@ const confirmRenameStage = stage => {
             </button>
             <button
               type="button"
-              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800"
+              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200"
               :title="t('KANBAN.STAGE_AUTOMATION')"
               @click="$emit('open-stage-automation', stage)"
             >
@@ -335,7 +335,7 @@ const confirmRenameStage = stage => {
             </button>
             <button
               type="button"
-              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 hover:text-red-500"
+              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200 hover:text-red-500"
               :title="t('KANBAN.DELETE')"
               @click="$emit('delete-stage', stage)"
             >
@@ -343,11 +343,11 @@ const confirmRenameStage = stage => {
             </button>
           </div>
         </div>
-        <p class="mt-1 text-xs font-medium text-slate-700">
+        <p class="mt-1.5 border-t border-dashed border-amber-400/50 pt-1.5 text-xs font-extrabold text-amber-700 dark:text-amber-300">
           {{ formattedTotal(stageTotalAmount(stage)) }}
         </p>
         <div
-          class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/60"
+          class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/15"
         >
           <div
             class="h-full rounded-full bg-green-500"

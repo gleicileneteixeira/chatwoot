@@ -1,5 +1,5 @@
 <script setup>
-import { computed, inject } from 'vue';
+import { computed, inject, ref } from 'vue';
 import { useMacros } from 'dashboard/composables/useMacros';
 import { useI18n } from 'vue-i18n';
 import ActionInput from 'dashboard/components/widgets/AutomationActionInput.vue';
@@ -24,7 +24,8 @@ defineEmits(['resetAction', 'deleteNode']);
 
 const { t } = useI18n();
 const macroActionTypes = inject('macroActionTypes');
-const { getMacroDropdownValues } = useMacros();
+const macroFlows = inject('macroFlows', ref([]));
+const { getMacroDropdownValues } = useMacros(macroFlows);
 
 const actionData = defineModel({
   type: Object,

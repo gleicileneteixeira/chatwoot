@@ -9,6 +9,7 @@ import { useAlert } from 'dashboard/composables';
 import actionQueryGenerator from 'dashboard/helper/actionQueryGenerator.js';
 import { useMacros } from 'dashboard/composables/useMacros';
 import { useAdmin } from 'dashboard/composables/useAdmin';
+import ConversationFlowsAPI from 'dashboard/api/conversationFlows';
 
 const store = useStore();
 const getters = useStoreGetters();
@@ -18,7 +19,11 @@ const router = useRouter();
 
 const { t } = useI18n();
 
-const { getMacroDropdownValues } = useMacros();
+// Fluxos ativos da conta para a ação "Iniciar fluxo" da macro
+// (mesma lista do lançador manual da conversa, sem token).
+const macroFlows = ref([]);
+provide('macroFlows', macroFlows);
+const { getMacroDropdownValues } = useMacros(macroFlows);
 const { isAdmin } = useAdmin();
 
 const macro = ref(null);
@@ -39,10 +44,16 @@ const isPublicMacroReadOnly = computed(
   () => macro.value?.visibility === 'global' && !isAdmin.value
 );
 
-const fetchDropdownData = () => {
+const fetchDropdownData = async () => {
   store.dispatch('agents/get');
   store.dispatch('teams/get');
   store.dispatch('labels/get');
+  try {
+    const { data } = await ConversationFlowsAPI.available();
+    macroFlows.value = data.payload || [];
+  } catch {
+    macroFlows.value = [];
+  }
 };
 
 const formatMacro = macroData => {
@@ -54,7 +65,7 @@ const formatMacro = macroData => {
       ).inputType;
       if (inputType === 'multi_select' || inputType === 'search_select') {
         actionParams = getMacroDropdownValues(action.action_name).filter(item =>
-          [...action.action_params].includes(item.id)
+          [...action.action_params].map(String).includes(String(item.id))
         );
       } else if (inputType === 'team_message') {
         actionParams = {
@@ -77,6 +88,7 @@ const formatMacro = macroData => {
 };
 
 const manifestMacro = async () => {
+  await fetchDropdownData();
   await store.dispatch('macros/getSingleMacro', macroId.value);
   const singleMacro = store.getters['macros/getMacro'](macroId.value);
   macro.value = formatMacro(singleMacro);

@@ -10,7 +10,7 @@
     "SEARCH_PLACEHOLDER": "Pesquisar macros...",
     "NO_RESULTS": "Nenhum macro encontrado correspondente à sua busca",
     "ERROR": "Algo deu errado. Por favor, tente novamente",
-    "ORDER_INFO": "As macros serão executadas na ordem que você adicionar suas ações. Você pode reorganizá-las arrastando-as pelo identificador ao lado de cada nó.",
+    "ORDER_INFO": "As macros serão executadas na ordem que você adicionar suas ações. Mensagens e anexos saem espaçados em fila por caixa/número (mínimo de 3 segundos entre um disparo e outro, anti-ban); etiqueta, atribuir e as outras ações rodam na hora. Você pode reorganizar arrastando pelo identificador ao lado de cada nó.",
     "ADD": {
       "FORM": {
         "NAME": {
@@ -103,7 +103,12 @@
       "SEND_MESSAGE": "Enviar uma Mensagem",
       "CHANGE_PRIORITY": "Alterar Prioridade",
       "ADD_PRIVATE_NOTE": "Adicionar uma Nota Privada",
-      "SEND_WEBHOOK_EVENT": "Enviar evento de Webhook"
+      "SEND_WEBHOOK_EVENT": "Enviar evento de Webhook",
+      "WAIT_DELAY": "Esperar",
+      "WAIT_DELAY_PLACEHOLDER": "Segundos (1 a 3600)",
+      "WAIT_DELAY_HELP": "Espera esse tempo antes da próxima ação. Soma ao delay de segurança de 3s entre mensagens — nunca zera o mínimo.",
+      "START_FLOW": "Iniciar fluxo",
+      "START_FLOW_HELP": "Chama o fluxo nesta conversa, igual ao botão Fluxos de automação da conversa (mesmas travas de caixa, ativo e limite). Se já estiver rodando, avisa na conversa e não duplica."
     },
     "PRIORITY_TYPES": {
       "NONE": "Nenhuma",

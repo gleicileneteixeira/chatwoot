@@ -15,6 +15,16 @@ module ConversationFlows
     MIN_MESSAGE_DELAY = 2
     MAX_MESSAGE_DELAY = 60
     SEND_BLOCK_TYPES = %w[send_text send_file send_audio send_buttons send_list ai_agent].freeze
+    # TikTok (DM/comentário pela ponte): texto acima de 150
+    # caracteres é recusado pelo canal. O fluxo NUNCA corta calado:
+    # trava com falha visível (log da execução + nota privada na
+    # conversa) e não envia pedaço nenhum.
+    TIKTOK_TEXT_LIMIT = 150
+
+    # Falha visível de envio (ex.: texto acima do limite do
+    # TikTok): encerra a execução como 'failed' com o motivo no
+    # log, em vez de seguir como se tivesse enviado.
+    class VisibleSendFailure < StandardError; end
     MAX_TIMEOUT_REMINDERS = 1
     # Travas anti-loop: profundidade de automações chamando automações
     # e teto de execuções do mesmo fluxo na mesma conversa por hora.
@@ -145,7 +155,11 @@ module ConversationFlows
       case step.config['timeout_action'].to_s
       when 'reminder'
         if (@run.data['timeout_reminders_sent'] || 0) < MAX_TIMEOUT_REMINDERS
-          send_flow_text(step.config['timeout_message'].presence || default_timeout_message)
+          begin
+            send_flow_text(step.config['timeout_message'].presence || default_timeout_message)
+          rescue VisibleSendFailure
+            return finish_run('failed')
+          end
           @run.data['timeout_reminders_sent'] = (@run.data['timeout_reminders_sent'] || 0) + 1
           @run.save!
           schedule_wait_timeout(step)
@@ -505,8 +519,15 @@ module ConversationFlows
       return @run.log!('Macro: não encontrada.') if macro.blank?
 
       user = @conversation.assignee || @flow.account.users.first
-      Macros::ExecutionService.new(macro, @conversation, user).perform
-      @run.log!("Macro executada: #{macro.name}.")
+      result = Macros::ExecutionService.new(macro, @conversation, user).perform
+      case result
+      when :scheduled
+        @run.log!("Macro chamada: #{macro.name} (mensagens espaçadas em fila pelo delay de segurança da macro).")
+      when :already_running
+        @run.log!("Macro não duplicada: #{macro.name} já está rodando nesta conversa.")
+      else
+        @run.log!("Macro executada: #{macro.name}.")
+      end
     end
 
     def contact_labels(step, add:)
@@ -545,6 +566,8 @@ module ConversationFlows
       return if text.blank?
       return @run.log!('Enviar texto pulado: sem conversa.') if @conversation.blank?
 
+      guard_tiktok_text_limit!(text)
+
       params = {
         content: text, private: false,
         content_attributes: { conversation_flow_id: @flow.id }
@@ -566,7 +589,10 @@ module ConversationFlows
         title = interpolate(option.is_a?(Hash) ? option['title'].to_s : option.to_s).strip
         next if title.blank?
 
-        { 'title' => title.truncate(kind == 'list' ? 24 : 20, omission: ''),
+        # Título só é cortado no limite do WhatsApp (20/24). Fora
+        # dele vai texto numerado inteiro — e no TikTok o conjunto
+        # ainda passa pela trava de 150, sem corte calado.
+        { 'title' => whatsapp_conversation? ? title.truncate(kind == 'list' ? 24 : 20, omission: '') : title,
           'value' => (option.is_a?(Hash) ? option['value'].presence : nil) || title }
       end
       limit = kind == 'list' ? 10 : 3
@@ -577,9 +603,10 @@ module ConversationFlows
       text = interpolate(step.config['text'].to_s)
       return @run.log!('Botões/lista pulado: sem conversa ou sem opções.') if @conversation.blank? || options.empty?
 
-      unless @conversation.inbox.whatsapp?
+      unless whatsapp_conversation?
         numbered = options.each_with_index.map { |option, index| "#{index + 1}. #{option['title']}" }.join("\n")
-        @run.log!('Caixa não é WhatsApp: botões/lista enviados como texto numerado.')
+        @run.log!(tiktok_conversation? ? 'TikTok: botões/lista enviados como texto numerado (limite de 150 caracteres).'
+                                       : 'Caixa não é WhatsApp: botões/lista enviados como texto numerado.')
         return send_flow_text([text.presence, numbered].compact.join("\n"))
       end
 
@@ -606,6 +633,15 @@ module ConversationFlows
       end
       blob ||= ActiveStorage::Blob.find_signed(step.config['blob_signed_id'].to_s) if step.config['blob_signed_id'].present?
       return @run.log!('Enviar arquivo/áudio pulado: nenhum arquivo escolhido.') if blob.blank?
+
+      if tiktok_conversation?
+        # Áudio/anexo na DM do TikTok não está provado na ponte:
+        # tenta enviar, mas o aviso fica visível no log e na
+        # conversa para ninguém achar que entregou sem prova.
+        @run.log!('TikTok: áudio/anexo não confirmado neste canal; envio tentado, confira a entrega na conversa.')
+        record_tiktok_media_warning(step)
+        guard_tiktok_text_limit!(interpolate(step.config['caption'].to_s)) if step.config['caption'].present?
+      end
 
       params = {
         content: step.config['caption'].presence, private: false,
@@ -1339,6 +1375,48 @@ module ConversationFlows
       ).perform
     rescue StandardError => e
       Rails.logger.error("ConversationFlow #{@flow.id} handoff note failed: #{e.message}")
+    end
+
+    def tiktok_conversation?
+      inbox = @conversation&.inbox
+      inbox.present? && (inbox.tiktok? || inbox.tiktok_lite?)
+    end
+
+    def whatsapp_conversation?
+      @conversation&.inbox&.whatsapp?
+    end
+
+    # Trava dos 150 do TikTok: acima do limite NÃO envia, NÃO
+    # corta — registra no log, deixa nota privada visível na
+    # conversa e encerra a execução como falha com o motivo.
+    def guard_tiktok_text_limit!(text)
+      return unless tiktok_conversation?
+      return if text.to_s.length <= TIKTOK_TEXT_LIMIT
+
+      message = "TikTok: texto com #{text.to_s.length} caracteres passou do limite de #{TIKTOK_TEXT_LIMIT}; " \
+                'nada foi enviado e nada foi cortado. Encurte o texto do bloco e chame o fluxo de novo.'
+      @run.log!(message)
+      record_visible_failure_note(message)
+      raise VisibleSendFailure, message
+    end
+
+    def record_tiktok_media_warning(step)
+      kind = step.block_type == 'send_audio' ? 'Áudio' : 'Arquivo/anexo'
+      record_visible_failure_note(
+        "Fluxo \"#{@flow.name}\": #{kind} enviado numa conversa TikTok — entrega de áudio/anexo neste canal " \
+        'ainda não está confirmada. Confira se a pessoa recebeu antes de confiar neste bloco.'
+      )
+    end
+
+    def record_visible_failure_note(content)
+      return if @conversation.blank?
+
+      Messages::MessageBuilder.new(
+        nil, @conversation,
+        { content: content, private: true, content_attributes: { conversation_flow_id: @flow.id } }
+      ).perform
+    rescue StandardError => e
+      Rails.logger.error("ConversationFlow #{@flow.id} visible failure note failed: #{e.message}")
     end
 
     def safety_delay_seconds

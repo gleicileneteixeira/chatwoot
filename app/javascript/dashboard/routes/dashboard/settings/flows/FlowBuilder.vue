@@ -20,7 +20,10 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import FlowSimulatorWindow from './FlowSimulatorWindow.vue';
 import FlowAudioRecorder from './FlowAudioRecorder.vue';
-import { moveStepByUid, payloadStepId, zoomAtPoint } from './canvasInteractions';
+import {
+  PALETTE_DRAG_TYPE, dedupeStackedSteps, dedupeStepsForSave,
+  moveStepByUid, paletteDragType, payloadStepId, zoomAtPoint,
+} from './canvasInteractions';
 
 const route = useRoute();
 const router = useRouter();
@@ -245,6 +248,36 @@ const uploading = ref(false);
 let tmpCounter = 0;
 
 const inboxes = computed(() => store.getters['inboxes/getInboxes'] || []);
+// TikTok (DM/comentário): texto acima de 150 caracteres é recusado
+// pelo canal. O construtor avisa e conta; o executor trava com
+// falha visível e nunca corta calado.
+const TIKTOK_TEXT_LIMIT = 150;
+const selectedInbox = computed(() =>
+  inboxes.value.find(item => String(item.id) === String(flow.value.inbox_id))
+);
+const isTikTokInbox = computed(() => {
+  const inbox = selectedInbox.value;
+  if (!inbox) return false;
+  return (
+    inbox.channel_type === 'Channel::Tiktok' ||
+    inbox.channel_type === 'Channel::TiktokLite' ||
+    inbox.tiktok_lite === true ||
+    inbox.tiktokLite === true
+  );
+});
+// Tamanho que o cliente receberia: texto puro ou, em botões/lista
+// fora do WhatsApp, texto + opções numeradas (igual ao executor).
+const tiktokTextLength = step => {
+  if (!step) return 0;
+  const text = step.config?.text || '';
+  if (['send_buttons', 'send_list'].includes(step.block_type)) {
+    const numbered = (step.config?.options || [])
+      .map((option, index) => `${index + 1}. ${option.title || ''}`)
+      .join('\n');
+    return [text, numbered].filter(Boolean).join('\n').length;
+  }
+  return text.length;
+};
 const agents = computed(() => store.getters['agents/getAgents'] || []);
 const teams = computed(() => store.getters['teams/getTeams'] || []);
 const labels = computed(() => store.getters['labels/getLabels'] || []);
@@ -358,9 +391,12 @@ const fitCanvas = () => {
 // preventDefault + draggable=false no nó barram o drag nativo do
 // navegador, que podia cair no drop do quadro e criar bloco novo.
 const startNodeDrag = (step, event) => {
-  if (event.button !== 0 || event.target.closest('button')) return;
-  event.preventDefault();
+  if (event.button !== 0) return;
   event.stopPropagation();
+  // Bolinha de ligar/excluir/mover ordem têm o clique próprio;
+  // o resto do bloco arrasta o mesmo bloco, sem drag nativo.
+  if (event.target.closest('button')) return;
+  event.preventDefault();
   selectedUid.value = step.uid;
   dragState = { kind: 'node', uid: step.uid, startX: event.clientX, startY: event.clientY, origX: step.config._x || 0, origY: step.config._y || 0 };
   window.addEventListener('pointermove', onDragMove);
@@ -407,11 +443,14 @@ const onCanvasWheel = event => {
   pan.value = next.pan;
 };
 const onPaletteDragStart = (type, event) => {
-  event.dataTransfer.setData('text/plain', type);
+  // Tipo próprio da paleta: soltar um bloco existente ou texto
+  // selecionado no quadro nunca é lido como "criar bloco novo".
+  event.dataTransfer.setData(PALETTE_DRAG_TYPE, type);
   event.dataTransfer.effectAllowed = 'copy';
 };
 const onCanvasDrop = event => {
-  const type = event.dataTransfer.getData('text/plain');
+  if (dragState) return;
+  const type = paletteDragType(event.dataTransfer);
   if (!type || !BLOCK_DEFS.some(def => def.type === type)) return;
   if (type === 'start' && steps.value.some(step => step.block_type === 'start')) return;
   const rect = canvasRef.value.getBoundingClientRect();
@@ -960,12 +999,19 @@ const loadFlow = async () => {
         uid: `s${step.id}`,
         id: step.id,
         block_type: step.block_type,
+        position: step.position,
         config,
         nextUid: step.next_step_id ? `s${step.next_step_id}` : '',
         trueUid: step.true_step_id ? `s${step.true_step_id}` : '',
         falseUid: step.false_step_id ? `s${step.false_step_id}` : '',
       };
     });
+    // Cópia antiga empilhada sobre o original sai da tela já ao
+    // abrir (e do banco no próximo salvamento): arrastar o bloco
+    // só move, sem revelar cópia escondida conectada no fim.
+    const deduped = dedupeStackedSteps(steps.value);
+    steps.value = deduped.steps;
+    removedStepIds.value = deduped.removed.map(step => step.id).filter(Boolean);
     ensurePositions();
     if (steps.value.length) selectedUid.value = steps.value[0].uid;
   } catch {
@@ -1008,6 +1054,7 @@ const saveFlow = async () => {
   }
   saving.value = true;
   try {
+    steps.value = dedupeStepsForSave(steps.value);
     steps.value.forEach(step => {
       if (step.block_type === 'switch' && step.config.cases?.[0]?.source) {
         step.config.source = step.config.cases[0].source;
@@ -2215,6 +2262,13 @@ onMounted(async () => {
               rows="4"
               class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12"
             />
+            <p
+              v-if="isTikTokInbox && selectedStep.block_type === 'send_text'"
+              class="mt-2 rounded-lg border px-3 py-2 text-xs"
+              :class="tiktokTextLength(selectedStep) > TIKTOK_TEXT_LIMIT ? 'border-n-ruby-6 bg-n-ruby-2 font-semibold text-n-ruby-11' : 'border-n-amber-6 bg-n-amber-2 text-n-amber-11'"
+            >
+              {{ t('CONVERSATION_FLOW.BUILDER.TIKTOK_TEXT_LIMIT', { count: tiktokTextLength(selectedStep), limit: TIKTOK_TEXT_LIMIT }) }}
+            </p>
             <div class="mt-2 flex flex-wrap gap-1">
               <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{contato.nome}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_CONTACT') }}</button>
               <button type="button" class="rounded-full border border-n-strong px-2 py-0.5 text-xs text-n-slate-11" @click="insertVariable('{{agente.nome}}')">{{ t('CONVERSATION_FLOW.BUILDER.VAR_AGENT') }}</button>
@@ -2257,10 +2311,19 @@ onMounted(async () => {
             <p v-if="uploading" class="mt-2 text-xs text-n-slate-11">
               {{ t('CONVERSATION_FLOW.BUILDER.UPLOADING') }}
             </p>
+            <p v-if="isTikTokInbox" class="mt-3 rounded-lg border border-n-amber-6 bg-n-amber-2 px-3 py-2 text-xs text-n-amber-11">
+              {{ t('CONVERSATION_FLOW.BUILDER.TIKTOK_MEDIA_WARNING') }}
+            </p>
             <label class="mb-1 mt-3 block text-xs font-medium text-n-slate-11">
               {{ t('CONVERSATION_FLOW.BUILDER.CAPTION') }}
             </label>
             <input v-model="selectedStep.config.caption" type="text" class="w-full rounded-lg border border-n-strong bg-n-background px-3 py-2 text-sm text-n-slate-12" />
+            <p
+              v-if="isTikTokInbox && (selectedStep.config.caption || '').length > TIKTOK_TEXT_LIMIT"
+              class="mt-2 rounded-lg border border-n-ruby-6 bg-n-ruby-2 px-3 py-2 text-xs font-semibold text-n-ruby-11"
+            >
+              {{ t('CONVERSATION_FLOW.BUILDER.TIKTOK_TEXT_LIMIT', { count: (selectedStep.config.caption || '').length, limit: TIKTOK_TEXT_LIMIT }) }}
+            </p>
           </template>
 
           <template v-if="selectedStep.block_type === 'condition'">
@@ -2509,6 +2572,9 @@ onMounted(async () => {
           </template>
 
           <template v-if="selectedStep.block_type === 'send_audio'">
+            <p v-if="isTikTokInbox" class="mb-3 rounded-lg border border-n-amber-6 bg-n-amber-2 px-3 py-2 text-xs text-n-amber-11">
+              {{ t('CONVERSATION_FLOW.BUILDER.TIKTOK_AUDIO_WARNING') }}
+            </p>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_LIBRARY') }}</label>
             <select v-model="selectedStep.config.flow_media_id" class="box-border mb-3 w-full min-w-0 max-w-full rounded-lg border border-n-strong bg-n-background py-2 pl-3 pr-9 text-sm text-n-slate-12">
               <option value="">{{ t('CONVERSATION_FLOW.BUILDER.MEDIA_LIBRARY_NONE') }}</option>
@@ -2540,6 +2606,9 @@ onMounted(async () => {
               {{ t('CONVERSATION_FLOW.BUILDER.INTERACTIVE_HELP') }}
               <span v-if="flow.inbox_id && inboxes.find(item => String(item.id) === String(flow.inbox_id))?.channel_type !== 'Channel::Whatsapp'" class="mt-1 block font-semibold">
                 {{ t('CONVERSATION_FLOW.BUILDER.INTERACTIVE_NOT_WHATSAPP') }}
+              </span>
+              <span v-if="isTikTokInbox" class="mt-1 block font-semibold">
+                {{ t('CONVERSATION_FLOW.BUILDER.TIKTOK_NUMBERED', { count: tiktokTextLength(selectedStep), limit: TIKTOK_TEXT_LIMIT }) }}
               </span>
             </p>
             <label class="mb-1 block text-xs font-medium text-n-slate-11">{{ t('CONVERSATION_FLOW.BUILDER.MESSAGE') }}</label>

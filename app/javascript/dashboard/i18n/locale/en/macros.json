@@ -10,7 +10,7 @@
     "SEARCH_PLACEHOLDER": "Search macros...",
     "NO_RESULTS": "No macros found matching your search",
     "ERROR": "Something went wrong. Please try again",
-    "ORDER_INFO": "Macros will run in the order you add your actions. You can rearrange them by dragging them by the handle beside each node.",
+    "ORDER_INFO": "Macros will run in the order you add their actions. Messages and attachments are spaced in a queue per inbox/number (at least 3 seconds between sends, anti-ban); labels, assignment and other actions run immediately. You can rearrange them by dragging the handle beside each node.",
     "ADD": {
       "FORM": {
         "NAME": {
@@ -108,7 +108,12 @@
       "SEND_MESSAGE": "Send a Message",
       "CHANGE_PRIORITY": "Change Priority",
       "ADD_PRIVATE_NOTE": "Add a Private Note",
-      "SEND_WEBHOOK_EVENT": "Send Webhook Event"
+      "SEND_WEBHOOK_EVENT": "Send Webhook Event",
+      "WAIT_DELAY": "Wait",
+      "WAIT_DELAY_PLACEHOLDER": "Seconds (1 to 3600)",
+      "WAIT_DELAY_HELP": "Waits this long before the next action. It adds to the 3s safety delay between messages — it never removes the minimum.",
+      "START_FLOW": "Start flow",
+      "START_FLOW_HELP": "Starts the flow in this conversation, like the Automation flows button in the conversation (same inbox, active and limit checks). If it is already running, it warns in the conversation and does not duplicate."
     },
     "PRIORITY_TYPES": {
       "NONE": "None",

@@ -29,10 +29,20 @@ class Macro < ApplicationRecord
   enum visibility: { personal: 0, global: 1 }
 
   validate :json_actions_format
+  validate :wait_delay_and_start_flow_format
 
+  # wait_delay = "Esperar" manual (segundos, soma ao delay de
+  # segurança das mensagens, nunca zera o mínimo). start_flow =
+  # "Iniciar fluxo" na conversa, pelas mesmas travas do lançador
+  # manual (caixa/ativo/limite) — ver ConversationFlows::ManualCallService.
   ACTIONS_ATTRS = %w[send_message add_label assign_team assign_agent mute_conversation change_status remove_label remove_assigned_agent
                      remove_assigned_team resolve_conversation snooze_conversation change_priority send_email_transcript
-                     send_attachment add_private_note send_webhook_event].freeze
+                     send_attachment add_private_note send_webhook_event wait_delay start_flow].freeze
+
+  # Esperar manual: de 1 segundo a 1 hora por ação (pode repetir a
+  # ação para esperar mais). Fora disso a macro nem salva.
+  WAIT_DELAY_MIN_SECONDS = 1
+  WAIT_DELAY_MAX_SECONDS = 3600
 
   def set_visibility(user, params)
     self.visibility = params[:visibility]
@@ -72,6 +82,23 @@ class Macro < ApplicationRecord
     actions = attributes - ACTIONS_ATTRS
 
     errors.add(:actions, "Macro execution actions #{actions.join(',')} not supported.") if actions.any?
+  end
+
+  def wait_delay_and_start_flow_format
+    Array(actions).each do |action|
+      next unless action.is_a?(Hash)
+
+      params = Array(action['action_params'] || action[:action_params])
+      case (action['action_name'] || action[:action_name]).to_s
+      when 'wait_delay'
+        seconds = params.first.to_i
+        unless seconds.between?(WAIT_DELAY_MIN_SECONDS, WAIT_DELAY_MAX_SECONDS)
+          errors.add(:actions, "Esperar precisa ser de #{WAIT_DELAY_MIN_SECONDS} a #{WAIT_DELAY_MAX_SECONDS} segundos.")
+        end
+      when 'start_flow'
+        errors.add(:actions, 'Iniciar fluxo precisa de um fluxo escolhido.') if params.first.to_i <= 0
+      end
+    end
   end
 end
 

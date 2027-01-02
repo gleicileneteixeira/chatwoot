@@ -164,6 +164,17 @@ export default {
             size="sm"
             :placeholder="$t('AUTOMATION.ACTION.URL_INPUT_PLACEHOLDER')"
           />
+          <NextInput
+            v-else-if="inputType === 'number'"
+            v-model="castMessageVmodel"
+            type="number"
+            size="sm"
+            min="1"
+            max="3600"
+            step="1"
+            inputmode="numeric"
+            :placeholder="$t('MACROS.ACTIONS.WAIT_DELAY_PLACEHOLDER')"
+          />
           <AutomationActionFileInput
             v-else-if="inputType === 'attachment'"
             v-model="action_params"
@@ -195,6 +206,18 @@ export default {
         class="[&_.ProseMirror-menubar]:hidden px-3 py-1 bg-n-alpha-1 rounded-lg outline outline-1 outline-n-weak dark:outline-n-strong"
       />
     </div>
+    <span
+      v-if="isMacro && action_name === 'wait_delay'"
+      class="text-xs text-n-slate-11"
+    >
+      {{ $t('MACROS.ACTIONS.WAIT_DELAY_HELP') }}
+    </span>
+    <span
+      v-if="isMacro && action_name === 'start_flow'"
+      class="text-xs text-n-slate-11"
+    >
+      {{ $t('MACROS.ACTIONS.START_FLOW_HELP') }}
+    </span>
     <span v-if="errorMessage" class="text-sm text-n-ruby-11">
       {{ errorMessage }}
     </span>
