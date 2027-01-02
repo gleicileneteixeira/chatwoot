@@ -590,7 +590,7 @@ const onRailAction = key => {
 
 <template>
   <div
-    class="atto-kanban-card group relative cursor-pointer focus-within:z-30 rounded-xl p-3 shadow-md transition hover:shadow-lg"
+    class="atto-kanban-card group relative cursor-pointer focus-within:z-30 rounded-xl bg-white p-2.5 text-slate-900 shadow-md transition hover:shadow-lg dark:bg-[#1b2340] dark:text-slate-100"
     :class="cardBorderClass"
     :style="cardBorderStyle"
   >
@@ -608,31 +608,15 @@ const onRailAction = key => {
         rounded-full
       />
       <div class="min-w-0 flex-1">
-        <div class="flex items-start justify-between gap-2">
-<span class="atto-kanban-card-name min-w-0 break-words text-sm leading-tight">
+        <div class="flex min-h-9 items-start">
+          <span
+            class="atto-kanban-card-name line-clamp-2 min-w-0 break-words text-sm leading-tight text-slate-900 dark:text-white"
+          >
             {{ deal.name }}
           </span>
-          <span
-            v-if="stalledDays >= 3"
-            class="i-lucide-triangle-alert shrink-0 text-base text-red-500"
-            :title="t('KANBAN.STALLED_DAYS', { count: stalledDays })"
-          />
-          <!-- Notas do contato: mesma nota de Conversas/Leads. -->
-          <CardNotes :contact-id="deal.contact?.id" button-class="size-7" />
-          <button
-            v-if="isVisible('priority') && deal.priority_level && deal.priority_level !== 'none'"
-            type="button"
-            class="flex size-7 shrink-0 items-center justify-center rounded-full ring-1 ring-slate-200 hover:bg-slate-100 dark:ring-slate-600 dark:hover:bg-slate-700"
-            :title="`${t('KANBAN.PRIORITY')}: ${priorityLabel}`"
-            :aria-label="`${t('KANBAN.PRIORITY')}: ${priorityLabel}`"
-            @click.stop="priorityMenuOpen = !priorityMenuOpen"
-            @mousedown.stop
-            @pointerdown.stop
-            @touchstart.stop
-          >
-            <span class="i-lucide-flag text-sm" :class="priorityClass" />
-          </button>
         </div>
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
         <p
           v-if="secondLine"
           class="truncate text-xs leading-tight text-n-slate-11"
@@ -659,14 +643,38 @@ const onRailAction = key => {
             }}
           </span>
         </div>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <span
+              v-if="stalledDays >= 3"
+              class="i-lucide-triangle-alert shrink-0 text-base text-red-500"
+              :title="t('KANBAN.STALLED_DAYS', { count: stalledDays })"
+            />
+            <!-- Notas do contato: mesma nota de Conversas/Leads. -->
+            <CardNotes :contact-id="deal.contact?.id" button-class="size-7" />
+            <button
+              v-if="isVisible('priority') && deal.priority_level && deal.priority_level !== 'none'"
+              type="button"
+              class="flex size-7 shrink-0 items-center justify-center rounded-full ring-1 ring-slate-200 hover:bg-slate-100 dark:ring-slate-600 dark:hover:bg-slate-700"
+              :title="`${t('KANBAN.PRIORITY')}: ${priorityLabel}`"
+              :aria-label="`${t('KANBAN.PRIORITY')}: ${priorityLabel}`"
+              @click.stop="priorityMenuOpen = !priorityMenuOpen"
+              @mousedown.stop
+              @pointerdown.stop
+              @touchstart.stop
+            >
+              <span class="i-lucide-flag text-sm" :class="priorityClass" />
+            </button>
+            <span
+              v-if="deal.status !== 'open'"
+              class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
+              :class="statusBadgeClass"
+            >
+              {{ statusLabel }}
+            </span>
+          </div>
+        </div>
       </div>
-      <span
-        v-if="deal.status !== 'open'"
-        class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
-        :class="statusBadgeClass"
-      >
-        {{ statusLabel }}
-      </span>
     </div>
     <div
       v-if="priorityMenuOpen"
@@ -699,7 +707,7 @@ const onRailAction = key => {
     >
       <span
         v-if="isVisible('amount') && deal.amount_in_cents > 0"
-        class="atto-kanban-amount font-extrabold"
+        class="atto-kanban-amount font-extrabold text-amber-600 dark:text-amber-400"
       >
         {{ formattedAmount }}
       </span>
@@ -981,49 +989,16 @@ const onRailAction = key => {
 </template>
 
 <style scoped>
-/* atto-kanban-site-v46: card um fundo so, barrinha da etapa na
-   esquerda, sem topo claro nem borda colorida em volta. */
+/* atto-kanban-site-v47-360: cara do site nos dois kanbans. Cor por tema so com
+   dark: do Tailwind (mecanismo provado do sistema); sem CSS de
+   cor proprio nem :global(.dark), que foi o erro da 46. */
 .atto-kanban-card {
-  background-color: #f8faff !important;
-  border-top-color: #dbe3f5;
-  border-right-color: #dbe3f5;
-  border-bottom-color: #dbe3f5;
   border-left-width: 5px;
 }
 .atto-kanban-card-name {
-  color: #0f172a;
   font-weight: 700;
 }
 .atto-kanban-amount {
-  color: #d97706;
   font-size: 15px;
-}
-:global(.dark) .atto-kanban-card {
-  background-color: #1b2340 !important;
-  border-top-color: rgba(255, 255, 255, 0.1);
-  border-right-color: rgba(255, 255, 255, 0.1);
-  border-bottom-color: rgba(255, 255, 255, 0.1);
-}
-:global(.dark) .atto-kanban-card-name {
-  color: #ffffff;
-}
-:global(.dark) .atto-kanban-amount {
-  color: #fbbf24;
-}
-:global(.dark) .atto-kanban-card .text-n-slate-11 {
-  color: #a8b3cf !important;
-}
-:global(.dark) .atto-kanban-card [class~='bg-slate-50'],
-:global(.dark) .atto-kanban-card [class~='bg-slate-100'] {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  color: #e2e8f0 !important;
-}
-:global(.dark) .atto-kanban-card [class~='bg-red-100'] {
-  background-color: rgba(127, 29, 29, 0.55) !important;
-  color: #fecaca !important;
-}
-:global(.dark) .atto-kanban-card [class~='bg-amber-100'] {
-  background-color: rgba(120, 53, 15, 0.55) !important;
-  color: #fde68a !important;
 }
 </style>

@@ -76,57 +76,57 @@ const COLUMN_PERIODS = [
 // administradora troca no menu da coluna e fica salvo na conta.
 const FIXED_COLOR_STYLES = {
   violet: {
-    column: 'bg-violet-50/70 dark:bg-[#0a1020]/70 border-violet-200 dark:border-white/10',
-    header: 'border-violet-400 text-slate-900 dark:text-violet-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-violet-500 text-white',
     swatch: 'bg-violet-200 border-violet-400',
     hex: '#8b5cf6',
   },
   amber: {
-    column: 'bg-amber-50/70 dark:bg-[#0a1020]/70 border-amber-200 dark:border-white/10',
-    header: 'border-amber-400 text-slate-900 dark:text-amber-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-amber-700 text-white',
     swatch: 'bg-amber-200 border-amber-400',
     hex: '#f59e0b',
   },
   blue: {
-    column: 'bg-blue-50/70 dark:bg-[#0a1020]/70 border-blue-200 dark:border-white/10',
-    header: 'border-blue-400 text-slate-900 dark:text-blue-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-blue-700 text-white',
     swatch: 'bg-blue-200 border-blue-400',
     hex: '#3b82f6',
   },
   green: {
-    column: 'bg-green-50/70 dark:bg-[#0a1020]/70 border-green-200 dark:border-white/10',
-    header: 'border-green-400 text-slate-900 dark:text-green-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-green-600 text-white',
     swatch: 'bg-green-200 border-green-400',
     hex: '#22c55e',
   },
   rose: {
-    column: 'bg-rose-50/70 dark:bg-[#0a1020]/70 border-rose-200 dark:border-white/10',
-    header: 'border-rose-400 text-slate-900 dark:text-rose-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-rose-700 text-white',
     swatch: 'bg-rose-200 border-rose-400',
     hex: '#f43f5e',
   },
   teal: {
-    column: 'bg-teal-50/70 dark:bg-[#0a1020]/70 border-teal-200 dark:border-white/10',
-    header: 'border-teal-400 text-slate-900 dark:text-teal-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-teal-700 text-white',
     swatch: 'bg-teal-200 border-teal-400',
     hex: '#14b8a6',
   },
   pink: {
-    column: 'bg-pink-50/70 dark:bg-[#0a1020]/70 border-pink-200 dark:border-white/10',
-    header: 'border-pink-400 text-slate-900 dark:text-pink-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-pink-700 text-white',
     swatch: 'bg-pink-200 border-pink-400',
     hex: '#ec4899',
   },
   indigo: {
-    column: 'bg-indigo-50/70 dark:bg-[#0a1020]/70 border-indigo-200 dark:border-white/10',
-    header: 'border-indigo-400 text-slate-900 dark:text-indigo-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-indigo-600 text-white',
     swatch: 'bg-indigo-200 border-indigo-400',
     hex: '#6366f1',
@@ -1738,10 +1738,10 @@ const onBulkAssignTeam = team =>
       <section
         v-for="status in visibleBoardKeys"
         :key="status"
-        class="atto-kanban-column flex w-[85vw] max-w-80 shrink-0 flex-col rounded-2xl border p-1 transition-opacity"
+        class="atto-kanban-column flex w-[85vw] max-w-[360px] shrink-0 flex-col rounded-2xl border transition-opacity"
         :class="[
           isCustomKey(status)
-            ? 'border-slate-200 bg-slate-50/70 dark:border-white/10 dark:bg-[#0a1020]/70'
+            ? 'border-slate-200 bg-white dark:border-white/10 dark:bg-[#0b1022]'
             : fixedStyle(status).column,
           draggedColumnKey === status ? 'opacity-50' : '',
           dragOverColumnKey === status && draggedColumnKey !== status
@@ -1764,7 +1764,7 @@ const onBulkAssignTeam = team =>
               ? 'cursor-grab select-none active:cursor-grabbing'
               : '',
             isCustomKey(status)
-              ? 'uppercase tracking-wide text-slate-900 dark:text-slate-100'
+              ? 'uppercase tracking-wide text-violet-800 dark:text-violet-300'
               : fixedStyle(status).header,
           ]"
           @dragstart="onColumnDragStart(status, $event)"
@@ -1799,7 +1799,7 @@ const onBulkAssignTeam = team =>
                   ? t('KANBAN.CONVERSATION_KANBAN_COLUMN_OWN')
                   : t('KANBAN.CONVERSATION_KANBAN_COLUMN_FIXED')
               "
-              class="atto-kanban-stage-action flex size-6 shrink-0 items-center justify-center rounded-full"
+              class="atto-kanban-stage-action flex size-6 shrink-0 items-center justify-center rounded-full text-slate-600 dark:text-slate-300"
             >
               <span
                 aria-hidden="true"
@@ -1818,7 +1818,7 @@ const onBulkAssignTeam = team =>
               <button
                 type="button"
                 :title="t('KANBAN.CONVERSATION_KANBAN_COLUMN_MENU')"
-                class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md"
+                class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
                 @click="
                   showColumnMenuFor =
                     showColumnMenuFor === status ? '' : status
@@ -1961,7 +1961,7 @@ const onBulkAssignTeam = team =>
               <button
                 type="button"
                 :title="`${t('KANBAN.CONVERSATION_KANBAN_PERIOD_FILTER')}: ${periodLabel(status)}`"
-                class="atto-kanban-stage-action relative flex size-7 items-center justify-center rounded-md"
+                class="atto-kanban-stage-action relative flex size-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
                 @click="
                   showPeriodMenuFor =
                     showPeriodMenuFor === status ? '' : status
@@ -2031,7 +2031,7 @@ const onBulkAssignTeam = team =>
               class="atto-kanban-count rounded-full px-2 py-0.5 text-xs font-semibold"
               :class="
                 isCustomKey(status)
-                  ? 'bg-black/15 dark:bg-white/20'
+                  ? 'bg-violet-100 text-violet-800 dark:bg-white/20 dark:text-white'
                   : fixedStyle(status).badge
               "
             >
@@ -2080,7 +2080,7 @@ const onBulkAssignTeam = team =>
         </div>
         <p
           v-if="displayedConversations(status).length === 0"
-          class="atto-kanban-empty px-3 pb-3 text-center text-sm"
+          class="atto-kanban-empty px-3 pb-3 text-center text-sm text-slate-500 dark:text-slate-400"
         >
           {{ t('KANBAN.CONVERSATION_KANBAN_EMPTY') }}
         </p>
@@ -2158,46 +2158,13 @@ const onBulkAssignTeam = team =>
 </template>
 
 <style scoped>
-/* atto-kanban-site-v46: mesma cara do site do kanban de Negocios,
-   sem valor/total em dinheiro nos Leads. */
-.atto-kanban-column {
-  background-color: #e8edfb !important;
-  border-color: #c7d2fe !important;
-}
-.atto-kanban-column header {
-  border-top-color: transparent !important;
-}
+/* atto-kanban-site-v47-360: cara do site nos dois kanbans. Cor por tema so com
+   dark: do Tailwind (mecanismo provado do sistema); sem CSS de
+   cor proprio nem :global(.dark), que foi o erro da 46. */
 .atto-kanban-stage-title {
-  color: #6d28d9;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-.atto-kanban-stage-action {
-  background-color: transparent !important;
-  color: #475569;
-}
-.atto-kanban-stage-action:hover {
-  background-color: rgba(100, 116, 139, 0.12) !important;
-}
-.atto-kanban-empty {
-  color: #64748b;
-}
-:global(.dark) .atto-kanban-column {
-  background-color: #0b1022 !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-}
-:global(.dark) .atto-kanban-stage-title {
-  color: #c4b5fd;
-}
-:global(.dark) .atto-kanban-stage-action {
-  color: #cbd5e1;
-}
-:global(.dark) .atto-kanban-stage-action:hover {
-  background-color: rgba(255, 255, 255, 0.1) !important;
-}
-:global(.dark) .atto-kanban-empty {
-  color: #94a3b8;
 }
 </style>

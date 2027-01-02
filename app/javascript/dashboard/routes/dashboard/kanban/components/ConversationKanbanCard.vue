@@ -216,7 +216,7 @@ const attributeItems = computed(() =>
   <div
     role="button"
     tabindex="0"
-    class="atto-kanban-card group relative cursor-pointer focus-within:z-30 rounded-xl border border-l-4 p-3 shadow-md transition hover:shadow-lg"
+    class="atto-kanban-card group relative cursor-pointer focus-within:z-30 rounded-xl border border-l-4 border-slate-200 bg-white p-2.5 text-slate-900 shadow-md transition hover:shadow-lg dark:border-white/10 dark:bg-[#1b2340] dark:text-slate-100"
     :style="cardBorderStyle"
     :class="selected ? 'ring-2 ring-violet-400 dark:ring-violet-500' : ''"
     @click="emit('open', conversation)"
@@ -253,9 +253,9 @@ const attributeItems = computed(() =>
       />
       <span v-else aria-hidden="true" class="size-8 shrink-0" />
       <div class="min-w-0 flex-1">
-        <div class="flex min-h-9 items-center justify-between gap-2">
+        <div class="flex min-h-9 items-start">
           <h4
-            class="atto-kanban-card-name min-w-0 break-words text-sm leading-tight"
+            class="atto-kanban-card-name line-clamp-2 min-w-0 break-words text-sm leading-tight text-slate-900 dark:text-white"
           >
             <ContactHovercard
               :contact-id="sender.id"
@@ -265,80 +265,14 @@ const attributeItems = computed(() =>
               <span class="break-words">{{ contactName }}</span>
             </ContactHovercard>
           </h4>
-          <div class="flex shrink-0 items-center gap-1.5">
-            <!-- Notas do contato: mesma nota de Conversas/Negócios. -->
-            <CardNotes :contact-id="sender.id" />
-            <!-- Encerrar/reabrir direto do card, sem abrir a conversa:
-              mesmo tamanho do botão de abrir, sem altura nova no card.
-              O arrastar não rouba este botão. -->
-            <button
-              type="button"
-              class="leads-no-drag flex size-9 items-center justify-center rounded-lg text-green-500 transition hover:bg-green-100 disabled:opacity-50 dark:text-green-400 dark:hover:bg-green-500/20"
-              :disabled="statusBusy"
-              :aria-label="
-                t(
-                  isResolved
-                    ? 'CONVERSATION.HEADER.REOPEN_ACTION'
-                    : 'CONVERSATION.HEADER.RESOLVE_ACTION'
-                )
-              "
-              :title="
-                t(
-                  isResolved
-                    ? 'CONVERSATION.HEADER.REOPEN_ACTION'
-                    : 'CONVERSATION.HEADER.RESOLVE_ACTION'
-                )
-              "
-              @pointerdown.stop
-              @mousedown.stop
-              @touchstart.stop
-              @click.stop="toggleResolve"
-            >
-              <span
-                :class="
-                  isResolved
-                    ? 'i-lucide-rotate-ccw text-lg'
-                    : 'i-lucide-circle-check text-lg'
-                "
-              />
-            </button>
-            <!-- Abrir e responder sem depender do clique no card inteiro:
-              o arrastar não rouba este botão. -->
-            <button
-              type="button"
-              class="leads-no-drag flex size-9 items-center justify-center rounded-lg text-violet-500 transition hover:bg-violet-100 dark:text-violet-300 dark:hover:bg-violet-500/20"
-              :aria-label="t('KANBAN.OPEN_CONVERSATION')"
-              :title="t('KANBAN.OPEN_CONVERSATION')"
-              @pointerdown.stop
-              @mousedown.stop
-              @touchstart.stop
-              @click.stop="emit('open', conversation)"
-            >
-              <span class="i-lucide-message-circle text-lg" />
-            </button>
-            <!-- Espaço do selo e da hora fixos: com ou sem não lidas,
-              os botões e a hora ficam no mesmo lugar em todo card. -->
-            <span class="flex w-6 shrink-0 items-center justify-center">
-              <span
-                v-if="(conversation.unread_count || 0) > 0"
-                class="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-700 px-1.5 text-xs font-semibold text-white"
-              >
-                {{ conversation.unread_count }}
-              </span>
-            </span>
-            <span
-              class="w-8 shrink-0 text-right text-xs tabular-nums text-n-slate-11"
-            >
-              {{ lastActivityAt }}
-            </span>
-          </div>
         </div>
         <!-- Linha do canal com altura fixa: sem nome de caixa ela fica
           vazia, mas a mensagem começa na mesma altura em todo card. -->
-        <div
-          class="flex min-h-4 items-center gap-1 text-xs leading-tight text-n-slate-11"
-        >
-          <template v-if="inboxLabel">
+        <div class="flex min-h-9 items-center justify-between gap-2">
+          <div
+            class="flex min-w-0 items-center gap-1 text-xs leading-tight text-n-slate-11"
+          >
+            <template v-if="inboxLabel">
             <ChannelIcon
               :inbox="channelInbox"
               use-brand-icon
@@ -349,7 +283,75 @@ const attributeItems = computed(() =>
                 t('KANBAN.CONVERSATION_KANBAN_FROM', { channel: inboxLabel })
               }}
             </span>
-          </template>
+            </template>
+          </div>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <!-- Notas do contato: mesma nota de Conversas/Negócios. -->
+              <CardNotes :contact-id="sender.id" />
+              <!-- Encerrar/reabrir direto do card, sem abrir a conversa:
+                mesmo tamanho do botão de abrir, sem altura nova no card.
+                O arrastar não rouba este botão. -->
+              <button
+                type="button"
+                class="leads-no-drag flex size-9 items-center justify-center rounded-lg text-green-500 transition hover:bg-green-100 disabled:opacity-50 dark:text-green-400 dark:hover:bg-green-500/20"
+                :disabled="statusBusy"
+                :aria-label="
+                  t(
+                    isResolved
+                      ? 'CONVERSATION.HEADER.REOPEN_ACTION'
+                      : 'CONVERSATION.HEADER.RESOLVE_ACTION'
+                  )
+                "
+                :title="
+                  t(
+                    isResolved
+                      ? 'CONVERSATION.HEADER.REOPEN_ACTION'
+                      : 'CONVERSATION.HEADER.RESOLVE_ACTION'
+                  )
+                "
+                @pointerdown.stop
+                @mousedown.stop
+                @touchstart.stop
+                @click.stop="toggleResolve"
+              >
+                <span
+                  :class="
+                    isResolved
+                      ? 'i-lucide-rotate-ccw text-lg'
+                      : 'i-lucide-circle-check text-lg'
+                  "
+                />
+              </button>
+              <!-- Abrir e responder sem depender do clique no card inteiro:
+                o arrastar não rouba este botão. -->
+              <button
+                type="button"
+                class="leads-no-drag flex size-9 items-center justify-center rounded-lg text-violet-500 transition hover:bg-violet-100 dark:text-violet-300 dark:hover:bg-violet-500/20"
+                :aria-label="t('KANBAN.OPEN_CONVERSATION')"
+                :title="t('KANBAN.OPEN_CONVERSATION')"
+                @pointerdown.stop
+                @mousedown.stop
+                @touchstart.stop
+                @click.stop="emit('open', conversation)"
+              >
+                <span class="i-lucide-message-circle text-lg" />
+              </button>
+              <!-- Espaço do selo e da hora fixos: com ou sem não lidas,
+                os botões e a hora ficam no mesmo lugar em todo card. -->
+              <span class="flex w-6 shrink-0 items-center justify-center">
+                <span
+                  v-if="(conversation.unread_count || 0) > 0"
+                  class="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-700 px-1.5 text-xs font-semibold text-white"
+                >
+                  {{ conversation.unread_count }}
+                </span>
+              </span>
+              <span
+                class="w-8 shrink-0 text-right text-xs tabular-nums text-n-slate-11"
+              >
+                {{ lastActivityAt }}
+              </span>
+            </div>
         </div>
       </div>
     </div>
@@ -446,42 +448,13 @@ const attributeItems = computed(() =>
 </template>
 
 <style scoped>
-/* atto-kanban-site-v46: card um fundo so, barrinha da etapa na
-   esquerda, sem topo claro nem borda colorida em volta. */
+/* atto-kanban-site-v47-360: cara do site nos dois kanbans. Cor por tema so com
+   dark: do Tailwind (mecanismo provado do sistema); sem CSS de
+   cor proprio nem :global(.dark), que foi o erro da 46. */
 .atto-kanban-card {
-  background-color: #f8faff !important;
-  border-top-color: #dbe3f5;
-  border-right-color: #dbe3f5;
-  border-bottom-color: #dbe3f5;
   border-left-width: 5px;
 }
 .atto-kanban-card-name {
-  color: #0f172a;
   font-weight: 700;
-}
-:global(.dark) .atto-kanban-card {
-  background-color: #1b2340 !important;
-  border-top-color: rgba(255, 255, 255, 0.1);
-  border-right-color: rgba(255, 255, 255, 0.1);
-  border-bottom-color: rgba(255, 255, 255, 0.1);
-}
-:global(.dark) .atto-kanban-card-name {
-  color: #ffffff;
-}
-:global(.dark) .atto-kanban-card .text-n-slate-11 {
-  color: #a8b3cf !important;
-}
-:global(.dark) .atto-kanban-card [class~='bg-slate-50'],
-:global(.dark) .atto-kanban-card [class~='bg-slate-100'] {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-  color: #e2e8f0 !important;
-}
-:global(.dark) .atto-kanban-card [class~='bg-red-100'] {
-  background-color: rgba(127, 29, 29, 0.55) !important;
-  color: #fecaca !important;
-}
-:global(.dark) .atto-kanban-card [class~='bg-amber-100'] {
-  background-color: rgba(120, 53, 15, 0.55) !important;
-  color: #fde68a !important;
 }
 </style>

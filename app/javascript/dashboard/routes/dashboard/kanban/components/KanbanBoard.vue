@@ -54,50 +54,50 @@ const { t } = useI18n();
 // posição da coluna, na mesma paleta dos Leads.
 const STAGE_COLOR_STYLES = [
   {
-    column: 'bg-violet-50/70 dark:bg-[#0a1020]/70 border-violet-200 dark:border-white/10',
-    header: 'border-violet-400 text-slate-900 dark:text-violet-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-violet-500 text-white',
     hex: '#8b5cf6',
   },
   {
-    column: 'bg-amber-50/70 dark:bg-[#0a1020]/70 border-amber-200 dark:border-white/10',
-    header: 'border-amber-400 text-slate-900 dark:text-amber-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-amber-700 text-white',
     hex: '#f59e0b',
   },
   {
-    column: 'bg-blue-50/70 dark:bg-[#0a1020]/70 border-blue-200 dark:border-white/10',
-    header: 'border-blue-400 text-slate-900 dark:text-blue-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-blue-700 text-white',
     hex: '#3b82f6',
   },
   {
-    column: 'bg-green-50/70 dark:bg-[#0a1020]/70 border-green-200 dark:border-white/10',
-    header: 'border-green-400 text-slate-900 dark:text-green-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-green-600 text-white',
     hex: '#22c55e',
   },
   {
-    column: 'bg-rose-50/70 dark:bg-[#0a1020]/70 border-rose-200 dark:border-white/10',
-    header: 'border-rose-400 text-slate-900 dark:text-rose-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-rose-700 text-white',
     hex: '#f43f5e',
   },
   {
-    column: 'bg-teal-50/70 dark:bg-[#0a1020]/70 border-teal-200 dark:border-white/10',
-    header: 'border-teal-400 text-slate-900 dark:text-teal-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-teal-700 text-white',
     hex: '#14b8a6',
   },
   {
-    column: 'bg-pink-50/70 dark:bg-[#0a1020]/70 border-pink-200 dark:border-white/10',
-    header: 'border-pink-400 text-slate-900 dark:text-pink-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-pink-700 text-white',
     hex: '#ec4899',
   },
   {
-    column: 'bg-indigo-50/70 dark:bg-[#0a1020]/70 border-indigo-200 dark:border-white/10',
-    header: 'border-indigo-400 text-slate-900 dark:text-indigo-200 uppercase tracking-wide',
+    column: 'bg-white dark:bg-[#0b1022] border-slate-200 dark:border-white/10',
+    header: 'border-transparent text-violet-800 dark:text-violet-300 uppercase tracking-wide',
     badge: 'bg-indigo-600 text-white',
     hex: '#6366f1',
   },
@@ -272,7 +272,7 @@ const confirmRenameStage = stage => {
     <section
       v-for="(stage, stageIndex) in stages"
       :key="stage.id"
-      class="atto-kanban-column flex w-[85vw] max-w-80 shrink-0 flex-col rounded-2xl border p-1"
+      class="atto-kanban-column flex w-[85vw] max-w-[360px] shrink-0 flex-col rounded-2xl border"
       :class="stageStyle(stageIndex).column"
     >
       <header
@@ -305,7 +305,7 @@ const confirmRenameStage = stage => {
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md"
+              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
               :title="t('KANBAN.BULK_MESSAGE')"
               @click="$emit('open-stage-bulk-message', stage)"
             >
@@ -313,7 +313,7 @@ const confirmRenameStage = stage => {
             </button>
             <button
               type="button"
-              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md"
+              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
               :title="t('KANBAN.AUTOMATION_TOGGLE_MOVE')"
               @click="$emit('toggle-stage-automation', stage)"
             >
@@ -322,13 +322,13 @@ const confirmRenameStage = stage => {
                 :class="
                   stage.stage_automation?.move_enabled
                     ? 'text-green-700 dark:text-green-300'
-                    : 'text-slate-600'
+                    : 'text-slate-600 dark:text-slate-300'
                 "
               />
             </button>
             <button
               type="button"
-              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md"
+              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
               :title="t('KANBAN.STAGE_AUTOMATION')"
               @click="$emit('open-stage-automation', stage)"
             >
@@ -336,7 +336,7 @@ const confirmRenameStage = stage => {
             </button>
             <button
               type="button"
-              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md hover:text-red-500"
+              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-red-500 dark:text-slate-300 dark:hover:bg-white/10"
               :title="t('KANBAN.DELETE')"
               @click="$emit('delete-stage', stage)"
             >
@@ -395,18 +395,18 @@ const confirmRenameStage = stage => {
       </div>
       <p
         v-if="dealsByStage(stage.id).length === 0"
-        class="atto-kanban-empty px-3 pb-3 text-center text-sm"
+        class="atto-kanban-empty px-3 pb-3 text-center text-sm text-slate-500 dark:text-slate-400"
       >
         {{ t('KANBAN.NO_DEALS') }}
       </p>
       <footer class="atto-kanban-stage-total mx-2 mb-2 mt-auto pt-2">
-        <p class="atto-kanban-stage-total-label text-xs font-semibold">
+        <p class="atto-kanban-stage-total-label text-xs font-semibold text-amber-700 dark:text-amber-200">
           {{ t('KANBAN.TOTAL') }}
         </p>
-        <p class="atto-kanban-stage-total-value text-sm font-extrabold">
+        <p class="atto-kanban-stage-total-value text-sm font-extrabold text-slate-900 dark:text-white">
           {{ formattedTotal(stageTotalAmount(stage)) }}
         </p>
-        <div class="atto-kanban-stage-progress mt-1.5 h-1 w-full overflow-hidden rounded-full">
+        <div class="atto-kanban-stage-progress mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/15">
           <div
             class="h-full rounded-full bg-green-500"
             :style="{ width: `${stageProgress(stage)}%` }"
@@ -466,71 +466,16 @@ const confirmRenameStage = stage => {
 </template>
 
 <style scoped>
-/* atto-kanban-site-v46: cara do site nos dois kanbans, CSS proprio
-   sem depender de dark:/arbitrario do Tailwind. Cor da etapa so na
-   barrinha do card, pilula de contagem e titulo. */
-.atto-kanban-column {
-  background-color: #e8edfb !important;
-  border-color: #c7d2fe !important;
-}
-.atto-kanban-column header {
-  border-top-color: transparent !important;
-}
+/* atto-kanban-site-v47-360: cara do site nos dois kanbans. Cor por tema so com
+   dark: do Tailwind (mecanismo provado do sistema); sem CSS de
+   cor proprio nem :global(.dark), que foi o erro da 46. */
 .atto-kanban-stage-title {
-  color: #6d28d9;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-.atto-kanban-stage-action {
-  background-color: transparent !important;
-  color: #475569;
-}
-.atto-kanban-stage-action:hover {
-  background-color: rgba(100, 116, 139, 0.12) !important;
-}
-.atto-kanban-empty {
-  color: #64748b;
 }
 .atto-kanban-stage-total {
   border-top: 1px dashed rgba(217, 119, 6, 0.55);
-}
-.atto-kanban-stage-total-label {
-  color: #b45309;
-}
-.atto-kanban-stage-total-value {
-  color: #0f172a;
-}
-.atto-kanban-stage-progress {
-  background-color: rgba(100, 116, 139, 0.25);
-}
-:global(.dark) .atto-kanban-column {
-  background-color: #0b1022 !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-}
-:global(.dark) .atto-kanban-stage-title {
-  color: #c4b5fd;
-}
-:global(.dark) .atto-kanban-stage-action {
-  color: #cbd5e1;
-}
-:global(.dark) .atto-kanban-stage-action:hover {
-  background-color: rgba(255, 255, 255, 0.1) !important;
-}
-:global(.dark) .atto-kanban-empty {
-  color: #94a3b8;
-}
-:global(.dark) .atto-kanban-stage-total {
-  border-top-color: rgba(251, 191, 36, 0.45);
-}
-:global(.dark) .atto-kanban-stage-total-label {
-  color: #fde68a;
-}
-:global(.dark) .atto-kanban-stage-total-value {
-  color: #ffffff;
-}
-:global(.dark) .atto-kanban-stage-progress {
-  background-color: rgba(255, 255, 255, 0.15);
 }
 </style>
