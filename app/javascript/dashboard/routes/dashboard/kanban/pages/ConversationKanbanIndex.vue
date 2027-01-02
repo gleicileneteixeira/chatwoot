@@ -1738,7 +1738,7 @@ const onBulkAssignTeam = team =>
       <section
         v-for="status in visibleBoardKeys"
         :key="status"
-        class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-2xl border p-1 transition-opacity"
+        class="atto-kanban-column flex w-[85vw] max-w-80 shrink-0 flex-col rounded-2xl border p-1 transition-opacity"
         :class="[
           isCustomKey(status)
             ? 'border-slate-200 bg-slate-50/70 dark:border-white/10 dark:bg-[#0a1020]/70'
@@ -1783,7 +1783,7 @@ const onBulkAssignTeam = team =>
               aria-hidden="true"
               class="i-lucide-grip-vertical size-4 shrink-0 opacity-70"
             />
-            <h2 class="min-w-0 truncate text-sm font-semibold">
+            <h2 class="atto-kanban-stage-title min-w-0 truncate">
               {{
                 isCustomKey(status)
                   ? columnDescriptor(status).custom?.name
@@ -1799,7 +1799,7 @@ const onBulkAssignTeam = team =>
                   ? t('KANBAN.CONVERSATION_KANBAN_COLUMN_OWN')
                   : t('KANBAN.CONVERSATION_KANBAN_COLUMN_FIXED')
               "
-              class="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200"
+              class="atto-kanban-stage-action flex size-6 shrink-0 items-center justify-center rounded-full"
             >
               <span
                 aria-hidden="true"
@@ -1818,7 +1818,7 @@ const onBulkAssignTeam = team =>
               <button
                 type="button"
                 :title="t('KANBAN.CONVERSATION_KANBAN_COLUMN_MENU')"
-                class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200"
+                class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md"
                 @click="
                   showColumnMenuFor =
                     showColumnMenuFor === status ? '' : status
@@ -1961,7 +1961,7 @@ const onBulkAssignTeam = team =>
               <button
                 type="button"
                 :title="`${t('KANBAN.CONVERSATION_KANBAN_PERIOD_FILTER')}: ${periodLabel(status)}`"
-                class="relative flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200"
+                class="atto-kanban-stage-action relative flex size-7 items-center justify-center rounded-md"
                 @click="
                   showPeriodMenuFor =
                     showPeriodMenuFor === status ? '' : status
@@ -2028,7 +2028,7 @@ const onBulkAssignTeam = team =>
               </div>
             </div>
             <span
-              class="rounded-full px-2 py-0.5 text-xs font-semibold"
+              class="atto-kanban-count rounded-full px-2 py-0.5 text-xs font-semibold"
               :class="
                 isCustomKey(status)
                   ? 'bg-black/15 dark:bg-white/20'
@@ -2080,7 +2080,7 @@ const onBulkAssignTeam = team =>
         </div>
         <p
           v-if="displayedConversations(status).length === 0"
-          class="px-3 pb-3 text-center text-sm text-n-slate-11"
+          class="atto-kanban-empty px-3 pb-3 text-center text-sm"
         >
           {{ t('KANBAN.CONVERSATION_KANBAN_EMPTY') }}
         </p>
@@ -2156,3 +2156,48 @@ const onBulkAssignTeam = team =>
     />
   </div>
 </template>
+
+<style scoped>
+/* atto-kanban-site-v46: mesma cara do site do kanban de Negocios,
+   sem valor/total em dinheiro nos Leads. */
+.atto-kanban-column {
+  background-color: #e8edfb !important;
+  border-color: #c7d2fe !important;
+}
+.atto-kanban-column header {
+  border-top-color: transparent !important;
+}
+.atto-kanban-stage-title {
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.atto-kanban-stage-action {
+  background-color: transparent !important;
+  color: #475569;
+}
+.atto-kanban-stage-action:hover {
+  background-color: rgba(100, 116, 139, 0.12) !important;
+}
+.atto-kanban-empty {
+  color: #64748b;
+}
+:global(.dark) .atto-kanban-column {
+  background-color: #0b1022 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+:global(.dark) .atto-kanban-stage-title {
+  color: #c4b5fd;
+}
+:global(.dark) .atto-kanban-stage-action {
+  color: #cbd5e1;
+}
+:global(.dark) .atto-kanban-stage-action:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+:global(.dark) .atto-kanban-empty {
+  color: #94a3b8;
+}
+:global(.dark) :global(.dark) :global(.dark) :global(.dark) </style>

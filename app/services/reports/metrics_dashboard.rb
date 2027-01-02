@@ -78,7 +78,10 @@ class Reports::MetricsDashboard
   def incoming_messages(range)
     # created_at qualificado: com o join, messages/conversations/inboxes
     # têm a coluna e o Postgres recusa a referência ambígua (erro 500).
-    scope = Message.joins(conversation: :inbox)
+    # unscope(:order): Message tem default_scope order(created_at) e o
+    # ORDER BY messages.created_at com GROUP BY inboxes quebra no
+    # Postgres (PG::GroupingError, erro 500 na tela de métricas).
+    scope = Message.unscope(:order).joins(conversation: :inbox)
                    .where(conversations: { account_id: @account.id })
                    .where(message_type: :incoming, private: false)
                    .where(messages: { created_at: range })

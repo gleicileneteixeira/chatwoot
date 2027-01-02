@@ -590,7 +590,7 @@ const onRailAction = key => {
 
 <template>
   <div
-    class="group relative cursor-pointer focus-within:z-30 rounded-xl bg-white p-2.5 shadow-md transition hover:shadow-lg dark:bg-[#101a30]"
+    class="atto-kanban-card group relative cursor-pointer focus-within:z-30 rounded-xl p-3 shadow-md transition hover:shadow-lg"
     :class="cardBorderClass"
     :style="cardBorderStyle"
   >
@@ -609,7 +609,7 @@ const onRailAction = key => {
       />
       <div class="min-w-0 flex-1">
         <div class="flex items-start justify-between gap-2">
-<span class="min-w-0 break-words text-sm font-semibold leading-tight text-slate-900 dark:text-white">
+<span class="atto-kanban-card-name min-w-0 break-words text-sm leading-tight">
             {{ deal.name }}
           </span>
           <span
@@ -699,7 +699,7 @@ const onRailAction = key => {
     >
       <span
         v-if="isVisible('amount') && deal.amount_in_cents > 0"
-        class="text-sm font-extrabold text-amber-600 dark:text-amber-400"
+        class="atto-kanban-amount font-extrabold"
       >
         {{ formattedAmount }}
       </span>
@@ -979,3 +979,51 @@ const onRailAction = key => {
       <CardActionRail :actions="railActions" @action="onRailAction" />
   </div>
 </template>
+
+<style scoped>
+/* atto-kanban-site-v46: card um fundo so, barrinha da etapa na
+   esquerda, sem topo claro nem borda colorida em volta. */
+.atto-kanban-card {
+  background-color: #f8faff !important;
+  border-top-color: #dbe3f5;
+  border-right-color: #dbe3f5;
+  border-bottom-color: #dbe3f5;
+  border-left-width: 5px;
+}
+.atto-kanban-card-name {
+  color: #0f172a;
+  font-weight: 700;
+}
+.atto-kanban-amount {
+  color: #d97706;
+  font-size: 15px;
+}
+:global(.dark) .atto-kanban-card {
+  background-color: #1b2340 !important;
+  border-top-color: rgba(255, 255, 255, 0.1);
+  border-right-color: rgba(255, 255, 255, 0.1);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+:global(.dark) .atto-kanban-card-name {
+  color: #ffffff;
+}
+:global(.dark) .atto-kanban-amount {
+  color: #fbbf24;
+}
+:global(.dark) .atto-kanban-card .text-n-slate-11 {
+  color: #a8b3cf !important;
+}
+:global(.dark) .atto-kanban-card [class~='bg-slate-50'],
+:global(.dark) .atto-kanban-card [class~='bg-slate-100'] {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+}
+:global(.dark) .atto-kanban-card [class~='bg-red-100'] {
+  background-color: rgba(127, 29, 29, 0.55) !important;
+  color: #fecaca !important;
+}
+:global(.dark) .atto-kanban-card [class~='bg-amber-100'] {
+  background-color: rgba(120, 53, 15, 0.55) !important;
+  color: #fde68a !important;
+}
+</style>

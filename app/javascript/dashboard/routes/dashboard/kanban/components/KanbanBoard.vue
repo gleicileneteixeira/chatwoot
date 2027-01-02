@@ -272,7 +272,7 @@ const confirmRenameStage = stage => {
     <section
       v-for="(stage, stageIndex) in stages"
       :key="stage.id"
-      class="flex w-[85vw] max-w-80 shrink-0 flex-col rounded-2xl border p-1"
+      class="atto-kanban-column flex w-[85vw] max-w-80 shrink-0 flex-col rounded-2xl border p-1"
       :class="stageStyle(stageIndex).column"
     >
       <header
@@ -291,13 +291,13 @@ const confirmRenameStage = stage => {
           <button
             v-else
             type="button"
-            class="min-w-0 truncate text-left text-sm font-semibold hover:underline"
+            class="atto-kanban-stage-title min-w-0 truncate text-left hover:underline"
             @click="startRenameStage(stage)"
           >
             {{ stage.name }}
           </button>
           <span
-            class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
+            class="atto-kanban-count shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
             :class="stageStyle(stageIndex).badge"
           >
             {{ stageTotalDeals(stage) }}
@@ -305,7 +305,7 @@ const confirmRenameStage = stage => {
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200"
+              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md"
               :title="t('KANBAN.BULK_MESSAGE')"
               @click="$emit('open-stage-bulk-message', stage)"
             >
@@ -313,6 +313,7 @@ const confirmRenameStage = stage => {
             </button>
             <button
               type="button"
+              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md"
               :title="t('KANBAN.AUTOMATION_TOGGLE_MOVE')"
               @click="$emit('toggle-stage-automation', stage)"
             >
@@ -327,7 +328,7 @@ const confirmRenameStage = stage => {
             </button>
             <button
               type="button"
-              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200"
+              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md"
               :title="t('KANBAN.STAGE_AUTOMATION')"
               @click="$emit('open-stage-automation', stage)"
             >
@@ -335,24 +336,13 @@ const confirmRenameStage = stage => {
             </button>
             <button
               type="button"
-              class="flex size-7 items-center justify-center rounded-md bg-white/70 text-slate-800 dark:bg-white/10 dark:text-slate-200 hover:text-red-500"
+              class="atto-kanban-stage-action flex size-7 items-center justify-center rounded-md hover:text-red-500"
               :title="t('KANBAN.DELETE')"
               @click="$emit('delete-stage', stage)"
             >
               <span class="i-lucide-trash-2 text-base" />
             </button>
           </div>
-        </div>
-        <p class="mt-1.5 border-t border-dashed border-amber-400/50 pt-1.5 text-xs font-extrabold text-amber-700 dark:text-amber-300">
-          {{ formattedTotal(stageTotalAmount(stage)) }}
-        </p>
-        <div
-          class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/15"
-        >
-          <div
-            class="h-full rounded-full bg-green-500"
-            :style="{ width: `${stageProgress(stage)}%` }"
-          />
         </div>
       </header>
       <Draggable
@@ -405,10 +395,24 @@ const confirmRenameStage = stage => {
       </div>
       <p
         v-if="dealsByStage(stage.id).length === 0"
-        class="px-3 pb-3 text-center text-sm text-n-slate-11"
+        class="atto-kanban-empty px-3 pb-3 text-center text-sm"
       >
         {{ t('KANBAN.NO_DEALS') }}
       </p>
+      <footer class="atto-kanban-stage-total mx-2 mb-2 mt-auto pt-2">
+        <p class="atto-kanban-stage-total-label text-xs font-semibold">
+          {{ t('KANBAN.TOTAL') }}
+        </p>
+        <p class="atto-kanban-stage-total-value text-sm font-extrabold">
+          {{ formattedTotal(stageTotalAmount(stage)) }}
+        </p>
+        <div class="atto-kanban-stage-progress mt-1.5 h-1 w-full overflow-hidden rounded-full">
+          <div
+            class="h-full rounded-full bg-green-500"
+            :style="{ width: `${stageProgress(stage)}%` }"
+          />
+        </div>
+      </footer>
     </section>
   </div>
   <div class="mt-2 flex flex-wrap gap-2">
@@ -460,3 +464,73 @@ const confirmRenameStage = stage => {
     </Draggable>
   </div>
 </template>
+
+<style scoped>
+/* atto-kanban-site-v46: cara do site nos dois kanbans, CSS proprio
+   sem depender de dark:/arbitrario do Tailwind. Cor da etapa so na
+   barrinha do card, pilula de contagem e titulo. */
+.atto-kanban-column {
+  background-color: #e8edfb !important;
+  border-color: #c7d2fe !important;
+}
+.atto-kanban-column header {
+  border-top-color: transparent !important;
+}
+.atto-kanban-stage-title {
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.atto-kanban-stage-action {
+  background-color: transparent !important;
+  color: #475569;
+}
+.atto-kanban-stage-action:hover {
+  background-color: rgba(100, 116, 139, 0.12) !important;
+}
+.atto-kanban-empty {
+  color: #64748b;
+}
+.atto-kanban-stage-total {
+  border-top: 1px dashed rgba(217, 119, 6, 0.55);
+}
+.atto-kanban-stage-total-label {
+  color: #b45309;
+}
+.atto-kanban-stage-total-value {
+  color: #0f172a;
+}
+.atto-kanban-stage-progress {
+  background-color: rgba(100, 116, 139, 0.25);
+}
+:global(.dark) .atto-kanban-column {
+  background-color: #0b1022 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+:global(.dark) .atto-kanban-stage-title {
+  color: #c4b5fd;
+}
+:global(.dark) .atto-kanban-stage-action {
+  color: #cbd5e1;
+}
+:global(.dark) .atto-kanban-stage-action:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+:global(.dark) .atto-kanban-empty {
+  color: #94a3b8;
+}
+:global(.dark) .atto-kanban-stage-total {
+  border-top-color: rgba(251, 191, 36, 0.45);
+}
+:global(.dark) .atto-kanban-stage-total-label {
+  color: #fde68a;
+}
+:global(.dark) .atto-kanban-stage-total-value {
+  color: #ffffff;
+}
+:global(.dark) .atto-kanban-stage-progress {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+</style>

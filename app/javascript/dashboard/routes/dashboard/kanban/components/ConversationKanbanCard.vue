@@ -216,7 +216,7 @@ const attributeItems = computed(() =>
   <div
     role="button"
     tabindex="0"
-    class="group relative cursor-pointer focus-within:z-30 rounded-xl border border-l-4 border-slate-200 bg-white p-2.5 shadow-md transition hover:shadow-lg dark:border-white/10 dark:bg-[#101a30]"
+    class="atto-kanban-card group relative cursor-pointer focus-within:z-30 rounded-xl border border-l-4 p-3 shadow-md transition hover:shadow-lg"
     :style="cardBorderStyle"
     :class="selected ? 'ring-2 ring-violet-400 dark:ring-violet-500' : ''"
     @click="emit('open', conversation)"
@@ -255,7 +255,7 @@ const attributeItems = computed(() =>
       <div class="min-w-0 flex-1">
         <div class="flex min-h-9 items-center justify-between gap-2">
           <h4
-            class="min-w-0 break-words text-sm font-semibold leading-tight text-slate-900 dark:text-white"
+            class="atto-kanban-card-name min-w-0 break-words text-sm leading-tight"
           >
             <ContactHovercard
               :contact-id="sender.id"
@@ -444,3 +444,44 @@ const attributeItems = computed(() =>
     />
   </div>
 </template>
+
+<style scoped>
+/* atto-kanban-site-v46: card um fundo so, barrinha da etapa na
+   esquerda, sem topo claro nem borda colorida em volta. */
+.atto-kanban-card {
+  background-color: #f8faff !important;
+  border-top-color: #dbe3f5;
+  border-right-color: #dbe3f5;
+  border-bottom-color: #dbe3f5;
+  border-left-width: 5px;
+}
+.atto-kanban-card-name {
+  color: #0f172a;
+  font-weight: 700;
+}
+:global(.dark) .atto-kanban-card {
+  background-color: #1b2340 !important;
+  border-top-color: rgba(255, 255, 255, 0.1);
+  border-right-color: rgba(255, 255, 255, 0.1);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+:global(.dark) .atto-kanban-card-name {
+  color: #ffffff;
+}
+:global(.dark) :global(.dark) .atto-kanban-card .text-n-slate-11 {
+  color: #a8b3cf !important;
+}
+:global(.dark) .atto-kanban-card [class~='bg-slate-50'],
+:global(.dark) .atto-kanban-card [class~='bg-slate-100'] {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+}
+:global(.dark) .atto-kanban-card [class~='bg-red-100'] {
+  background-color: rgba(127, 29, 29, 0.55) !important;
+  color: #fecaca !important;
+}
+:global(.dark) .atto-kanban-card [class~='bg-amber-100'] {
+  background-color: rgba(120, 53, 15, 0.55) !important;
+  color: #fde68a !important;
+}
+</style>
